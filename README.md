@@ -34,7 +34,7 @@ It will not fly, shoot, trade or click. ESI does not expose that, and we would n
 
 ---
 
-## What you can ask
+## You say. It does.
 
 | You say | It does |
 |---|---|
@@ -43,6 +43,7 @@ It will not fly, shoot, trade or click. ESI does not expose that, and we would n
 | *What's Tritanium in Jita?* | Live hub quotes, not the global average. |
 | *Which job finishes tonight?* | Manufacturing, research, PI and the mining ledger. |
 | *Safest route to Amarr?* | Shortest or safest path, with dangerous systems called out. |
+| *Set a route to Amarr.* | After you say yes, puts that waypoint on the autopilot in the client you are logged into. The ship stays put. |
 | *What did corp park in the hangar?* | Shared hangars, wallets, jobs, structures — if your in-game roles allow. |
 
 **Reads are free.** Skills, clones, standings, wallet history, orders, contracts, mail, notifications, calendar, killmails, fittings, universe search. Numbers carry `data_age`: assets are about an hour old, market about five minutes, location about five seconds. The assistant is required to say so when it matters.
