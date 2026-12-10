@@ -349,8 +349,8 @@ func TestRequestedScopesIncludesCorpAndWrites(t *testing.T) {
 	for _, s := range write.CorpReadScopes() {
 		want[s] = struct{}{}
 	}
-	for _, cap := range write.Capabilities() {
-		for _, s := range cap.Scopes {
+	for _, capability := range write.Capabilities() {
+		for _, s := range capability.Scopes {
 			want[s] = struct{}{}
 		}
 	}

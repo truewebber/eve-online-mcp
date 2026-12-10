@@ -6,7 +6,7 @@
   <a href="https://eve-mcp.twb.one"><img src="https://img.shields.io/badge/public-eve--mcp.twb.one-0b1018?style=flat-square&labelColor=05070b&color=e4c56a" alt="Public instance"></a>
   <img src="https://img.shields.io/badge/tools-52-111827?style=flat-square" alt="52 tools">
   <img src="https://img.shields.io/badge/auth-EVE_SSO-111827?style=flat-square" alt="EVE SSO">
-  <img src="https://img.shields.io/badge/Go-1.26-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.26">
+  <img src="https://img.shields.io/badge/Go-1.27.5-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.27.5">
 </p>
 
 <p align="center">

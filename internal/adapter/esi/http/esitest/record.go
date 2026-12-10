@@ -85,6 +85,7 @@ func esiURL(esiPath string, query map[string]string) (*url.URL, error) {
 	if err != nil {
 		return nil, fmt.Errorf("esitest: base url: %w", err)
 	}
+	//nolint:gosec // G125: fixture paths are esi.Path output. PathEscape of the joined path would encode the slashes.
 	u = u.JoinPath(strings.TrimPrefix(esiPath, "/"))
 	if len(query) == 0 {
 		return u, nil

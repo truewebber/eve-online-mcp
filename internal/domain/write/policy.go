@@ -115,8 +115,8 @@ func CorpReadScopes() []string {
 
 func AllWriteScopeSet() map[string]struct{} {
 	out := map[string]struct{}{}
-	for _, cap := range Capabilities() {
-		for _, s := range cap.Scopes {
+	for _, capability := range Capabilities() {
+		for _, s := range capability.Scopes {
 			out[s] = struct{}{}
 		}
 	}

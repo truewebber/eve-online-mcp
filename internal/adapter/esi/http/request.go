@@ -159,6 +159,7 @@ func (c *Client) write(ctx context.Context, in writeCall) (any, error) {
 
 func (c *Client) endpoint(esiPath string, params map[string]any) *url.URL {
 	u := c.base
+	//nolint:gosec // G125: esi.Path already escaped each segment. PathEscape of the joined path would encode the slashes.
 	out := u.JoinPath(strings.TrimPrefix(esiPath, "/"))
 	if q := encodeParams(params); q != "" {
 		out.RawQuery = q

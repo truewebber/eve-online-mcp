@@ -50,8 +50,8 @@ func eveAuthStatus(ctx context.Context, a *session.Session, _ empty) (any, error
 	}
 	policy := a.Guard.Status(ctx)
 	var outward []string
-	for name, cap := range write.Capabilities() {
-		if cap.OutwardFacing {
+	for name, capability := range write.Capabilities() {
+		if capability.OutwardFacing {
 			outward = append(outward, name)
 		}
 	}

@@ -205,7 +205,7 @@ func mcpMux(t *testing.T, oauthServer *oauth.Server, host oauth.Host, logger log
 	h.Mount(mux)
 	mcpServer := mcp.NewServer(&mcp.Implementation{
 		Name: "eve-online", Title: "EVE Online", Version: testVersion,
-	}, &mcp.ServerOptions{Instructions: svcmcp.Instructions()})
+	}, svcmcp.ServerOptions())
 	svcmcp.Register(mcpServer)
 	stream := mcp.NewStreamableHTTPHandler(func(*nhttp.Request) *mcp.Server {
 		return mcpServer

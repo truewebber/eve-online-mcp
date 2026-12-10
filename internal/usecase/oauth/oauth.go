@@ -95,7 +95,7 @@ func (h Host) BaseURL() string {
 func (h Host) URL(elem ...string) string {
 	u := h.root()
 
-	return u.JoinPath(elem...).String()
+	return u.JoinPath(elem...).String() //nolint:gosec // G125: callers pass path segments. RULES §8 assembles them with JoinPath.
 }
 
 func (h Host) withBase() Host {

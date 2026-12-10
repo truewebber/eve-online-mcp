@@ -79,7 +79,7 @@ func mountPublic(h *API, mux *http.ServeMux) {
 func mountMCP(mux *http.ServeMux, h *API, opts ListenOptions) {
 	mcpServer := mcp.NewServer(&mcp.Implementation{
 		Name: "eve-online", Title: "EVE Online", Version: opts.Version,
-	}, &mcp.ServerOptions{Instructions: svcmcp.Instructions()})
+	}, svcmcp.ServerOptions())
 	svcmcp.Register(mcpServer)
 	stream := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
 		return mcpServer

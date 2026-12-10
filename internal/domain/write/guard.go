@@ -160,8 +160,8 @@ func (g *Guard) Record(ctx context.Context, rec Record) error {
 
 func (g *Guard) Status(ctx context.Context) map[string]any {
 	ref := map[string]string{}
-	for name, cap := range Capabilities() {
-		ref[name] = cap.Summary
+	for name, capability := range Capabilities() {
+		ref[name] = capability.Summary
 	}
 	mails, pending := 0, 0
 	if n, err := g.persist.CountMailCap(ctx, g.characterID); err == nil {

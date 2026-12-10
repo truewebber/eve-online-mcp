@@ -482,8 +482,9 @@ func calleeMatches(invName, fn string) bool {
 	if invName == fn {
 		return true
 	}
-	if i := strings.LastIndex(fn, "."); i >= 0 {
-		return invName == fn[i+1:]
+	_, name, found := strings.CutLast(fn, ".")
+	if found {
+		return invName == name
 	}
 
 	return false
