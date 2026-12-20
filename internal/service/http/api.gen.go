@@ -77,18 +77,45 @@ type ServerInterface interface {
 	// Human status page
 	// (GET /)
 	GetIndex(w http.ResponseWriter, r *http.Request)
+	// MCP Registry HTTP domain proof
+	// (GET /.well-known/mcp-registry-auth)
+	GetMCPRegistryAuth(w http.ResponseWriter, r *http.Request)
 	// Authorization server metadata
 	// (GET /.well-known/oauth-authorization-server)
 	GetAuthorizationServerMetadata(w http.ResponseWriter, r *http.Request)
 	// RFC 9728 protected resource metadata
 	// (GET /.well-known/oauth-protected-resource)
 	GetProtectedResourceMetadata(w http.ResponseWriter, r *http.Request)
+	// RFC 9116 security contact
+	// (GET /.well-known/security.txt)
+	GetSecurityTxt(w http.ResponseWriter, r *http.Request)
+	// 180 px home-screen icon
+	// (GET /apple-touch-icon.png)
+	GetAppleTouchIcon(w http.ResponseWriter, r *http.Request)
 	// EVE SSO callback
 	// (GET /auth/callback)
 	GetAuthCallback(w http.ResponseWriter, r *http.Request, params GetAuthCallbackParams)
 	// Redirect to MCP authorize
 	// (GET /auth/login)
 	GetAuthLogin(w http.ResponseWriter, r *http.Request)
+	// Browser tab icon (16, 32, 48 px)
+	// (GET /favicon.ico)
+	GetFavicon(w http.ResponseWriter, r *http.Request)
+	// Browser tab icon, simplified for 16-48 px
+	// (GET /favicon.svg)
+	GetFaviconSVG(w http.ResponseWriter, r *http.Request)
+	// 512 px icon, also the MCP Registry icon
+	// (GET /icon.png)
+	GetIconPNG(w http.ResponseWriter, r *http.Request)
+	// Scalable icon, also the MCP Registry icon
+	// (GET /icon.svg)
+	GetIconSVG(w http.ResponseWriter, r *http.Request)
+	// llms.txt followed by the full tool catalog and auth flow
+	// (GET /llms-full.txt)
+	GetLLMsFullTxt(w http.ResponseWriter, r *http.Request)
+	// llms.txt summary for language models
+	// (GET /llms.txt)
+	GetLLMsTxt(w http.ResponseWriter, r *http.Request)
 	// MCP authorize — redirects straight to EVE SSO
 	// (GET /oauth/authorize)
 	GetOAuthAuthorize(w http.ResponseWriter, r *http.Request, params GetOAuthAuthorizeParams)
@@ -98,6 +125,15 @@ type ServerInterface interface {
 	// Exchange code or refresh
 	// (POST /oauth/token)
 	PostOAuthToken(w http.ResponseWriter, r *http.Request)
+	// 1200x630 link-preview image (Open Graph, Twitter card)
+	// (GET /og.png)
+	GetOpenGraphImage(w http.ResponseWriter, r *http.Request)
+	// Crawler rules
+	// (GET /robots.txt)
+	GetRobots(w http.ResponseWriter, r *http.Request)
+	// Sitemap of the indexable pages
+	// (GET /sitemap.xml)
+	GetSitemap(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -114,6 +150,20 @@ func (siw *ServerInterfaceWrapper) GetIndex(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetIndex(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMCPRegistryAuth operation middleware
+func (siw *ServerInterfaceWrapper) GetMCPRegistryAuth(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMCPRegistryAuth(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -142,6 +192,34 @@ func (siw *ServerInterfaceWrapper) GetProtectedResourceMetadata(w http.ResponseW
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetProtectedResourceMetadata(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSecurityTxt operation middleware
+func (siw *ServerInterfaceWrapper) GetSecurityTxt(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSecurityTxt(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAppleTouchIcon operation middleware
+func (siw *ServerInterfaceWrapper) GetAppleTouchIcon(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAppleTouchIcon(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -207,6 +285,90 @@ func (siw *ServerInterfaceWrapper) GetAuthLogin(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAuthLogin(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFavicon operation middleware
+func (siw *ServerInterfaceWrapper) GetFavicon(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFavicon(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFaviconSVG operation middleware
+func (siw *ServerInterfaceWrapper) GetFaviconSVG(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFaviconSVG(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetIconPNG operation middleware
+func (siw *ServerInterfaceWrapper) GetIconPNG(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIconPNG(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetIconSVG operation middleware
+func (siw *ServerInterfaceWrapper) GetIconSVG(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIconSVG(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLLMsFullTxt operation middleware
+func (siw *ServerInterfaceWrapper) GetLLMsFullTxt(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLLMsFullTxt(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLLMsTxt operation middleware
+func (siw *ServerInterfaceWrapper) GetLLMsTxt(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLLMsTxt(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -286,6 +448,48 @@ func (siw *ServerInterfaceWrapper) PostOAuthToken(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PostOAuthToken(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOpenGraphImage operation middleware
+func (siw *ServerInterfaceWrapper) GetOpenGraphImage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOpenGraphImage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRobots operation middleware
+func (siw *ServerInterfaceWrapper) GetRobots(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRobots(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSitemap operation middleware
+func (siw *ServerInterfaceWrapper) GetSitemap(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSitemap(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -416,13 +620,25 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc("GET "+options.BaseURL+"/{$}", wrapper.GetIndex)
+	m.HandleFunc("GET "+options.BaseURL+"/.well-known/mcp-registry-auth", wrapper.GetMCPRegistryAuth)
 	m.HandleFunc("GET "+options.BaseURL+"/.well-known/oauth-authorization-server", wrapper.GetAuthorizationServerMetadata)
 	m.HandleFunc("GET "+options.BaseURL+"/.well-known/oauth-protected-resource", wrapper.GetProtectedResourceMetadata)
+	m.HandleFunc("GET "+options.BaseURL+"/.well-known/security.txt", wrapper.GetSecurityTxt)
+	m.HandleFunc("GET "+options.BaseURL+"/apple-touch-icon.png", wrapper.GetAppleTouchIcon)
 	m.HandleFunc("GET "+options.BaseURL+"/auth/callback", wrapper.GetAuthCallback)
 	m.HandleFunc("GET "+options.BaseURL+"/auth/login", wrapper.GetAuthLogin)
+	m.HandleFunc("GET "+options.BaseURL+"/favicon.ico", wrapper.GetFavicon)
+	m.HandleFunc("GET "+options.BaseURL+"/favicon.svg", wrapper.GetFaviconSVG)
+	m.HandleFunc("GET "+options.BaseURL+"/icon.png", wrapper.GetIconPNG)
+	m.HandleFunc("GET "+options.BaseURL+"/icon.svg", wrapper.GetIconSVG)
+	m.HandleFunc("GET "+options.BaseURL+"/llms-full.txt", wrapper.GetLLMsFullTxt)
+	m.HandleFunc("GET "+options.BaseURL+"/llms.txt", wrapper.GetLLMsTxt)
 	m.HandleFunc("GET "+options.BaseURL+"/oauth/authorize", wrapper.GetOAuthAuthorize)
 	m.HandleFunc("POST "+options.BaseURL+"/oauth/register", wrapper.PostOAuthRegister)
 	m.HandleFunc("POST "+options.BaseURL+"/oauth/token", wrapper.PostOAuthToken)
+	m.HandleFunc("GET "+options.BaseURL+"/og.png", wrapper.GetOpenGraphImage)
+	m.HandleFunc("GET "+options.BaseURL+"/robots.txt", wrapper.GetRobots)
+	m.HandleFunc("GET "+options.BaseURL+"/sitemap.xml", wrapper.GetSitemap)
 
 	return m
 }
@@ -430,44 +646,63 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

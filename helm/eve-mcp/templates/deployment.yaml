@@ -54,6 +54,8 @@ spec:
               value: {{ .Values.app.contact | quote }}
             - name: EXTRA_REDIRECT_URIS
               value: {{ .Values.app.extra_redirect_uris | quote }}
+            - name: MCP_REGISTRY_AUTH
+              value: {{ .Values.app.mcp_registry_auth | quote }}
             - name: CLIENT_ID
               valueFrom:
                 secretKeyRef:

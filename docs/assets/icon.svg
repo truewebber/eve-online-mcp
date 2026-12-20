@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="EVE MCP">
+  <defs>
+    <linearGradient id="void" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#07090e"/>
+      <stop offset="100%" stop-color="#151c28"/>
+    </linearGradient>
+    <radialGradient id="well" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e4c56a" stop-opacity="0.30"/>
+      <stop offset="55%" stop-color="#e4c56a" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#e4c56a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#void)"/>
+  <g transform="translate(256 256)">
+    <circle r="236" fill="url(#well)"/>
+    <circle r="190" fill="none" stroke="#e4c56a" stroke-opacity="0.30" stroke-width="10"/>
+    <circle r="128" fill="none" stroke="#e4c56a" stroke-opacity="0.60" stroke-width="14"/>
+    <circle r="62" fill="none" stroke="#f6e7b0" stroke-opacity="0.90" stroke-width="16"/>
+    <circle r="22" fill="#e4c56a"/>
+    <circle cx="112" cy="-118" r="14" fill="#f6e7b0"/>
+    <circle cx="-150" cy="70" r="11" fill="#e4c56a"/>
+  </g>
+</svg>

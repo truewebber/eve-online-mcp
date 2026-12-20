@@ -3,8 +3,9 @@ info:
   title: EVE MCP HTTP API
   version: 0.3.0
   description: |
-    Public HTTP surface of eve-mcp: OAuth for MCP clients and two
-    human HTML pages. This is **not** the tool catalog.
+    Public HTTP surface of eve-mcp: OAuth for MCP clients, two
+    human HTML pages and the crawler documents (robots.txt,
+    sitemap.xml, llms.txt). This is **not** the tool catalog.
 
     The service exposes one EVE Online character per connection. The
     player adds one URL in Cursor or Claude, signs in with EVE in the
@@ -59,6 +60,181 @@ paths:
             text/html:
               schema:
                 type: string
+  /robots.txt:
+    get:
+      operationId: getRobots
+      summary: Crawler rules
+      description: |
+        Allows the status page and `/llms.txt`, keeps crawlers off the
+        OAuth, callback and MCP routes, and points at `/sitemap.xml`.
+        Every URL in it is absolute and built from `PUBLIC_URL`.
+      tags: [discovery]
+      responses:
+        "200":
+          description: robots.txt
+          content:
+            text/plain:
+              schema:
+                type: string
+  /sitemap.xml:
+    get:
+      operationId: getSitemap
+      summary: Sitemap of the indexable pages
+      description: |
+        The status page and `/llms.txt`. OAuth, callback and MCP routes
+        are never listed.
+      tags: [discovery]
+      responses:
+        "200":
+          description: sitemaps.org urlset
+          content:
+            application/xml:
+              schema:
+                type: string
+  /llms.txt:
+    get:
+      operationId: getLLMsTxt
+      summary: llms.txt summary for language models
+      description: |
+        Markdown per llmstxt.org: what this instance is, the MCP endpoint
+        URL of this instance, how a client connects and signs in, what it
+        can and cannot do, and links to the full documentation.
+      tags: [discovery]
+      responses:
+        "200":
+          description: llms.txt (Markdown, served as text/plain)
+          content:
+            text/plain:
+              schema:
+                type: string
+  /favicon.ico:
+    get:
+      operationId: getFavicon
+      summary: Browser tab icon (16, 32, 48 px)
+      tags: [discovery]
+      responses:
+        "200":
+          description: Browser tab icon (16, 32, 48 px)
+          content:
+            image/x-icon:
+              schema:
+                type: string
+                format: binary
+  /favicon.svg:
+    get:
+      operationId: getFaviconSVG
+      summary: Browser tab icon, simplified for 16-48 px
+      tags: [discovery]
+      responses:
+        "200":
+          description: Browser tab icon, simplified for 16-48 px
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+                format: binary
+  /icon.svg:
+    get:
+      operationId: getIconSVG
+      summary: Scalable icon, also the MCP Registry icon
+      tags: [discovery]
+      responses:
+        "200":
+          description: Scalable icon, also the MCP Registry icon
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+                format: binary
+  /icon.png:
+    get:
+      operationId: getIconPNG
+      summary: 512 px icon, also the MCP Registry icon
+      tags: [discovery]
+      responses:
+        "200":
+          description: 512 px icon, also the MCP Registry icon
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+  /apple-touch-icon.png:
+    get:
+      operationId: getAppleTouchIcon
+      summary: 180 px home-screen icon
+      tags: [discovery]
+      responses:
+        "200":
+          description: 180 px home-screen icon
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+  /og.png:
+    get:
+      operationId: getOpenGraphImage
+      summary: 1200x630 link-preview image (Open Graph, Twitter card)
+      tags: [discovery]
+      responses:
+        "200":
+          description: 1200x630 link-preview image (Open Graph, Twitter card)
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+  /llms-full.txt:
+    get:
+      operationId: getLLMsFullTxt
+      summary: llms.txt followed by the full tool catalog and auth flow
+      description: |
+        `/llms.txt`, then docs/TOOLS.md and docs/AUTH.md embedded in the
+        binary at build time, so an agent reads the whole contract in one
+        request without leaving the instance.
+      tags: [discovery]
+      responses:
+        "200":
+          description: Markdown, served as text/plain
+          content:
+            text/plain:
+              schema:
+                type: string
+  /.well-known/security.txt:
+    get:
+      operationId: getSecurityTxt
+      summary: RFC 9116 security contact
+      description: |
+        Where to report a vulnerability (GitHub private advisories). The
+        `Expires` is one calendar month after today's UTC date.
+      tags: [discovery]
+      responses:
+        "200":
+          description: security.txt
+          content:
+            text/plain:
+              schema:
+                type: string
+  /.well-known/mcp-registry-auth:
+    get:
+      operationId: getMCPRegistryAuth
+      summary: MCP Registry HTTP domain proof
+      description: |
+        The public-key record from `MCP_REGISTRY_AUTH`
+        (`v=MCPv1; k=ed25519; p=…`) that lets `mcp-publisher login http`
+        prove this domain. 404 when the env is empty. The registry does
+        not follow redirects, so this path must answer 200 directly.
+      tags: [discovery]
+      responses:
+        "200":
+          description: Proof records, one per line
+          content:
+            text/plain:
+              schema:
+                type: string
+        "404":
+          description: MCP_REGISTRY_AUTH is not set
   /auth/login:
     get:
       operationId: getAuthLogin

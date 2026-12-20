@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="EVE MCP - your EVE character, in the chat">
+  <defs>
+    <linearGradient id="void" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#07090e"/>
+      <stop offset="100%" stop-color="#151c28"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8a6a1a"/>
+      <stop offset="50%" stop-color="#e4c56a"/>
+      <stop offset="100%" stop-color="#f6e7b0"/>
+    </linearGradient>
+    <radialGradient id="well" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e4c56a" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#e4c56a" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#e4c56a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#void)"/>
+  <rect x="1" y="1" width="1198" height="628" fill="none" stroke="#e4c56a" stroke-opacity="0.22" stroke-width="2"/>
+  <g fill="#e8eef6">
+    <circle cx="60" cy="50" r="2" opacity="0.35"/>
+    <circle cx="170" cy="96" r="1.6" opacity="0.45"/>
+    <circle cx="300" cy="40" r="2.2" opacity="0.5"/>
+    <circle cx="440" cy="110" r="1.6" opacity="0.35"/>
+    <circle cx="560" cy="56" r="2.4" opacity="0.55"/>
+    <circle cx="660" cy="30" r="1.6" opacity="0.3"/>
+    <circle cx="90" cy="580" r="1.8" opacity="0.4"/>
+    <circle cx="240" cy="596" r="1.4" opacity="0.3"/>
+    <circle cx="420" cy="566" r="2" opacity="0.45"/>
+    <circle cx="590" cy="600" r="1.6" opacity="0.35"/>
+    <circle cx="700" cy="560" r="2.2" opacity="0.5"/>
+  </g>
+  <text x="80" y="270" fill="#f4f1ea" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="112" font-weight="700" letter-spacing="-2">EVE MCP</text>
+  <rect x="84" y="304" width="380" height="4" fill="url(#gold)"/>
+  <text x="80" y="376" fill="#c9d2df" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40">Your EVE character, in the chat.</text>
+  <text x="80" y="448" fill="#8e9aab" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="30">Add one URL. Sign in with EVE. Ask how you are doing.</text>
+  <g transform="translate(980 300)">
+    <circle r="190" fill="url(#well)"/>
+    <circle r="168" fill="none" stroke="#e4c56a" stroke-opacity="0.18" stroke-width="2"/>
+    <circle r="119" fill="none" stroke="#e4c56a" stroke-opacity="0.35" stroke-width="2.4"/>
+    <circle r="70" fill="none" stroke="#f6e7b0" stroke-opacity="0.55" stroke-width="2.6"/>
+    <circle r="14" fill="#e4c56a"/>
+    <circle cx="84" cy="-91" r="5" fill="#f6e7b0"/>
+    <circle cx="-108" cy="49" r="4" fill="#e4c56a"/>
+    <circle cx="98" cy="77" r="4.2" fill="#e4c56a"/>
+  </g>
+</svg>

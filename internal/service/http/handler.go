@@ -14,12 +14,13 @@ import (
 const githubRepoURL = "https://github.com/truewebber/eve-online-mcp"
 
 type API struct {
-	OAuth  *oauth.Server
-	Host   oauth.Host
-	Logger log.Logger
+	OAuth        *oauth.Server
+	Host         oauth.Host
+	RegistryAuth []string
+	Logger       log.Logger
 }
 
-func New(oauthServer *oauth.Server, host oauth.Host, logger log.Logger) (*API, error) {
+func New(oauthServer *oauth.Server, host oauth.Host, registryAuth []string, logger log.Logger) (*API, error) {
 	if oauthServer == nil {
 		return nil, errOAuthRequired
 	}
@@ -30,7 +31,7 @@ func New(oauthServer *oauth.Server, host oauth.Host, logger log.Logger) (*API, e
 		return nil, errLoggerRequired
 	}
 
-	return &API{OAuth: oauthServer, Host: host, Logger: logger}, nil
+	return &API{OAuth: oauthServer, Host: host, RegistryAuth: registryAuth, Logger: logger}, nil
 }
 
 func (h *API) Mount(mux ServeMux) {
@@ -54,7 +55,7 @@ func (h *API) GetIndex(w http.ResponseWriter, r *http.Request) {
 			<p class=dim><a href="%s">%s</a></p>
 			<p class=dim>Writes: confirm (mail cap 5/hour)</p>`,
 		html.EscapeString(h.OAuth.ResourceURL()), repo, repo)
-	page(w, "EVE MCP", body)
+	page(w, indexTitle, h.indexHead(), body)
 }
 
 func (h *API) GetAuthLogin(w http.ResponseWriter, r *http.Request) {
@@ -86,7 +87,7 @@ func (h *API) GetAuthCallback(w http.ResponseWriter, r *http.Request, _ GetAuthC
 
 		return
 	}
-	page(w, "EVE MCP", fmt.Sprintf(`
+	page(w, "EVE MCP", headNoIndex, fmt.Sprintf(`
 			<h1>%s is authorized</h1>
 			<p class=dim>%d scopes · character #%d</p>
 			<p>You can close this tab. Cursor and Claude Code can now read this character.</p>

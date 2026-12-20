@@ -197,7 +197,7 @@ func seedCharacter(t *testing.T, runtime *session.Session) (int, int64) {
 
 func mcpMux(t *testing.T, oauthServer *oauth.Server, host oauth.Host, logger log.Logger) nhttp.Handler {
 	t.Helper()
-	h, err := httpsvc.New(oauthServer, host, logger)
+	h, err := httpsvc.New(oauthServer, host, nil, logger)
 	if err != nil {
 		t.Fatal(err)
 	}

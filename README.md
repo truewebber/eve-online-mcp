@@ -97,6 +97,8 @@ Endpoint: [`https://eve-mcp.twb.one/mcp`](https://eve-mcp.twb.one/mcp)
 
 Status page: [eve-mcp.twb.one](https://eve-mcp.twb.one)
 
+Listed in the [official MCP Registry](https://registry.modelcontextprotocol.io) as `one.twb.eve-mcp/eve-online`, so clients and directories that read the registry can find it by name.
+
 ### Cursor
 
 Settings → MCP → add a remote server, or put this in `~/.cursor/mcp.json`:
@@ -196,6 +198,8 @@ Or `make run` (Postgres, schema, then the binary). The process stays in the fore
 
 Point the client at `http://127.0.0.1:8765/mcp` locally, or `https://your.example/mcp` on the network.
 
+Every instance also serves what crawlers and agents look for, built from `PUBLIC_URL`: `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt` (llms.txt plus the whole tool catalog), `/.well-known/security.txt`, icons and a link-preview image. Nothing to configure.
+
 ---
 
 ## Tools
@@ -243,6 +247,7 @@ make test                         # offline: fixtures; store tests skip without 
 make test-store                   # everything that needs DATABASE_URL
 make ci                           # lint, unit tests, store tests, tests/
 make generate                     # mockgen + oapi-codegen
+make assets                       # docs/assets/*.svg → icons and og.png in assets.gen.go (rsvg-convert, magick)
 ```
 
 `oapi-codegen` regenerates `internal/service/http/api.gen.go` from `api/http.yaml` (`make gen`). CI on every push and pull request: lint, `go test ./...` against a Postgres service, then a multi-arch image. A push to `master` publishes the image. `make ci` is the lint-and-test half locally. Nothing in CI talks to CCP.

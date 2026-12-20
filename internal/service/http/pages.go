@@ -7,12 +7,17 @@ import (
 	"strings"
 )
 
-func page(w http.ResponseWriter, title, body string) {
+const headNoIndex = `<meta name=robots content="noindex, nofollow">`
+
+func page(w http.ResponseWriter, title, head, body string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprintf(w, pageTmpl, html.EscapeString(title), body)
+	fmt.Fprintf(w, pageTmpl, html.EscapeString(title), head, body)
 }
 
-const pageTmpl = `<!doctype html><meta charset=utf-8><title>%s</title>
+const pageTmpl = `<!doctype html><html lang=en><meta charset=utf-8>
+<meta name=viewport content="width=device-width, initial-scale=1">
+<title>%s</title>
+%s
 <style>
   :root { color-scheme: light dark; }
   body { font: 15px/1.6 system-ui, sans-serif; max-width: 44rem; margin: 4rem auto; padding: 0 1.5rem; }

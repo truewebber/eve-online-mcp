@@ -19,6 +19,8 @@ const (
 	dotEnvFile        = ".env"
 	hmacMinBytes      = 32
 	schemeHTTPS       = "https"
+	registryRecordTag = "v=MCPv1;"
+	registryMaxBytes  = 4096
 )
 
 var (
@@ -36,6 +38,8 @@ var (
 	errRedirectAbsolute  = errors.New("EXTRA_REDIRECT_URIS entries must be absolute URLs")
 	errRedirectWildcard  = errors.New("EXTRA_REDIRECT_URIS entries must not contain a wildcard")
 	errRedirectFragment  = errors.New("EXTRA_REDIRECT_URIS entries must not contain a fragment")
+	errRegistryRecord    = errors.New("MCP_REGISTRY_AUTH entries must look like v=MCPv1; k=ed25519; p=<base64 public key>")
+	errRegistryTooLong   = errors.New("MCP_REGISTRY_AUTH must be at most 4096 bytes: the registry reads no more")
 )
 
 // The instance owns exactly one EVE application; users sign in via browser.
@@ -48,6 +52,7 @@ type config struct {
 	InternalListen string `env:"INTERNAL_LISTEN_HOST_PORT"`
 	PublicURL      string `env:"PUBLIC_URL"`
 	RedirectsRaw   string `env:"EXTRA_REDIRECT_URIS"`
+	RegistryRaw    string `env:"MCP_REGISTRY_AUTH"`
 	DatabaseURL    string `env:"DATABASE_URL"`
 	HMACKey        string `env:"HMAC_KEY"`
 
@@ -55,6 +60,7 @@ type config struct {
 	CallbackURL       string
 	UserAgent         string
 	ExtraRedirects    []string
+	RegistryAuth      []string
 	TrustConnectingIP bool
 	hmacKey           []byte
 }
@@ -126,7 +132,11 @@ func (c *config) validate() error {
 		return err
 	}
 
-	return c.checkRedirects()
+	if err := c.checkRedirects(); err != nil {
+		return err
+	}
+
+	return c.checkRegistryAuth()
 }
 
 func (c *config) checkDatabase() error {
@@ -194,6 +204,27 @@ func (c *config) checkRedirects() error {
 			return err
 		}
 		c.ExtraRedirects = append(c.ExtraRedirects, raw)
+	}
+
+	return nil
+}
+
+func (c *config) checkRegistryAuth() error {
+	c.RegistryAuth = nil
+	size := 0
+	for raw := range strings.SplitSeq(c.RegistryRaw, ",") {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			continue
+		}
+		if !strings.HasPrefix(raw, registryRecordTag) || !strings.Contains(raw, "p=") {
+			return errRegistryRecord
+		}
+		size += len(raw) + 1
+		c.RegistryAuth = append(c.RegistryAuth, raw)
+	}
+	if size > registryMaxBytes {
+		return errRegistryTooLong
 	}
 
 	return nil

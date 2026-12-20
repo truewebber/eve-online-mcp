@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/hex"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -161,5 +162,42 @@ func TestNonLoopbackDoesNotTrustCF(t *testing.T) {
 	ready(t, &c)
 	if c.TrustConnectingIP {
 		t.Fatal("wildcard bind must not trust CF-Connecting-IP")
+	}
+}
+
+func TestRegistryAuthRecordsAccepted(t *testing.T) {
+	t.Parallel()
+	c := validConfig()
+	c.RegistryRaw = " v=MCPv1; k=ed25519; p=AAAA , v=MCPv1; k=ecdsap384; p=BBBB "
+	ready(t, &c)
+	if len(c.RegistryAuth) != 2 || c.RegistryAuth[0] != "v=MCPv1; k=ed25519; p=AAAA" {
+		t.Fatalf("records %q", c.RegistryAuth)
+	}
+}
+
+func TestRegistryAuthEmptyMeansNone(t *testing.T) {
+	t.Parallel()
+	c := validConfig()
+	ready(t, &c)
+	if c.RegistryAuth != nil {
+		t.Fatalf("records %q", c.RegistryAuth)
+	}
+}
+
+func TestRegistryAuthPrivateKeyRefused(t *testing.T) {
+	t.Parallel()
+	c := validConfig()
+	c.RegistryRaw = "-----BEGIN PRIVATE KEY-----"
+	if err := c.validate(); !errors.Is(err, errRegistryRecord) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestRegistryAuthOverRegistryLimitRefused(t *testing.T) {
+	t.Parallel()
+	c := validConfig()
+	c.RegistryRaw = "v=MCPv1; k=ed25519; p=" + strings.Repeat("A", registryMaxBytes)
+	if err := c.validate(); !errors.Is(err, errRegistryTooLong) {
+		t.Fatalf("got %v", err)
 	}
 }

@@ -189,7 +189,7 @@ type serveIn struct {
 }
 
 func listen(in serveIn) error {
-	h, err := httpsvc.New(in.oauth, in.host, in.logger)
+	h, err := httpsvc.New(in.oauth, in.host, in.cfg.RegistryAuth, in.logger)
 	if err != nil {
 		return fmt.Errorf("open http: %w", err)
 	}

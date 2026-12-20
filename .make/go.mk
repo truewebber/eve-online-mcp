@@ -2,7 +2,7 @@
 # Go: build, lint, generate, test
 # ============================================================================
 
-.PHONY: build run lint lint-fix gen generate test test-store ci
+.PHONY: build run lint lint-fix gen generate assets test test-store ci
 
 build: ## Build ./eve-mcp
 	$(GO) build -o $(BINARY) $(CMD_PATH)
@@ -17,7 +17,24 @@ lint-fix: ## golangci-lint --fix
 	$(GOLANGCI_LINT) run --fix ./...
 
 gen: ## oapi-codegen from api/http.yaml
-	$(OAPI_CODEGEN) -config api/http.cfg.yaml api/http.yaml
+	$(OAPI_CODEGEN) -config api/http.cfg.yaml -o internal/service/http/api.gen.go api/http.yaml
+
+ASSETS_SRC := docs/assets
+ASSETS_OUT := .build/assets
+
+assets: ## Render docs/assets/*.svg into internal/service/http/assets.gen.go (rsvg-convert, magick)
+	mkdir -p $(ASSETS_OUT)
+	rsvg-convert -w 512 -h 512 $(ASSETS_SRC)/icon.svg -o $(ASSETS_OUT)/icon.png
+	rsvg-convert -w 180 -h 180 -b '#07090e' $(ASSETS_SRC)/icon.svg -o $(ASSETS_OUT)/apple-touch-icon.png
+	rsvg-convert -w 1200 -h 630 $(ASSETS_SRC)/og.svg -o $(ASSETS_OUT)/og.png
+	@# ImageMagick's own SVG renderer gets gradients wrong: rsvg draws each size, magick only packs the .ico.
+	magick png:<(rsvg-convert -w 16 -h 16 $(ASSETS_SRC)/favicon.svg) \
+		png:<(rsvg-convert -w 32 -h 32 $(ASSETS_SRC)/favicon.svg) \
+		png:<(rsvg-convert -w 48 -h 48 $(ASSETS_SRC)/favicon.svg) $(ASSETS_OUT)/favicon.ico
+	$(GO) run ./internal/gen/embedconst -pkg httpsvc -out internal/service/http/assets.gen.go \
+		faviconICO=$(ASSETS_OUT)/favicon.ico faviconSVG=$(ASSETS_SRC)/favicon.svg \
+		iconSVG=$(ASSETS_SRC)/icon.svg iconPNG=$(ASSETS_OUT)/icon.png \
+		appleTouchIconPNG=$(ASSETS_OUT)/apple-touch-icon.png openGraphPNG=$(ASSETS_OUT)/og.png
 
 generate: ## go generate ./...
 	$(GO) generate ./...

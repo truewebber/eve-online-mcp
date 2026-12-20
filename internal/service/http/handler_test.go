@@ -22,7 +22,10 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-const testHMACKey = "0123456789abcdef0123456789abcdef"
+const (
+	testHMACKey       = "0123456789abcdef0123456789abcdef"
+	testRegistryProof = "v=MCPv1; k=ed25519; p=dGVzdC1wdWJsaWMta2V5"
+)
 
 var (
 	errDialRefused = errors.New("dial tcp 127.0.0.1:5432: connect: connection refused")
@@ -236,7 +239,7 @@ func callbackAPI(
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := New(srv, host, logger)
+	h, err := New(srv, host, []string{testRegistryProof}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
