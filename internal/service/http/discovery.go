@@ -17,6 +17,7 @@ import (
 
 const (
 	discoveryCacheControl = "public, max-age=3600"
+	noStore               = "no-store"
 	sitemapNamespace      = "http://www.sitemaps.org/schemas/sitemap/0.9"
 	githubBranch          = "master"
 	robotsPath            = "robots.txt"
@@ -129,13 +130,17 @@ func securityTxtExpires(now time.Time) time.Time {
 	return time.Date(year, month+1, min(day, lastOfNext), 0, 0, 0, 0, time.UTC)
 }
 
+// The proof changes on every release (a fresh key per publish), and the
+// registry reads it seconds after the rollout: a cached copy anywhere on
+// the way would fail the login.
 func (h *API) GetMCPRegistryAuth(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", noStore)
 	if len(h.RegistryAuth) == 0 {
 		http.NotFound(w, r)
 
 		return
 	}
-	writeDiscovery(w, textPlain, strings.Join(h.RegistryAuth, "\n")+"\n")
+	writeText(w, textPlain, noStore, strings.Join(h.RegistryAuth, "\n")+"\n")
 }
 
 // OAuth, the EVE callback and MCP are machine endpoints: a crawler
@@ -270,8 +275,12 @@ func repoURL(elem ...string) string {
 }
 
 func writeDiscovery(w http.ResponseWriter, contentType, body string) {
+	writeText(w, contentType, discoveryCacheControl, body)
+}
+
+func writeText(w http.ResponseWriter, contentType, cacheControl, body string) {
 	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Cache-Control", discoveryCacheControl)
+	w.Header().Set("Cache-Control", cacheControl)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if _, err := w.Write([]byte(body)); err != nil {
 		return

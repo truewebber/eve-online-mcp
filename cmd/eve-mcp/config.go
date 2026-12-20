@@ -14,7 +14,6 @@ import (
 )
 
 const (
-	version           = "0.3.0"
 	defaultCompatDate = "2026-08-18"
 	dotEnvFile        = ".env"
 	hmacMinBytes      = 32
@@ -248,7 +247,7 @@ func extraRedirectOK(raw string) error {
 func (c *config) derive() {
 	c.TrustConnectingIP = loopbackBind(c.Listen)
 	c.CallbackURL = callbackURL(c.PublicURL)
-	c.UserAgent = "github.com/truewebber/eve-online-mcp/" + version
+	c.UserAgent = "github.com/truewebber/eve-online-mcp/" + buildVersion()
 	if c.Contact != "" {
 		c.UserAgent += " " + c.Contact
 	}

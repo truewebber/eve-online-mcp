@@ -20,4 +20,3 @@ help: ## Show this help message
 
 include .make/go.mk
 include .make/postgres.mk
-include .make/helm.mk

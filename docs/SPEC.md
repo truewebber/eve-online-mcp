@@ -106,7 +106,12 @@ Validation at boot, fatal on failure:
 The base URL is `PUBLIC_URL` — **never** the request's `Host` header,
 which is attacker-controlled and would let a caller mint metadata
 pointing anywhere. The callback URL is `{PUBLIC_URL}/auth/callback`.
-User-Agent is `eve-mcp/{version} {CONTACT}`.
+User-Agent is `eve-mcp/{version} {CONTACT}`. `{version}` is the git tag
+the binary was built from — Go stamps it at build time (`v0.4.0`, a
+pseudo-version between tags, `+dirty` for an unclean tree); the source
+holds no version number of its own. Tags stay `v0.x.y` / `v1.x.y`: Go
+ignores a `v2+` tag unless the module path gains a `/v2` suffix, and the
+binary would report a pseudo-version.
 
 **Deliberately not configurable** (constants in code, per PRD "clean
 bridge, no host policy"):
@@ -814,21 +819,21 @@ the mail cap counts from (§5.4). It stores no message bodies.
 
 ## 10. Deployment
 
-- **Kubernetes (primary):** the chart is `helm/eve-mcp`. Deployment,
-  `replicas >= 1`, rolling updates, no volumes; env (`DATABASE_URL`,
+- **Releases:** a `v*` tag is the release. CI builds it into
+  `ghcr.io/truewebber/eve-online-mcp:{tag}` (and `:latest`); every push
+  to `master` is `:{sha}`. The Docker build context keeps `.git` so the
+  binary carries the tag. How an instance is deployed — chart, values,
+  rollout, its MCP Registry listing — belongs to that instance, not to
+  this repository.
+- **Kubernetes:** a Deployment, `replicas >= 1`, rolling updates, no
+  volumes; env (`DATABASE_URL`,
   `CLIENT_ID`, `HMAC_KEY`, …) from a Secret; `LISTEN_HOST_PORT` and
   `INTERNAL_LISTEN_HOST_PORT` set to `0.0.0.0:{port}` so the kubelet
   and the Service can reach them; `PUBLIC_URL` set (§2); liveness →
   `GET /healthz` and readiness → `GET /readyz` on the internal port;
   internal port has no Ingress exposure. Postgres is a cluster service,
-  provisioned separately. `values.yaml` is generic defaults (ports,
-  image, empty secrets). The instance overlay is `values.local.yaml`,
-  gitignored; `values.local.yaml.example` is the shape.
-  `make helm-upgrade` packages the chart at
-  `AppVersion=$(git rev-parse HEAD)` and `helm upgrade --install`
-  with `-f values.yaml -f values.local.yaml`.
-  No `vals`, no Secret Manager refs. Goose stays outside the chart
-  (rollout below).
+  provisioned separately. Goose stays outside the deployment (rollout
+  below).
 - **Above one replica:** hash `/mcp` onto pods by the `Authorization`
   header (nginx ingress `upstream-hash-by: "$http_authorization"`) so a
   character keeps its cache and its counters for as long as its access

@@ -27,8 +27,6 @@ tokens.json
 /eve-eval
 /eve-eval.exe
 
-# MCP Registry signing key
-*.pem
 
 # make assets renders here before compiling into assets.gen.go
 .build/

@@ -197,7 +197,7 @@ func listen(in serveIn) error {
 		Listen:            in.cfg.Listen,
 		InternalListen:    in.cfg.InternalListen,
 		MCPPath:           in.host.MCPPath,
-		Version:           version,
+		Version:           buildVersion(),
 		TrustConnectingIP: in.cfg.TrustConnectingIP,
 		Ready:             in.db.Ping,
 		Logger:            in.logger,

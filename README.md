@@ -198,6 +198,8 @@ Or `make run` (Postgres, schema, then the binary). The process stays in the fore
 
 Point the client at `http://127.0.0.1:8765/mcp` locally, or `https://your.example/mcp` on the network.
 
+On a server, run the image instead: `ghcr.io/truewebber/eve-online-mcp:<tag>` for a release, `:latest` for the newest one. It takes the same env.
+
 Every instance also serves what crawlers and agents look for, built from `PUBLIC_URL`: `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt` (llms.txt plus the whole tool catalog), `/.well-known/security.txt`, icons and a link-preview image. Nothing to configure.
 
 ---

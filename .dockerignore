@@ -1,4 +1,4 @@
-.git
+# .git stays in the context: go build stamps the release version from its tag.
 .env
 .env.local
 eve-mcp

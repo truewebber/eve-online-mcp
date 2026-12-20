@@ -205,9 +205,13 @@ func TestSecurityTxtIsRFC9116(t *testing.T) {
 
 func TestMCPRegistryAuthServesTheConfiguredProof(t *testing.T) {
 	t.Parallel()
-	body := getCrawlerDoc(t, discoveryMux(t), "/.well-known/mcp-registry-auth", "text/plain")
-	if body != testRegistryProof+"\n" {
-		t.Fatalf("proof %q", body)
+	rec := httptest.NewRecorder()
+	discoveryMux(t).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/.well-known/mcp-registry-auth", nil))
+	if rec.Code != http.StatusOK || rec.Body.String() != testRegistryProof+"\n" {
+		t.Fatalf("status %d, proof %q", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Cache-Control"); got != noStore {
+		t.Fatalf("cache-control %q: a cached proof fails the next release's login", got)
 	}
 }
 
@@ -216,8 +220,8 @@ func TestMCPRegistryAuthUnsetIs404(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/.well-known/mcp-registry-auth", nil)
 	(&API{Logger: mocks.QuietLogger(gomock.NewController(t))}).GetMCPRegistryAuth(rec, req)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status %d", rec.Code)
+	if rec.Code != http.StatusNotFound || rec.Header().Get("Cache-Control") != noStore {
+		t.Fatalf("status %d, cache-control %q", rec.Code, rec.Header().Get("Cache-Control"))
 	}
 }
 
