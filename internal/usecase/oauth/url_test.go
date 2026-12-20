@@ -1,6 +1,11 @@
 package oauth
 
-import "testing"
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
 
 func TestHostAssemblesURLs(t *testing.T) {
 	t.Parallel()
@@ -38,5 +43,22 @@ func TestHostAssemblesPublicURL(t *testing.T) {
 	}
 	if got := h.URL("oauth", "token"); got != "https://eve.example.com/oauth/token" {
 		t.Fatalf("token %q", got)
+	}
+}
+
+func TestASMetadataOmitsJWKSURI(t *testing.T) {
+	t.Parallel()
+	s := &Server{pub: testHost()}
+	rec := httptest.NewRecorder()
+	s.ServeASMeta(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/.well-known/oauth-authorization-server", nil))
+	var doc map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
+		t.Fatalf("decode %q: %v", rec.Body.String(), err)
+	}
+	if v, ok := doc["jwks_uri"]; ok {
+		t.Fatalf("jwks_uri %q: tokens are opaque, there is no JWKS to point at", v)
+	}
+	if doc["issuer"] != "http://"+testListen || doc["token_endpoint"] != "http://"+testListen+"/oauth/token" {
+		t.Fatalf("metadata lost its fields: %v", doc)
 	}
 }

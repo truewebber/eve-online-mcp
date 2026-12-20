@@ -211,9 +211,19 @@ func (s *Server) ProtectedResourceHandler() http.Handler {
 func (s *Server) ServeASMeta(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(s.AuthServerMeta()); err != nil {
+	if err := json.NewEncoder(w).Encode(asMetaDocument{AuthServerMeta: s.AuthServerMeta()}); err != nil {
 		s.logger.Error("oauth: encode AS metadata", "err", err)
 	}
+}
+
+// asMetaDocument is the AS metadata as served. The SDK type writes
+// jwks_uri even when empty; RFC 8414 makes it optional, and we have no
+// JWKS (tokens are opaque), so an empty URL would only trip a strict
+// client. The shallower field hides the embedded one for encoding/json.
+type asMetaDocument struct {
+	*oauthex.AuthServerMeta
+
+	JWKSURI string `json:"jwks_uri,omitempty"`
 }
 
 func (s *Server) ServeRegister(w http.ResponseWriter, r *http.Request) {
