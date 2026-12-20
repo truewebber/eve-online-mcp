@@ -820,8 +820,8 @@ the mail cap counts from (§5.4). It stores no message bodies.
 ## 10. Deployment
 
 - **Releases:** a `v*` tag is the release. CI builds it into
-  `ghcr.io/truewebber/eve-online-mcp:{tag}` (and `:latest`); every push
-  to `master` is `:{sha}`. The Docker build context keeps `.git` so the
+  `ghcr.io/truewebber/eve-online-mcp:{tag}` (and `:latest`); nothing
+  else is published. The Docker build context keeps `.git` so the
   binary carries the tag. How an instance is deployed — chart, values,
   rollout, its MCP Registry listing — belongs to that instance, not to
   this repository.
@@ -850,8 +850,8 @@ the mail cap counts from (§5.4). It stores no message bodies.
   header is ignored in favour of the socket address.
 - **Local dev:** any reachable Postgres (e.g. `docker run postgres`),
   `DATABASE_URL` in `./.env`, `./eve-mcp` in the foreground.
-- **Image:** CI builds `linux/amd64` and `linux/arm64` and, on `master`,
-  pushes `ghcr.io/truewebber/eve-online-mcp:<git sha>`. The pipeline is lint,
+- **Image:** CI builds `linux/amd64` and `linux/arm64` on every push and
+  pull request, and pushes it only for a `v*` tag. The pipeline is lint,
   tests against a throwaway Postgres (goose in the job, not in the
   binary), then the image. No CI step talks to CCP or needs a
   character.
