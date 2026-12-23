@@ -8,7 +8,14 @@ import (
 func Update(ctx context.Context) error {
 	dir := Testdata()
 	token := AccessToken()
+	have, err := ReadDir(dir)
+	if err != nil {
+		return err
+	}
 	for _, spec := range Catalog() {
+		if _, recorded := have[fixtureKey(spec)]; recorded && spec.Snapshot {
+			continue
+		}
 		f, err := resolveFixture(ctx, spec, token)
 		if err != nil {
 			return fmt.Errorf("%s %s: %w", spec.Method, spec.Path, err)
@@ -38,4 +45,10 @@ func resolveFixture(ctx context.Context, spec Spec, token string) (Fixture, erro
 	}
 
 	return Record(ctx, spec, "")
+}
+
+func fixtureKey(spec Spec) string {
+	f := Fixture{Method: spec.Method, Path: spec.Path, Query: spec.Query}
+
+	return f.Key()
 }

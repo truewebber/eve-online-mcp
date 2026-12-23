@@ -96,9 +96,3 @@ func assertStatusRoundTrip(t *testing.T) {
 		t.Fatalf("status missing players: %s", raw)
 	}
 }
-
-func fixtureKey(spec Spec) string {
-	f := Fixture{Method: spec.Method, Path: spec.Path, Query: spec.Query}
-
-	return f.Key()
-}

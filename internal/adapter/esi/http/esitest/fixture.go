@@ -35,6 +35,9 @@ func Key(method, path string, query url.Values) string {
 	if from := query.Get("from_event"); from != "" {
 		extra = append(extra, "from_event="+from)
 	}
+	if typeID := query.Get("type_id"); typeID != "" {
+		extra = append(extra, "type_id="+typeID)
+	}
 	if len(extra) > 0 {
 		b.WriteByte('?')
 		b.WriteString(strings.Join(extra, "&"))
@@ -59,6 +62,9 @@ func (f Fixture) Filename() string {
 	}
 	if from := f.Query["from_event"]; from != "" {
 		name += "-from-event-" + from
+	}
+	if typeID := f.Query["type_id"]; typeID != "" {
+		name += "-type-" + typeID
 	}
 	var b strings.Builder
 	for _, r := range name {

@@ -17,6 +17,7 @@ import (
 const (
 	theForgeRegionID = 10000002
 	jita44StationID  = 60003760
+	jita44Name       = "Jita IV-4"
 )
 
 type marketPriceIn struct {
@@ -141,7 +142,7 @@ func marketQuoteView(ctx context.Context, a *session.Session, in quoteView) (map
 	}
 	priced := "all of " + in.place.regionName
 	if in.place.station != nil {
-		priced = "Jita IV-4"
+		priced = jita44Name
 	}
 	vol := info["packaged_volume"]
 	if vol == nil {
@@ -155,8 +156,8 @@ func marketQuoteView(ctx context.Context, a *session.Session, in quoteView) (map
 		"buy_volume_wanted": in.quotes["buy_volume"], "ccp_average_price": isk(average),
 		"packaged_volume_m3": vol, fDataAge: in.quotes[fDataAge],
 	})
-	if in.quotes["best_sell"] == nil && in.quotes["best_buy"] == nil {
-		out[fNote] = "No orders at all here. Try whole_region=true, or a different region — not everything is traded outside the main hubs."
+	if note := marketGapNote(in); note != "" {
+		out[fNote] = note
 	}
 	if in.match.Ambiguous() {
 		others := make([]string, 0, len(in.match.Alternatives))
@@ -167,6 +168,32 @@ func marketQuoteView(ctx context.Context, a *session.Session, in quoteView) (map
 	}
 
 	return out, nil
+}
+
+// marketGapNote says which side has no orders. At a hub it points at the region, where
+// the item may still trade; across a region there is nothing wider to point at.
+func marketGapNote(in quoteView) string {
+	noSell, noBuy := in.quotes["best_sell"] == nil, in.quotes["best_buy"] == nil
+	if in.place.station == nil {
+		if noSell && noBuy {
+			return "No orders in " + in.place.regionName + ". Try a different region — not everything is traded outside the main hubs."
+		}
+
+		return ""
+	}
+	var missing string
+	switch {
+	case noSell && noBuy:
+		missing = "orders"
+	case noSell:
+		missing = "sell orders"
+	case noBuy:
+		missing = "buy orders"
+	default:
+		return ""
+	}
+
+	return "No " + missing + " at " + jita44Name + ". Try whole_region=true to price across all of " + in.place.regionName + "."
 }
 
 func marketSpread(quotes map[string]any) any {

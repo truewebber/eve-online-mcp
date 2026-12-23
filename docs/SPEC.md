@@ -524,6 +524,9 @@ the model a reason not to try the other twelve tools one by one.
   asset valuations use them, never live orders.
 - Live quotes default to The Forge (region `10000002`) filtered to
   Jita 4-4 (station `60003760`) unless the caller widens the region.
+  A hub quote holds only orders at that station: when the hub has none
+  for a side, that side is empty, never filled from the region, and
+  the answer carries a note that points at `whole_region`.
 - Wallet transactions page by cursor (`from_id` / `transaction_id`),
   2500 rows per page, ≤ 4 pages — internal to the fold, because
   `eve_wallet_history` summarises the window it read (§4).
@@ -807,6 +810,10 @@ the mail cap counts from (§5.4). It stores no message bodies.
   `go test ./tests -run TestFixtures -update`
   on the new date, then a review of the `testdata` diff: that flag is
   the only path in the tree that talks to CCP, and it never runs in CI.
+  Order books are the exception to re-recording: a test quotes the
+  prices in them, so a recorded book (`Snapshot` in `esitest.Catalog`)
+  is kept by `-update`. Delete its file to record that market again,
+  then read the new numbers into the tests.
 - `/route/` is POST with `preference` in the body.
 - ESI search is prefix-only; `eve_universe_search` shortens the prefix
   and retries.

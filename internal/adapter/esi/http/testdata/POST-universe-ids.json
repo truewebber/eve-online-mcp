@@ -9,32 +9,64 @@
     "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
     "Content-Language": "en",
     "Content-Type": "application/json; charset=UTF-8",
-    "Date": "Mon, 31 Aug 2026 23:06:55 GMT",
+    "Date": "Wed, 23 Dec 2026 23:27:28 GMT",
     "Strict-Transport-Security": "max-age=31536000",
     "Vary": "X-Tenant",
     "X-Compatibility-Date": "2020-01-01",
     "X-Esi-Cache-Status": "MISS",
-    "X-Esi-Error-Limit-Remain": "99",
-    "X-Esi-Error-Limit-Reset": "5",
-    "X-Esi-Request-Id": "40e74be3-7782-4cce-8e6d-800991d41390"
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "32",
+    "X-Esi-Request-Id": "296fc2e2-84c7-481e-a2d2-2ab433eea689"
   },
   "body": {
     "alliances": [
       {
         "id": 99005382,
         "name": "Jita Holding Inc."
+      },
+      {
+        "id": 99008897,
+        "name": "Amarr Locals Alliance."
       }
     ],
     "characters": [
       {
         "id": 243070982,
         "name": "Tritanium"
+      },
+      {
+        "id": 187399875,
+        "name": "Rifter"
+      },
+      {
+        "id": 95189389,
+        "name": "Drake"
+      },
+      {
+        "id": 96851826,
+        "name": "Spaceship Command"
+      },
+      {
+        "id": 145021012,
+        "name": "Thanatos"
+      },
+      {
+        "id": 95566401,
+        "name": "Capsule"
       }
     ],
     "corporations": [
       {
         "id": 383768304,
         "name": "jion ss Corp"
+      },
+      {
+        "id": 148134386,
+        "name": "Amarr Trading and Manufactoring"
+      },
+      {
+        "id": 863949929,
+        "name": "Dragons and Unicorns"
       }
     ],
     "inventory_types": [
@@ -49,6 +81,22 @@
       {
         "id": 24698,
         "name": "Drake"
+      },
+      {
+        "id": 3327,
+        "name": "Spaceship Command"
+      },
+      {
+        "id": 23911,
+        "name": "Thanatos"
+      },
+      {
+        "id": 11562,
+        "name": "Shield Boost Amplifier I Blueprint"
+      },
+      {
+        "id": 670,
+        "name": "Capsule"
       }
     ],
     "systems": [
