@@ -1,0 +1,21 @@
+name: triage
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    # The owner's own issues are written ready to build; everyone else's are read first.
+    if: github.event.issue.user.login != github.repository_owner
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Add the needs triage label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: gh issue edit "$ISSUE" --add-label "needs triage"

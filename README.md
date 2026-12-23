@@ -241,6 +241,8 @@ Two prices exist. Asset and mining valuations use CCP's global *average*. `eve_m
 | [docs/DB.md](docs/DB.md) | the schema, its TTLs and sweeps |
 | [docs/RULES.md](docs/RULES.md) | how we write |
 
+Work starts with an issue. [CONTRIBUTING.md](CONTRIBUTING.md) says which kind to open and when an issue is ready to build.
+
 ```bash
 make postgres                     # local Postgres (loopback :5432)
 make migrate                      # goose, against DATABASE_URL
