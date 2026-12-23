@@ -1,0 +1,65 @@
+name: Bug report
+description: A tool answers wrongly, fails, or sign-in does not work.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Two things first:
+
+        - **Security problems do not go here.** Report them privately: https://github.com/truewebber/eve-online-mcp/security/advisories/new
+        - **This page is public.** Remove tokens, and anything about your character you do not want others to see.
+  - type: textarea
+    id: call
+    attributes:
+      label: What did you ask for?
+      description: The tool and its arguments if you know them (your assistant can show them), or your question to the assistant in your own words.
+      placeholder: |
+        eve_market_price with item "PLEX"
+        or: I asked "what does PLEX cost in Jita?"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Paste the tool's answer or the error text. An error has a `kind` field; include it.
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Client
+      options:
+        - Claude (claude.ai or Claude Desktop)
+        - Claude Code
+        - Cursor
+        - Other (name it below)
+    validations:
+      required: true
+  - type: dropdown
+    id: server
+    attributes:
+      label: Server
+      options:
+        - The public instance (eve-mcp.twb.one)
+        - My own instance
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Only for your own instance, the image tag you run.
+      placeholder: v0.4.1
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: When it happened (UTC), whether it happens every time, the client's name if you chose Other.

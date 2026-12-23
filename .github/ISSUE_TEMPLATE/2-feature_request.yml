@@ -1,0 +1,34 @@
+name: Feature request
+description: An idea for something the server should do. No technical detail needed.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tell us what you want to do in the game. We turn requests into a full specification ourselves.
+
+        Two limits worth knowing: the server can only do what CCP's ESI API allows, and it never flies ships or trades for you.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want to do?
+      description: Describe it as a player, the way you would ask your assistant.
+      placeholder: I want to ask what my cargo is worth in Amarr.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why does it matter?
+      description: What it lets you decide or saves you from doing.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: Another tool, a website, a spreadsheet, or not at all.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
