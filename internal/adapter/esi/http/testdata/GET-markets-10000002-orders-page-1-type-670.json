@@ -1,0 +1,34 @@
+{
+  "method": "GET",
+  "path": "/markets/10000002/orders",
+  "query": {
+    "order_type": "all",
+    "page": "1",
+    "type_id": "670"
+  },
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Wed, 23 Dec 2026 23:27:28 GMT",
+    "Etag": "\"ed2e5773d709f4a0654d954884b08db4e152aeb8a70cb70b54e01bc4\"",
+    "Expires": "Wed, 23 Dec 2026 23:31:58 GMT",
+    "Last-Modified": "Wed, 23 Dec 2026 23:26:58 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Request-Id": "49bdb855-f3d1-4d57-a119-3d0a5485b60f",
+    "X-Pages": "1",
+    "X-Ratelimit-Group": "market-order",
+    "X-Ratelimit-Limit": "12000/15m",
+    "X-Ratelimit-Remaining": "11588",
+    "X-Ratelimit-Used": "2"
+  },
+  "body": []
+}

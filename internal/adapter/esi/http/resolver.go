@@ -271,15 +271,7 @@ func (r *Resolver) HubQuotes(ctx context.Context, typeID, regionID int, stationI
 	}
 	orders := j.Maps(result.Data)
 	if stationID != nil {
-		var atHub []map[string]any
-		for _, o := range orders {
-			if j.Int(o["location_id"]) == *stationID {
-				atHub = append(atHub, o)
-			}
-		}
-		if len(atHub) > 0 {
-			orders = atHub
-		}
+		orders = ordersAt(orders, *stationID)
 	}
 	var buys, sells []float64
 	var sellVol, buyVol float64
@@ -314,6 +306,17 @@ func (r *Resolver) HubQuotes(ctx context.Context, typeID, regionID int, stationI
 	}
 
 	return out, nil
+}
+
+func ordersAt(orders []map[string]any, stationID int) []map[string]any {
+	var at []map[string]any
+	for _, o := range orders {
+		if j.Int(o["location_id"]) == stationID {
+			at = append(at, o)
+		}
+	}
+
+	return at
 }
 
 func uniquePositive(ids []int) map[int]struct{} {
