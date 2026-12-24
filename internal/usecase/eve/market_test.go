@@ -1,6 +1,7 @@
 package eve
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,16 +11,24 @@ import (
 const (
 	pricedAtJita  = "Jita IV-4"
 	pricedAtForge = "all of The Forge"
+	pricedAtPLEX  = "the global PLEX market"
 	noPrice       = "—"
 	adviceWiden   = "whole_region=true"
+	plexOneMarket = "one market for all regions"
+	plexIgnored   = "ignored for PLEX"
+	itemPLEX      = "PLEX"
+	itemTritanium = "Tritanium"
+	regionDomain  = "Domain"
+	monthOfDays   = 30
 )
 
-// What a player asks and what the order books recorded from The Forge on 2026-12-23
-// (esitest.Catalog, the Snapshot specs) say the answer is. Every number here was read
-// from those recordings by hand, not computed by the code under test.
+// What a player asks and what the recorded order books (esitest.Catalog, the Snapshot
+// specs) say the answer is. Every number here was read from those recordings,
+// not computed by the code under test.
 type marketQuestion struct {
 	name        string
 	item        string
+	region      string
 	wholeRegion bool
 	pricedAt    string
 	sell, buy   float64 // 0: that side has no orders
@@ -46,7 +55,7 @@ func marketQuestions() []marketQuestion {
 		{
 			// 2.21 is asked at another station in the region; at Jita 4-4 the cheapest is 3.92.
 			name: "a mineral at Jita: a cheaper order elsewhere is not the Jita price",
-			item: "Tritanium", pricedAt: pricedAtJita,
+			item: itemTritanium, pricedAt: pricedAtJita,
 			sell: 3.92, buy: 3.77, sellVolume: 13_424_534_461, buyVolume: 6_662_339_513, spread: 3.83,
 		},
 		{
@@ -98,12 +107,50 @@ func marketQuestions() []marketQuestion {
 	}
 }
 
+func marketQuestionsElsewhere() []marketQuestion {
+	return []marketQuestion{
+		{
+			// The best bid, 3.15, has range "station"; the cheapest ask, 2.99, is at another
+			// station. Across a region the spread can be negative.
+			name: "a mineral in another region: that region's book, no hub",
+			item: itemTritanium, region: regionDomain, pricedAt: "all of Domain",
+			sell: 2.99, buy: 3.15, sellVolume: 3_147_723_970, buyVolume: 3_912_295_408, spread: -5.35,
+		},
+		{
+			// The best bid, 5.237M, is at a Perimeter structure; Jita 4-4 bids 5.223M.
+			// PLEX has no hub filter.
+			name: "PLEX: priced on the market all regions share",
+			item: itemPLEX, pricedAt: pricedAtPLEX,
+			sell: 5_501_000, buy: 5_237_000, sellVolume: 162_936, buyVolume: 1_194_870_747, spread: 4.8,
+			note: []string{plexOneMarket}, noteLacks: plexIgnored,
+		},
+		{
+			name: "PLEX asked in Domain: the same quote, and the region is said to be ignored",
+			item: itemPLEX, region: regionDomain, pricedAt: pricedAtPLEX,
+			sell: 5_501_000, buy: 5_237_000, sellVolume: 162_936, buyVolume: 1_194_870_747, spread: 4.8,
+			note: []string{plexOneMarket, plexIgnored},
+		},
+		{
+			name: "PLEX asked across the whole region: the same quote",
+			item: itemPLEX, wholeRegion: true, pricedAt: pricedAtPLEX,
+			sell: 5_501_000, buy: 5_237_000, sellVolume: 162_936, buyVolume: 1_194_870_747, spread: 4.8,
+			note: []string{plexOneMarket, plexIgnored},
+		},
+		{
+			name: "PLEX with a misspelt region: the region does not matter, the price is still given",
+			item: itemPLEX, region: "The Froge", pricedAt: pricedAtPLEX,
+			sell: 5_501_000, buy: 5_237_000, sellVolume: 162_936, buyVolume: 1_194_870_747, spread: 4.8,
+			note: []string{plexOneMarket, plexIgnored},
+		},
+	}
+}
+
 func TestMarketPriceAnswersFromRecordedBooks(t *testing.T) {
 	t.Parallel()
-	for _, q := range marketQuestions() {
+	for _, q := range slices.Concat(marketQuestions(), marketQuestionsElsewhere()) {
 		t.Run(q.name, func(t *testing.T) {
 			t.Parallel()
-			in := marketPriceIn{Item: q.item}
+			in := marketPriceIn{Item: q.item, Region: q.region}
 			if q.wholeRegion {
 				in.WholeRegion = &q.wholeRegion
 			}
@@ -155,5 +202,53 @@ func assertNote(t *testing.T, note string, q marketQuestion) {
 	}
 	if q.noteLacks != "" && strings.Contains(note, q.noteLacks) {
 		t.Fatalf("note %q must not say %q", note, q.noteLacks)
+	}
+}
+
+// The last 30 rows of the recorded daily history, 2026-11-24 to 2026-12-23.
+type historyQuestion struct {
+	name        string
+	item        string
+	region      string
+	average     string
+	low, high   string
+	dailyVolume int
+	trend       float64
+}
+
+func historyQuestions() []historyQuestion {
+	return []historyQuestion{
+		{
+			name: "a month of PLEX",
+			item: itemPLEX, average: "5.05m", low: "4.84m", high: "5.40m", dailyVolume: 1_200_643, trend: 4.13,
+		},
+		{
+			name: "a month of PLEX asked in Domain: the same month",
+			item: itemPLEX, region: regionDomain, average: "5.05m", low: "4.84m", high: "5.40m", dailyVolume: 1_200_643, trend: 4.13,
+		},
+		{
+			name: "a month of a mineral: still The Forge, and a falling price reads as falling",
+			item: itemTritanium, average: "3.93", low: "3.61", high: "4.27", dailyVolume: 6_244_752_193, trend: -7.11,
+		},
+	}
+}
+
+func TestMarketPriceHistoryFromRecordedDays(t *testing.T) {
+	t.Parallel()
+	for _, q := range historyQuestions() {
+		t.Run(q.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := eveMarketPrice(t.Context(), fixtureSession(t), marketPriceIn{Item: q.item, Region: q.region, HistoryDays: monthOfDays})
+			if err != nil {
+				t.Fatal(err)
+			}
+			h := asMap(t, asMap(t, got)["history"])
+			if j.Int(h["days"]) != monthOfDays || h["average_price"] != q.average || h["period_low"] != q.low || h["period_high"] != q.high {
+				t.Fatalf("%+v", h)
+			}
+			if j.Int(h["daily_volume"]) != q.dailyVolume || j.Float(h["trend_pct"]) != q.trend {
+				t.Fatalf("daily_volume %v trend_pct %v", h["daily_volume"], h["trend_pct"])
+			}
+		})
 	}
 }

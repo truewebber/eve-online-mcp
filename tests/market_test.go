@@ -9,13 +9,16 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const unsoldAtJita = "Shield Boost Amplifier I Blueprint"
+const (
+	unsoldAtJita = "Shield Boost Amplifier I Blueprint"
+	argItem      = "item"
+)
 
 // The recorded book for this blueprint has 39 sell orders in The Forge and none at Jita 4-4.
 func TestMarketPriceUnsoldAtJitaLeadsToTheRegion(t *testing.T) {
 	t.Parallel()
 	e := openEnv(t)
-	hub := marketPrice(t, e, map[string]any{"item": unsoldAtJita})
+	hub := marketPrice(t, e, map[string]any{argItem: unsoldAtJita})
 	if _, has := hub["best_sell_isk"]; has || j.Str(hub["priced_at"]) != "Jita IV-4" {
 		t.Fatalf("a region price under the Jita label: %+v", hub)
 	}
@@ -23,9 +26,30 @@ func TestMarketPriceUnsoldAtJitaLeadsToTheRegion(t *testing.T) {
 	if !strings.Contains(note, "Jita IV-4") || !strings.Contains(note, "whole_region=true") {
 		t.Fatalf("note %q", note)
 	}
-	region := marketPrice(t, e, map[string]any{"item": unsoldAtJita, "whole_region": true})
+	region := marketPrice(t, e, map[string]any{argItem: unsoldAtJita, "whole_region": true})
 	if j.Float(region["best_sell_isk"]) != 3_500_000 || j.Str(region["priced_at"]) != "all of The Forge" {
 		t.Fatalf("%+v", region)
+	}
+}
+
+// The PLEX book and history are recorded from region 19000001.
+func TestMarketPricePLEXIsOneMarketWhateverRegionIsAsked(t *testing.T) {
+	t.Parallel()
+	e := openEnv(t)
+	got := marketPrice(t, e, map[string]any{argItem: "PLEX", "region": "Domain", "history_days": 30})
+	if j.Float(got["best_sell_isk"]) != 5_501_000 || j.Float(got["best_buy_isk"]) != 5_237_000 {
+		t.Fatalf("%+v", got)
+	}
+	if j.Str(got["priced_at"]) != "the global PLEX market" {
+		t.Fatalf("priced_at %v", got["priced_at"])
+	}
+	note := j.Str(got["note"])
+	if !strings.Contains(note, "one market for all regions") || !strings.Contains(note, "ignored for PLEX") {
+		t.Fatalf("note %q", note)
+	}
+	history := j.Map(got["history"])
+	if j.Int(history["days"]) != 30 || j.Str(history["average_price"]) != "5.05m" {
+		t.Fatalf("history %+v", got["history"])
 	}
 }
 

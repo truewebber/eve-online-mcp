@@ -9,14 +9,14 @@
     "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
     "Content-Language": "en",
     "Content-Type": "application/json; charset=UTF-8",
-    "Date": "Wed, 23 Dec 2026 23:27:28 GMT",
+    "Date": "Thu, 24 Dec 2026 22:47:34 GMT",
     "Strict-Transport-Security": "max-age=31536000",
     "Vary": "X-Tenant",
     "X-Compatibility-Date": "2020-01-01",
     "X-Esi-Cache-Status": "MISS",
     "X-Esi-Error-Limit-Remain": "100",
-    "X-Esi-Error-Limit-Reset": "32",
-    "X-Esi-Request-Id": "296fc2e2-84c7-481e-a2d2-2ab433eea689"
+    "X-Esi-Error-Limit-Reset": "26",
+    "X-Esi-Request-Id": "62ff6797-7b5e-4c88-b562-0de3f3a3acd4"
   },
   "body": {
     "alliances": [
@@ -27,6 +27,10 @@
       {
         "id": 99008897,
         "name": "Amarr Locals Alliance."
+      },
+      {
+        "id": 99012075,
+        "name": "Plastic Crown"
       }
     ],
     "characters": [
@@ -53,6 +57,10 @@
       {
         "id": 95566401,
         "name": "Capsule"
+      },
+      {
+        "id": 890244278,
+        "name": "plex"
       }
     ],
     "corporations": [
@@ -67,6 +75,10 @@
       {
         "id": 863949929,
         "name": "Dragons and Unicorns"
+      },
+      {
+        "id": 289425773,
+        "name": "Planetary Expeditions"
       }
     ],
     "inventory_types": [
@@ -97,6 +109,16 @@
       {
         "id": 670,
         "name": "Capsule"
+      },
+      {
+        "id": 44992,
+        "name": "PLEX"
+      }
+    ],
+    "regions": [
+      {
+        "id": 10000043,
+        "name": "Domain"
       }
     ],
     "systems": [

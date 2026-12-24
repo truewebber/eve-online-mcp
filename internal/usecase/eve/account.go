@@ -2,6 +2,7 @@ package eve
 
 import (
 	"context"
+	"math"
 	"sort"
 	"time"
 
@@ -296,5 +297,5 @@ func mathRound(v float64, places int) float64 {
 		p *= 10
 	}
 
-	return float64(int(v*p+roundHalf)) / p
+	return math.Round(v*p) / p
 }

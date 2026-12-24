@@ -15,7 +15,6 @@ const (
 	limitTopItems  = 5
 
 	decimalPlaces = 2
-	roundHalf     = 0.5
 	percentScale  = 100
 
 	iskTrillion = 1e12

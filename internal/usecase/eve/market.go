@@ -18,6 +18,11 @@ const (
 	theForgeRegionID = 10000002
 	jita44StationID  = 60003760
 	jita44Name       = "Jita IV-4"
+
+	// PLEX trades in a region of its own: no other region has orders or history for it.
+	plexTypeID     = 44992
+	plexRegionID   = 19000001
+	plexMarketName = "the global PLEX market"
 )
 
 type marketPriceIn struct {
@@ -42,7 +47,7 @@ type marketContractsIn struct {
 func registerMarket(s *mcp.Server) {
 	addTool(s, &mcp.Tool{
 		Name:        "eve_market_price",
-		Description: "Live best buy and sell price for an item, from real orders on the market.\n\nUse this — not the average price in asset or mining results — whenever the answer involves actually buying or selling something. best_sell is what you would pay to buy right now; best_buy is what you would get selling instantly.\n\nReturns: best_sell, best_buy, spread_pct, volumes, ccp_average_price, packaged_volume_m3.",
+		Description: "Live best buy and sell price for an item, from real orders on the market.\n\nUse this — not the average price in asset or mining results — whenever the answer involves actually buying or selling something. best_sell is what you would pay to buy right now; best_buy is what you would get selling instantly.\n\nPLEX trades on one market for all regions: region and whole_region do not apply to it.\n\nReturns: best_sell, best_buy, spread_pct, volumes, ccp_average_price, packaged_volume_m3.",
 	}, sessionTool(eveMarketPrice))
 	addTool(s, &mcp.Tool{
 		Name:        "eve_market_orders",
@@ -65,7 +70,7 @@ func eveMarketPrice(ctx context.Context, a *session.Session, in marketPriceIn) (
 	if match.Chosen == nil {
 		return nil, UnresolvedError{Names: []string{in.Item}}
 	}
-	place, err := marketPlace(ctx, a, in)
+	place, err := marketPlace(ctx, a, in, match.Chosen.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -100,13 +105,31 @@ func resolveNamed(ctx context.Context, a *session.Session, name string, only []s
 }
 
 type marketPlaceResult struct {
-	regionID   int
-	regionName string
-	station    *int
-	names      []string
+	regionID     int
+	regionName   string
+	station      *int
+	names        []string
+	global       bool
+	placeIgnored bool
 }
 
-func marketPlace(ctx context.Context, a *session.Session, in marketPriceIn) (marketPlaceResult, error) {
+func (p marketPlaceResult) pricedAt() string {
+	switch {
+	case p.global:
+		return plexMarketName
+	case p.station != nil:
+		return jita44Name
+	default:
+		return "all of " + p.regionName
+	}
+}
+
+func marketPlace(ctx context.Context, a *session.Session, in marketPriceIn, typeID int) (marketPlaceResult, error) {
+	if typeID == plexTypeID {
+		asked := strings.TrimSpace(in.Region) != "" || in.WholeRegion != nil
+
+		return marketPlaceResult{regionID: plexRegionID, global: true, placeIgnored: asked}, nil
+	}
 	out := marketPlaceResult{regionID: theForgeRegionID, regionName: "The Forge"}
 	if strings.TrimSpace(in.Region) != "" {
 		r, err := resolveNamed(ctx, a, in.Region, []string{"regions"})
@@ -140,23 +163,19 @@ func marketQuoteView(ctx context.Context, a *session.Session, in quoteView) (map
 	if err != nil {
 		return nil, wrap("marketQuoteView", err)
 	}
-	priced := "all of " + in.place.regionName
-	if in.place.station != nil {
-		priced = jita44Name
-	}
 	vol := info["packaged_volume"]
 	if vol == nil {
 		vol = info["volume"]
 	}
 	out := compact(map[string]any{
-		fItem: in.match.Chosen.Name, "priced_at": priced,
+		fItem: in.match.Chosen.Name, "priced_at": in.place.pricedAt(),
 		"best_sell": isk(in.quotes["best_sell"]), "best_sell_isk": in.quotes["best_sell"],
 		"best_buy": isk(in.quotes["best_buy"]), "best_buy_isk": in.quotes["best_buy"],
 		"spread_pct": marketSpread(in.quotes), "sell_volume_available": in.quotes["sell_volume"],
 		"buy_volume_wanted": in.quotes["buy_volume"], "ccp_average_price": isk(average),
 		"packaged_volume_m3": vol, fDataAge: in.quotes[fDataAge],
 	})
-	if note := marketGapNote(in); note != "" {
+	if note := marketNote(in); note != "" {
 		out[fNote] = note
 	}
 	if in.match.Ambiguous() {
@@ -168,6 +187,18 @@ func marketQuoteView(ctx context.Context, a *session.Session, in quoteView) (map
 	}
 
 	return out, nil
+}
+
+func marketNote(in quoteView) string {
+	if !in.place.global {
+		return marketGapNote(in)
+	}
+	note := "PLEX trades on one market for all regions."
+	if in.place.placeIgnored {
+		note += " region and whole_region are ignored for PLEX."
+	}
+
+	return note
 }
 
 // marketGapNote says which side has no orders. At a hub it points at the region, where

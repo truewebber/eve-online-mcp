@@ -527,6 +527,9 @@ the model a reason not to try the other twelve tools one by one.
   A hub quote holds only orders at that station: when the hub has none
   for a side, that side is empty, never filled from the region, and
   the answer carries a note that points at `whole_region`.
+  PLEX (type `44992`) trades only in region `19000001`. Its orders and
+  price history are always read there, with no hub filter; `region`
+  and `whole_region` are ignored, and the answer's note says so.
 - Wallet transactions page by cursor (`from_id` / `transaction_id`),
   2500 rows per page, ≤ 4 pages — internal to the fold, because
   `eve_wallet_history` summarises the window it read (§4).
