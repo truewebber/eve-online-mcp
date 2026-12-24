@@ -1,0 +1,3374 @@
+{
+  "method": "GET",
+  "path": "/markets/19000001/history",
+  "query": {
+    "type_id": "44992"
+  },
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Thu, 24 Dec 2026 22:47:34 GMT",
+    "Etag": "W/\"f5812b789cd28ffd38f146034addcefbd638f77b6c26b47d27e95eeb\"",
+    "Expires": "Fri, 25 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Thu, 24 Dec 2026 11:03:09 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "26",
+    "X-Esi-Request-Id": "4db485b8-6223-4381-a3d2-b6da2a189136"
+  },
+  "body": [
+    {
+      "average": 5197000.0,
+      "date": "2025-11-01",
+      "highest": 5305000.0,
+      "lowest": 5187000.0,
+      "order_count": 3522,
+      "volume": 1169850
+    },
+    {
+      "average": 5193000.0,
+      "date": "2025-11-02",
+      "highest": 5399000.0,
+      "lowest": 5172000.0,
+      "order_count": 3655,
+      "volume": 1191007
+    },
+    {
+      "average": 5201000.0,
+      "date": "2025-11-03",
+      "highest": 5387000.0,
+      "lowest": 5187000.0,
+      "order_count": 2878,
+      "volume": 971257
+    },
+    {
+      "average": 5202000.0,
+      "date": "2025-11-04",
+      "highest": 5427000.0,
+      "lowest": 5192000.0,
+      "order_count": 2939,
+      "volume": 911575
+    },
+    {
+      "average": 5210000.0,
+      "date": "2025-11-05",
+      "highest": 5413000.0,
+      "lowest": 5202000.0,
+      "order_count": 2621,
+      "volume": 825498
+    },
+    {
+      "average": 5208000.0,
+      "date": "2025-11-06",
+      "highest": 5400000.0,
+      "lowest": 5199000.0,
+      "order_count": 2627,
+      "volume": 892386
+    },
+    {
+      "average": 5200000.0,
+      "date": "2025-11-07",
+      "highest": 5400000.0,
+      "lowest": 5180000.0,
+      "order_count": 3034,
+      "volume": 1052453
+    },
+    {
+      "average": 5153000.0,
+      "date": "2025-11-08",
+      "highest": 5252000.0,
+      "lowest": 5136000.0,
+      "order_count": 3612,
+      "volume": 1382561
+    },
+    {
+      "average": 5151000.0,
+      "date": "2025-11-09",
+      "highest": 5341000.0,
+      "lowest": 5142000.0,
+      "order_count": 3843,
+      "volume": 1196237
+    },
+    {
+      "average": 5159000.0,
+      "date": "2025-11-10",
+      "highest": 5347000.0,
+      "lowest": 5148000.0,
+      "order_count": 3229,
+      "volume": 1191622
+    },
+    {
+      "average": 5080000.0,
+      "date": "2025-11-11",
+      "highest": 5141000.0,
+      "lowest": 5000000.0,
+      "order_count": 4176,
+      "volume": 2000694
+    },
+    {
+      "average": 5000000.0,
+      "date": "2025-11-12",
+      "highest": 5100000.0,
+      "lowest": 4964000.0,
+      "order_count": 4070,
+      "volume": 1960329
+    },
+    {
+      "average": 5000000.0,
+      "date": "2025-11-13",
+      "highest": 5125000.0,
+      "lowest": 4975000.0,
+      "order_count": 3591,
+      "volume": 1609321
+    },
+    {
+      "average": 5096000.0,
+      "date": "2025-11-14",
+      "highest": 5208000.0,
+      "lowest": 5005000.0,
+      "order_count": 4951,
+      "volume": 2196366
+    },
+    {
+      "average": 5006000.0,
+      "date": "2025-11-15",
+      "highest": 5125000.0,
+      "lowest": 4962000.0,
+      "order_count": 5312,
+      "volume": 2279230
+    },
+    {
+      "average": 4993000.0,
+      "date": "2025-11-16",
+      "highest": 5129000.0,
+      "lowest": 4957000.0,
+      "order_count": 4558,
+      "volume": 1868151
+    },
+    {
+      "average": 4990000.0,
+      "date": "2025-11-17",
+      "highest": 5135000.0,
+      "lowest": 4972000.0,
+      "order_count": 3700,
+      "volume": 1444919
+    },
+    {
+      "average": 5008000.0,
+      "date": "2025-11-18",
+      "highest": 5160000.0,
+      "lowest": 4966000.0,
+      "order_count": 8012,
+      "volume": 1961322
+    },
+    {
+      "average": 4970000.0,
+      "date": "2025-11-19",
+      "highest": 5159000.0,
+      "lowest": 4958000.0,
+      "order_count": 6374,
+      "volume": 1607843
+    },
+    {
+      "average": 4969000.0,
+      "date": "2025-11-20",
+      "highest": 5021000.0,
+      "lowest": 4956000.0,
+      "order_count": 5126,
+      "volume": 1557539
+    },
+    {
+      "average": 4951000.0,
+      "date": "2025-11-21",
+      "highest": 4965000.0,
+      "lowest": 4938000.0,
+      "order_count": 5462,
+      "volume": 1797110
+    },
+    {
+      "average": 4922000.0,
+      "date": "2025-11-22",
+      "highest": 5000000.0,
+      "lowest": 4912000.0,
+      "order_count": 6053,
+      "volume": 2171174
+    },
+    {
+      "average": 4890000.0,
+      "date": "2025-11-23",
+      "highest": 5015000.0,
+      "lowest": 4877000.0,
+      "order_count": 6507,
+      "volume": 1868465
+    },
+    {
+      "average": 4932000.0,
+      "date": "2025-11-24",
+      "highest": 5120000.0,
+      "lowest": 4907000.0,
+      "order_count": 5624,
+      "volume": 1662585
+    },
+    {
+      "average": 4930000.0,
+      "date": "2025-11-25",
+      "highest": 5000000.0,
+      "lowest": 4913000.0,
+      "order_count": 5649,
+      "volume": 1221837
+    },
+    {
+      "average": 4893000.0,
+      "date": "2025-11-26",
+      "highest": 5000000.0,
+      "lowest": 4883000.0,
+      "order_count": 5978,
+      "volume": 1195583
+    },
+    {
+      "average": 4883000.0,
+      "date": "2025-11-27",
+      "highest": 5000000.0,
+      "lowest": 4873000.0,
+      "order_count": 5242,
+      "volume": 1143832
+    },
+    {
+      "average": 4807000.0,
+      "date": "2025-11-28",
+      "highest": 4828000.0,
+      "lowest": 4803000.0,
+      "order_count": 4364,
+      "volume": 1455788
+    },
+    {
+      "average": 4753000.0,
+      "date": "2025-11-29",
+      "highest": 4964000.0,
+      "lowest": 4744000.0,
+      "order_count": 5172,
+      "volume": 1802423
+    },
+    {
+      "average": 4741000.0,
+      "date": "2025-11-30",
+      "highest": 4900000.0,
+      "lowest": 4730000.0,
+      "order_count": 5196,
+      "volume": 1966004
+    },
+    {
+      "average": 4741000.0,
+      "date": "2025-12-01",
+      "highest": 4800000.0,
+      "lowest": 4717000.0,
+      "order_count": 4153,
+      "volume": 1813387
+    },
+    {
+      "average": 4715000.0,
+      "date": "2025-12-02",
+      "highest": 4885000.0,
+      "lowest": 4708000.0,
+      "order_count": 4253,
+      "volume": 1521447
+    },
+    {
+      "average": 4701000.0,
+      "date": "2025-12-03",
+      "highest": 4889000.0,
+      "lowest": 4697000.0,
+      "order_count": 3732,
+      "volume": 1273815
+    },
+    {
+      "average": 4692000.0,
+      "date": "2025-12-04",
+      "highest": 4800000.0,
+      "lowest": 4675000.0,
+      "order_count": 3419,
+      "volume": 1144374
+    },
+    {
+      "average": 4673000.0,
+      "date": "2025-12-05",
+      "highest": 4820000.0,
+      "lowest": 4662000.0,
+      "order_count": 3670,
+      "volume": 1259112
+    },
+    {
+      "average": 4620000.0,
+      "date": "2025-12-06",
+      "highest": 4699000.0,
+      "lowest": 4609000.0,
+      "order_count": 4203,
+      "volume": 1485881
+    },
+    {
+      "average": 4635000.0,
+      "date": "2025-12-07",
+      "highest": 4763000.0,
+      "lowest": 4611000.0,
+      "order_count": 4442,
+      "volume": 1390806
+    },
+    {
+      "average": 4661000.0,
+      "date": "2025-12-08",
+      "highest": 4859000.0,
+      "lowest": 4626000.0,
+      "order_count": 3574,
+      "volume": 1285816
+    },
+    {
+      "average": 4670000.0,
+      "date": "2025-12-09",
+      "highest": 4800000.0,
+      "lowest": 4648000.0,
+      "order_count": 3869,
+      "volume": 1135779
+    },
+    {
+      "average": 4673000.0,
+      "date": "2025-12-10",
+      "highest": 4880000.0,
+      "lowest": 4658000.0,
+      "order_count": 3906,
+      "volume": 1214123
+    },
+    {
+      "average": 4700000.0,
+      "date": "2025-12-11",
+      "highest": 4850000.0,
+      "lowest": 4684000.0,
+      "order_count": 3754,
+      "volume": 1224020
+    },
+    {
+      "average": 4728000.0,
+      "date": "2025-12-12",
+      "highest": 4860000.0,
+      "lowest": 4676000.0,
+      "order_count": 3986,
+      "volume": 1172576
+    },
+    {
+      "average": 4670000.0,
+      "date": "2025-12-13",
+      "highest": 4800000.0,
+      "lowest": 4652000.0,
+      "order_count": 4846,
+      "volume": 1694597
+    },
+    {
+      "average": 4702000.0,
+      "date": "2025-12-14",
+      "highest": 4835000.0,
+      "lowest": 4682000.0,
+      "order_count": 4559,
+      "volume": 1341681
+    },
+    {
+      "average": 4720000.0,
+      "date": "2025-12-15",
+      "highest": 4907000.0,
+      "lowest": 4685000.0,
+      "order_count": 3861,
+      "volume": 1124682
+    },
+    {
+      "average": 4733000.0,
+      "date": "2025-12-16",
+      "highest": 4939000.0,
+      "lowest": 4700000.0,
+      "order_count": 3421,
+      "volume": 915946
+    },
+    {
+      "average": 4718000.0,
+      "date": "2025-12-17",
+      "highest": 4930000.0,
+      "lowest": 4697000.0,
+      "order_count": 3548,
+      "volume": 1043621
+    },
+    {
+      "average": 4676000.0,
+      "date": "2025-12-18",
+      "highest": 4700000.0,
+      "lowest": 4610000.0,
+      "order_count": 4244,
+      "volume": 1872212
+    },
+    {
+      "average": 4563000.0,
+      "date": "2025-12-19",
+      "highest": 4639000.0,
+      "lowest": 4508000.0,
+      "order_count": 4874,
+      "volume": 2265148
+    },
+    {
+      "average": 4501000.0,
+      "date": "2025-12-20",
+      "highest": 4595000.0,
+      "lowest": 4468000.0,
+      "order_count": 4977,
+      "volume": 1885613
+    },
+    {
+      "average": 4521000.0,
+      "date": "2025-12-21",
+      "highest": 4630000.0,
+      "lowest": 4489000.0,
+      "order_count": 4987,
+      "volume": 1788727
+    },
+    {
+      "average": 4488000.0,
+      "date": "2025-12-22",
+      "highest": 4562000.0,
+      "lowest": 4481000.0,
+      "order_count": 3887,
+      "volume": 1558700
+    },
+    {
+      "average": 4462000.0,
+      "date": "2025-12-23",
+      "highest": 4580000.0,
+      "lowest": 4453000.0,
+      "order_count": 3859,
+      "volume": 1505664
+    },
+    {
+      "average": 4958000.0,
+      "date": "2025-12-24",
+      "highest": 5112000.0,
+      "lowest": 4765000.0,
+      "order_count": 6272,
+      "volume": 3814843
+    },
+    {
+      "average": 4950000.0,
+      "date": "2025-12-25",
+      "highest": 5093000.0,
+      "lowest": 4856000.0,
+      "order_count": 4401,
+      "volume": 2213218
+    },
+    {
+      "average": 4859000.0,
+      "date": "2025-12-26",
+      "highest": 5041000.0,
+      "lowest": 4804000.0,
+      "order_count": 6032,
+      "volume": 1903085
+    },
+    {
+      "average": 4801000.0,
+      "date": "2025-12-27",
+      "highest": 5000000.0,
+      "lowest": 4783000.0,
+      "order_count": 6017,
+      "volume": 1922124
+    },
+    {
+      "average": 4812000.0,
+      "date": "2025-12-28",
+      "highest": 5000000.0,
+      "lowest": 4766000.0,
+      "order_count": 5287,
+      "volume": 1749939
+    },
+    {
+      "average": 4825000.0,
+      "date": "2025-12-29",
+      "highest": 5009000.0,
+      "lowest": 4785000.0,
+      "order_count": 4283,
+      "volume": 1278605
+    },
+    {
+      "average": 4791000.0,
+      "date": "2025-12-30",
+      "highest": 4997000.0,
+      "lowest": 4761000.0,
+      "order_count": 4509,
+      "volume": 1372597
+    },
+    {
+      "average": 4810000.0,
+      "date": "2025-12-31",
+      "highest": 5007000.0,
+      "lowest": 4772000.0,
+      "order_count": 3797,
+      "volume": 1261010
+    },
+    {
+      "average": 4811000.0,
+      "date": "2026-01-01",
+      "highest": 5020000.0,
+      "lowest": 4747000.0,
+      "order_count": 4323,
+      "volume": 1520813
+    },
+    {
+      "average": 4817000.0,
+      "date": "2026-01-02",
+      "highest": 4997000.0,
+      "lowest": 4761000.0,
+      "order_count": 4455,
+      "volume": 1467425
+    },
+    {
+      "average": 4642000.0,
+      "date": "2026-01-03",
+      "highest": 4869000.0,
+      "lowest": 4600000.0,
+      "order_count": 4168,
+      "volume": 1182818
+    },
+    {
+      "average": 4613000.0,
+      "date": "2026-01-04",
+      "highest": 4798000.0,
+      "lowest": 4588000.0,
+      "order_count": 3933,
+      "volume": 1120863
+    },
+    {
+      "average": 4590000.0,
+      "date": "2026-01-05",
+      "highest": 4798000.0,
+      "lowest": 4581000.0,
+      "order_count": 3140,
+      "volume": 1008338
+    },
+    {
+      "average": 4597000.0,
+      "date": "2026-01-06",
+      "highest": 4799000.0,
+      "lowest": 4582000.0,
+      "order_count": 3333,
+      "volume": 1062478
+    },
+    {
+      "average": 4633000.0,
+      "date": "2026-01-07",
+      "highest": 4829000.0,
+      "lowest": 4587000.0,
+      "order_count": 3111,
+      "volume": 904834
+    },
+    {
+      "average": 4598000.0,
+      "date": "2026-01-08",
+      "highest": 4789000.0,
+      "lowest": 4590000.0,
+      "order_count": 3371,
+      "volume": 991089
+    },
+    {
+      "average": 4600000.0,
+      "date": "2026-01-09",
+      "highest": 4760000.0,
+      "lowest": 4587000.0,
+      "order_count": 3537,
+      "volume": 1007325
+    },
+    {
+      "average": 4590000.0,
+      "date": "2026-01-10",
+      "highest": 4760000.0,
+      "lowest": 4579000.0,
+      "order_count": 4157,
+      "volume": 1219360
+    },
+    {
+      "average": 4602000.0,
+      "date": "2026-01-11",
+      "highest": 4800000.0,
+      "lowest": 4584000.0,
+      "order_count": 3910,
+      "volume": 1108659
+    },
+    {
+      "average": 4608000.0,
+      "date": "2026-01-12",
+      "highest": 4770000.0,
+      "lowest": 4597000.0,
+      "order_count": 3068,
+      "volume": 826009
+    },
+    {
+      "average": 4610000.0,
+      "date": "2026-01-13",
+      "highest": 4800000.0,
+      "lowest": 4605000.0,
+      "order_count": 2803,
+      "volume": 802401
+    },
+    {
+      "average": 4617000.0,
+      "date": "2026-01-14",
+      "highest": 4800000.0,
+      "lowest": 4610000.0,
+      "order_count": 2904,
+      "volume": 831408
+    },
+    {
+      "average": 4688000.0,
+      "date": "2026-01-15",
+      "highest": 4825000.0,
+      "lowest": 4620000.0,
+      "order_count": 3063,
+      "volume": 951297
+    },
+    {
+      "average": 4647000.0,
+      "date": "2026-01-16",
+      "highest": 4800000.0,
+      "lowest": 4628000.0,
+      "order_count": 3133,
+      "volume": 1052851
+    },
+    {
+      "average": 4599000.0,
+      "date": "2026-01-17",
+      "highest": 4618000.0,
+      "lowest": 4554000.0,
+      "order_count": 4391,
+      "volume": 1883566
+    },
+    {
+      "average": 4521000.0,
+      "date": "2026-01-18",
+      "highest": 4607000.0,
+      "lowest": 4510000.0,
+      "order_count": 4654,
+      "volume": 2132774
+    },
+    {
+      "average": 4556000.0,
+      "date": "2026-01-19",
+      "highest": 4600000.0,
+      "lowest": 4530000.0,
+      "order_count": 3406,
+      "volume": 1446542
+    },
+    {
+      "average": 4534000.0,
+      "date": "2026-01-20",
+      "highest": 4668000.0,
+      "lowest": 4526000.0,
+      "order_count": 3250,
+      "volume": 1410029
+    },
+    {
+      "average": 4547000.0,
+      "date": "2026-01-21",
+      "highest": 4595000.0,
+      "lowest": 4530000.0,
+      "order_count": 3406,
+      "volume": 1353201
+    },
+    {
+      "average": 4542000.0,
+      "date": "2026-01-22",
+      "highest": 4585000.0,
+      "lowest": 4530000.0,
+      "order_count": 3236,
+      "volume": 1474520
+    },
+    {
+      "average": 4566000.0,
+      "date": "2026-01-23",
+      "highest": 4576000.0,
+      "lowest": 4561000.0,
+      "order_count": 3332,
+      "volume": 1234086
+    },
+    {
+      "average": 4560000.0,
+      "date": "2026-01-24",
+      "highest": 4571000.0,
+      "lowest": 4551000.0,
+      "order_count": 4456,
+      "volume": 1589158
+    },
+    {
+      "average": 4538000.0,
+      "date": "2026-01-25",
+      "highest": 4600000.0,
+      "lowest": 4514000.0,
+      "order_count": 4183,
+      "volume": 1483849
+    },
+    {
+      "average": 4525000.0,
+      "date": "2026-01-26",
+      "highest": 4599000.0,
+      "lowest": 4514000.0,
+      "order_count": 3451,
+      "volume": 1323586
+    },
+    {
+      "average": 4506000.0,
+      "date": "2026-01-27",
+      "highest": 4580000.0,
+      "lowest": 4503000.0,
+      "order_count": 3391,
+      "volume": 1281411
+    },
+    {
+      "average": 4513000.0,
+      "date": "2026-01-28",
+      "highest": 4600000.0,
+      "lowest": 4508000.0,
+      "order_count": 3054,
+      "volume": 1050230
+    },
+    {
+      "average": 4519000.0,
+      "date": "2026-01-29",
+      "highest": 4698000.0,
+      "lowest": 4516000.0,
+      "order_count": 2799,
+      "volume": 989578
+    },
+    {
+      "average": 4502000.0,
+      "date": "2026-01-30",
+      "highest": 4530000.0,
+      "lowest": 4472000.0,
+      "order_count": 3200,
+      "volume": 1230831
+    },
+    {
+      "average": 4463000.0,
+      "date": "2026-01-31",
+      "highest": 4660000.0,
+      "lowest": 4450000.0,
+      "order_count": 3987,
+      "volume": 1243979
+    },
+    {
+      "average": 4475000.0,
+      "date": "2026-02-01",
+      "highest": 4645000.0,
+      "lowest": 4463000.0,
+      "order_count": 3975,
+      "volume": 1264419
+    },
+    {
+      "average": 4479000.0,
+      "date": "2026-02-02",
+      "highest": 4665000.0,
+      "lowest": 4468000.0,
+      "order_count": 3079,
+      "volume": 1067498
+    },
+    {
+      "average": 4487000.0,
+      "date": "2026-02-03",
+      "highest": 4494000.0,
+      "lowest": 4480000.0,
+      "order_count": 2771,
+      "volume": 957330
+    },
+    {
+      "average": 4522000.0,
+      "date": "2026-02-04",
+      "highest": 4693000.0,
+      "lowest": 4500000.0,
+      "order_count": 3343,
+      "volume": 1065257
+    },
+    {
+      "average": 4518000.0,
+      "date": "2026-02-05",
+      "highest": 4670000.0,
+      "lowest": 4505000.0,
+      "order_count": 3298,
+      "volume": 1218406
+    },
+    {
+      "average": 4476000.0,
+      "date": "2026-02-06",
+      "highest": 4558000.0,
+      "lowest": 4407000.0,
+      "order_count": 4264,
+      "volume": 1635255
+    },
+    {
+      "average": 4395000.0,
+      "date": "2026-02-07",
+      "highest": 4538000.0,
+      "lowest": 4370000.0,
+      "order_count": 4951,
+      "volume": 2019932
+    },
+    {
+      "average": 4403000.0,
+      "date": "2026-02-08",
+      "highest": 4510000.0,
+      "lowest": 4385000.0,
+      "order_count": 4580,
+      "volume": 1866165
+    },
+    {
+      "average": 4412000.0,
+      "date": "2026-02-09",
+      "highest": 4595000.0,
+      "lowest": 4390000.0,
+      "order_count": 3838,
+      "volume": 1385011
+    },
+    {
+      "average": 4396000.0,
+      "date": "2026-02-10",
+      "highest": 4501000.0,
+      "lowest": 4392000.0,
+      "order_count": 3620,
+      "volume": 1442811
+    },
+    {
+      "average": 4398000.0,
+      "date": "2026-02-11",
+      "highest": 4540000.0,
+      "lowest": 4392000.0,
+      "order_count": 3597,
+      "volume": 1378962
+    },
+    {
+      "average": 4385000.0,
+      "date": "2026-02-12",
+      "highest": 4580000.0,
+      "lowest": 4373000.0,
+      "order_count": 3891,
+      "volume": 1552439
+    },
+    {
+      "average": 4373000.0,
+      "date": "2026-02-13",
+      "highest": 4405000.0,
+      "lowest": 4368000.0,
+      "order_count": 3502,
+      "volume": 1366729
+    },
+    {
+      "average": 4288000.0,
+      "date": "2026-02-14",
+      "highest": 4354000.0,
+      "lowest": 4237000.0,
+      "order_count": 4537,
+      "volume": 1822491
+    },
+    {
+      "average": 4252000.0,
+      "date": "2026-02-15",
+      "highest": 4419000.0,
+      "lowest": 4235000.0,
+      "order_count": 4169,
+      "volume": 1346949
+    },
+    {
+      "average": 4231000.0,
+      "date": "2026-02-16",
+      "highest": 4310000.0,
+      "lowest": 4214000.0,
+      "order_count": 3861,
+      "volume": 1468102
+    },
+    {
+      "average": 4250000.0,
+      "date": "2026-02-17",
+      "highest": 4399000.0,
+      "lowest": 4231000.0,
+      "order_count": 3396,
+      "volume": 1204394
+    },
+    {
+      "average": 4220000.0,
+      "date": "2026-02-18",
+      "highest": 4350000.0,
+      "lowest": 4207000.0,
+      "order_count": 3980,
+      "volume": 949410
+    },
+    {
+      "average": 4216000.0,
+      "date": "2026-02-19",
+      "highest": 4400000.0,
+      "lowest": 4203000.0,
+      "order_count": 4148,
+      "volume": 1057326
+    },
+    {
+      "average": 4188000.0,
+      "date": "2026-02-20",
+      "highest": 4280000.0,
+      "lowest": 4161000.0,
+      "order_count": 4140,
+      "volume": 1172883
+    },
+    {
+      "average": 4143000.0,
+      "date": "2026-02-21",
+      "highest": 4310000.0,
+      "lowest": 4134000.0,
+      "order_count": 4387,
+      "volume": 1280785
+    },
+    {
+      "average": 4160000.0,
+      "date": "2026-02-22",
+      "highest": 4320000.0,
+      "lowest": 4116000.0,
+      "order_count": 4700,
+      "volume": 1296724
+    },
+    {
+      "average": 4190000.0,
+      "date": "2026-02-23",
+      "highest": 4302000.0,
+      "lowest": 4131000.0,
+      "order_count": 3527,
+      "volume": 998452
+    },
+    {
+      "average": 4177000.0,
+      "date": "2026-02-24",
+      "highest": 4350000.0,
+      "lowest": 4150000.0,
+      "order_count": 3361,
+      "volume": 908298
+    },
+    {
+      "average": 4184000.0,
+      "date": "2026-02-25",
+      "highest": 4381000.0,
+      "lowest": 4175000.0,
+      "order_count": 3437,
+      "volume": 1063283
+    },
+    {
+      "average": 4192000.0,
+      "date": "2026-02-26",
+      "highest": 4399000.0,
+      "lowest": 4182000.0,
+      "order_count": 3453,
+      "volume": 955330
+    },
+    {
+      "average": 4187000.0,
+      "date": "2026-02-27",
+      "highest": 4355000.0,
+      "lowest": 4180000.0,
+      "order_count": 3411,
+      "volume": 1072058
+    },
+    {
+      "average": 4170000.0,
+      "date": "2026-02-28",
+      "highest": 4300000.0,
+      "lowest": 4155000.0,
+      "order_count": 4100,
+      "volume": 1285267
+    },
+    {
+      "average": 4177000.0,
+      "date": "2026-03-01",
+      "highest": 4389000.0,
+      "lowest": 4161000.0,
+      "order_count": 3973,
+      "volume": 1339716
+    },
+    {
+      "average": 4184000.0,
+      "date": "2026-03-02",
+      "highest": 4382000.0,
+      "lowest": 4176000.0,
+      "order_count": 3002,
+      "volume": 1028461
+    },
+    {
+      "average": 4192000.0,
+      "date": "2026-03-03",
+      "highest": 4382000.0,
+      "lowest": 4176000.0,
+      "order_count": 3214,
+      "volume": 1107944
+    },
+    {
+      "average": 4202000.0,
+      "date": "2026-03-04",
+      "highest": 4392000.0,
+      "lowest": 4191000.0,
+      "order_count": 2911,
+      "volume": 850559
+    },
+    {
+      "average": 4202000.0,
+      "date": "2026-03-05",
+      "highest": 4393000.0,
+      "lowest": 4192000.0,
+      "order_count": 2802,
+      "volume": 952862
+    },
+    {
+      "average": 4219000.0,
+      "date": "2026-03-06",
+      "highest": 4410000.0,
+      "lowest": 4213000.0,
+      "order_count": 2986,
+      "volume": 1011505
+    },
+    {
+      "average": 4231000.0,
+      "date": "2026-03-07",
+      "highest": 4413000.0,
+      "lowest": 4221000.0,
+      "order_count": 3301,
+      "volume": 1037623
+    },
+    {
+      "average": 4230000.0,
+      "date": "2026-03-08",
+      "highest": 4416000.0,
+      "lowest": 4225000.0,
+      "order_count": 3309,
+      "volume": 1025645
+    },
+    {
+      "average": 4274000.0,
+      "date": "2026-03-09",
+      "highest": 4437000.0,
+      "lowest": 4250000.0,
+      "order_count": 2813,
+      "volume": 730481
+    },
+    {
+      "average": 4300000.0,
+      "date": "2026-03-10",
+      "highest": 4440000.0,
+      "lowest": 4285000.0,
+      "order_count": 2766,
+      "volume": 813192
+    },
+    {
+      "average": 4313000.0,
+      "date": "2026-03-11",
+      "highest": 4497000.0,
+      "lowest": 4290000.0,
+      "order_count": 2817,
+      "volume": 767820
+    },
+    {
+      "average": 4308000.0,
+      "date": "2026-03-12",
+      "highest": 4500000.0,
+      "lowest": 4301000.0,
+      "order_count": 2780,
+      "volume": 782156
+    },
+    {
+      "average": 4316000.0,
+      "date": "2026-03-13",
+      "highest": 4510000.0,
+      "lowest": 4306000.0,
+      "order_count": 2971,
+      "volume": 984874
+    },
+    {
+      "average": 4315000.0,
+      "date": "2026-03-14",
+      "highest": 4500000.0,
+      "lowest": 4311000.0,
+      "order_count": 3270,
+      "volume": 975940
+    },
+    {
+      "average": 4306000.0,
+      "date": "2026-03-15",
+      "highest": 4488000.0,
+      "lowest": 4296000.0,
+      "order_count": 3409,
+      "volume": 1105058
+    },
+    {
+      "average": 4331000.0,
+      "date": "2026-03-16",
+      "highest": 4499000.0,
+      "lowest": 4316000.0,
+      "order_count": 2640,
+      "volume": 790760
+    },
+    {
+      "average": 4310000.0,
+      "date": "2026-03-17",
+      "highest": 4354000.0,
+      "lowest": 4286000.0,
+      "order_count": 2907,
+      "volume": 978607
+    },
+    {
+      "average": 4396000.0,
+      "date": "2026-03-18",
+      "highest": 4497000.0,
+      "lowest": 4307000.0,
+      "order_count": 3659,
+      "volume": 1363784
+    },
+    {
+      "average": 4323000.0,
+      "date": "2026-03-19",
+      "highest": 4515000.0,
+      "lowest": 4294000.0,
+      "order_count": 3492,
+      "volume": 1375441
+    },
+    {
+      "average": 4307000.0,
+      "date": "2026-03-20",
+      "highest": 4521000.0,
+      "lowest": 4296000.0,
+      "order_count": 3609,
+      "volume": 1282112
+    },
+    {
+      "average": 4289000.0,
+      "date": "2026-03-21",
+      "highest": 4437000.0,
+      "lowest": 4281000.0,
+      "order_count": 3840,
+      "volume": 1365070
+    },
+    {
+      "average": 4303000.0,
+      "date": "2026-03-22",
+      "highest": 4482000.0,
+      "lowest": 4300000.0,
+      "order_count": 3807,
+      "volume": 1302328
+    },
+    {
+      "average": 4305000.0,
+      "date": "2026-03-23",
+      "highest": 4477000.0,
+      "lowest": 4294000.0,
+      "order_count": 3422,
+      "volume": 1334667
+    },
+    {
+      "average": 4371000.0,
+      "date": "2026-03-24",
+      "highest": 4550000.0,
+      "lowest": 4329000.0,
+      "order_count": 3405,
+      "volume": 1109114
+    },
+    {
+      "average": 4327000.0,
+      "date": "2026-03-25",
+      "highest": 4449000.0,
+      "lowest": 4318000.0,
+      "order_count": 2817,
+      "volume": 974927
+    },
+    {
+      "average": 4351000.0,
+      "date": "2026-03-26",
+      "highest": 4500000.0,
+      "lowest": 4332000.0,
+      "order_count": 2703,
+      "volume": 802784
+    },
+    {
+      "average": 4358000.0,
+      "date": "2026-03-27",
+      "highest": 4508000.0,
+      "lowest": 4351000.0,
+      "order_count": 2940,
+      "volume": 997928
+    },
+    {
+      "average": 4370000.0,
+      "date": "2026-03-28",
+      "highest": 4520000.0,
+      "lowest": 4345000.0,
+      "order_count": 3318,
+      "volume": 1058845
+    },
+    {
+      "average": 4371000.0,
+      "date": "2026-03-29",
+      "highest": 4570000.0,
+      "lowest": 4340000.0,
+      "order_count": 3280,
+      "volume": 943078
+    },
+    {
+      "average": 4399000.0,
+      "date": "2026-03-30",
+      "highest": 4585000.0,
+      "lowest": 4388000.0,
+      "order_count": 2722,
+      "volume": 790604
+    },
+    {
+      "average": 4411000.0,
+      "date": "2026-03-31",
+      "highest": 4623000.0,
+      "lowest": 4400000.0,
+      "order_count": 2892,
+      "volume": 874298
+    },
+    {
+      "average": 4435000.0,
+      "date": "2026-04-01",
+      "highest": 4620000.0,
+      "lowest": 4428000.0,
+      "order_count": 2804,
+      "volume": 906211
+    },
+    {
+      "average": 4417000.0,
+      "date": "2026-04-02",
+      "highest": 4500000.0,
+      "lowest": 4406000.0,
+      "order_count": 3072,
+      "volume": 1150716
+    },
+    {
+      "average": 4301000.0,
+      "date": "2026-04-03",
+      "highest": 4406000.0,
+      "lowest": 4275000.0,
+      "order_count": 4157,
+      "volume": 2225407
+    },
+    {
+      "average": 4275000.0,
+      "date": "2026-04-04",
+      "highest": 4277000.0,
+      "lowest": 4267000.0,
+      "order_count": 3987,
+      "volume": 1854359
+    },
+    {
+      "average": 4284000.0,
+      "date": "2026-04-05",
+      "highest": 4305000.0,
+      "lowest": 4280000.0,
+      "order_count": 3886,
+      "volume": 1925314
+    },
+    {
+      "average": 4286000.0,
+      "date": "2026-04-06",
+      "highest": 4300000.0,
+      "lowest": 4283000.0,
+      "order_count": 3236,
+      "volume": 1397403
+    },
+    {
+      "average": 4288000.0,
+      "date": "2026-04-07",
+      "highest": 4399000.0,
+      "lowest": 4284000.0,
+      "order_count": 2728,
+      "volume": 1280258
+    },
+    {
+      "average": 4295000.0,
+      "date": "2026-04-08",
+      "highest": 4450000.0,
+      "lowest": 4292000.0,
+      "order_count": 2945,
+      "volume": 1200386
+    },
+    {
+      "average": 4296000.0,
+      "date": "2026-04-09",
+      "highest": 4305000.0,
+      "lowest": 4293000.0,
+      "order_count": 3325,
+      "volume": 1197126
+    },
+    {
+      "average": 4285000.0,
+      "date": "2026-04-10",
+      "highest": 4290000.0,
+      "lowest": 4281000.0,
+      "order_count": 3703,
+      "volume": 1645024
+    },
+    {
+      "average": 4843000.0,
+      "date": "2026-04-11",
+      "highest": 4940000.0,
+      "lowest": 4699000.0,
+      "order_count": 6956,
+      "volume": 4064239
+    },
+    {
+      "average": 4917000.0,
+      "date": "2026-04-12",
+      "highest": 4987000.0,
+      "lowest": 4896000.0,
+      "order_count": 6118,
+      "volume": 3141842
+    },
+    {
+      "average": 4995000.0,
+      "date": "2026-04-13",
+      "highest": 5010000.0,
+      "lowest": 4948000.0,
+      "order_count": 4327,
+      "volume": 2101105
+    },
+    {
+      "average": 5060000.0,
+      "date": "2026-04-14",
+      "highest": 5118000.0,
+      "lowest": 5023000.0,
+      "order_count": 4085,
+      "volume": 2047713
+    },
+    {
+      "average": 5050000.0,
+      "date": "2026-04-15",
+      "highest": 5150000.0,
+      "lowest": 5038000.0,
+      "order_count": 3750,
+      "volume": 1450964
+    },
+    {
+      "average": 5036000.0,
+      "date": "2026-04-16",
+      "highest": 5150000.0,
+      "lowest": 5026000.0,
+      "order_count": 3694,
+      "volume": 1348724
+    },
+    {
+      "average": 5046000.0,
+      "date": "2026-04-17",
+      "highest": 5125000.0,
+      "lowest": 5036000.0,
+      "order_count": 3546,
+      "volume": 1500932
+    },
+    {
+      "average": 5040000.0,
+      "date": "2026-04-18",
+      "highest": 5101000.0,
+      "lowest": 5028000.0,
+      "order_count": 3736,
+      "volume": 1524117
+    },
+    {
+      "average": 5081000.0,
+      "date": "2026-04-19",
+      "highest": 5145000.0,
+      "lowest": 5069000.0,
+      "order_count": 3522,
+      "volume": 1292643
+    },
+    {
+      "average": 5114000.0,
+      "date": "2026-04-20",
+      "highest": 5184000.0,
+      "lowest": 5086000.0,
+      "order_count": 3464,
+      "volume": 1328467
+    },
+    {
+      "average": 5125000.0,
+      "date": "2026-04-21",
+      "highest": 5298000.0,
+      "lowest": 5109000.0,
+      "order_count": 3437,
+      "volume": 1426847
+    },
+    {
+      "average": 4902000.0,
+      "date": "2026-04-22",
+      "highest": 5100000.0,
+      "lowest": 4749000.0,
+      "order_count": 2596,
+      "volume": 763511
+    },
+    {
+      "average": 4629000.0,
+      "date": "2026-04-23",
+      "highest": 4897000.0,
+      "lowest": 4602000.0,
+      "order_count": 2781,
+      "volume": 730733
+    },
+    {
+      "average": 4572000.0,
+      "date": "2026-04-24",
+      "highest": 4700000.0,
+      "lowest": 4546000.0,
+      "order_count": 3158,
+      "volume": 913084
+    },
+    {
+      "average": 4604000.0,
+      "date": "2026-04-25",
+      "highest": 4788000.0,
+      "lowest": 4541000.0,
+      "order_count": 3336,
+      "volume": 1017159
+    },
+    {
+      "average": 4584000.0,
+      "date": "2026-04-26",
+      "highest": 4780000.0,
+      "lowest": 4563000.0,
+      "order_count": 3220,
+      "volume": 996925
+    },
+    {
+      "average": 4652000.0,
+      "date": "2026-04-27",
+      "highest": 4846000.0,
+      "lowest": 4625000.0,
+      "order_count": 2623,
+      "volume": 764137
+    },
+    {
+      "average": 4700000.0,
+      "date": "2026-04-28",
+      "highest": 4897000.0,
+      "lowest": 4669000.0,
+      "order_count": 2810,
+      "volume": 806745
+    },
+    {
+      "average": 4800000.0,
+      "date": "2026-04-29",
+      "highest": 4970000.0,
+      "lowest": 4749000.0,
+      "order_count": 2432,
+      "volume": 753066
+    },
+    {
+      "average": 4811000.0,
+      "date": "2026-04-30",
+      "highest": 4998000.0,
+      "lowest": 4772000.0,
+      "order_count": 2819,
+      "volume": 992064
+    },
+    {
+      "average": 4707000.0,
+      "date": "2026-05-01",
+      "highest": 4820000.0,
+      "lowest": 4660000.0,
+      "order_count": 3494,
+      "volume": 1208256
+    },
+    {
+      "average": 4639000.0,
+      "date": "2026-05-02",
+      "highest": 4799000.0,
+      "lowest": 4607000.0,
+      "order_count": 3593,
+      "volume": 1282074
+    },
+    {
+      "average": 4599000.0,
+      "date": "2026-05-03",
+      "highest": 4790000.0,
+      "lowest": 4577000.0,
+      "order_count": 4056,
+      "volume": 1292812
+    },
+    {
+      "average": 4607000.0,
+      "date": "2026-05-04",
+      "highest": 4795000.0,
+      "lowest": 4572000.0,
+      "order_count": 3050,
+      "volume": 880140
+    },
+    {
+      "average": 4608000.0,
+      "date": "2026-05-05",
+      "highest": 4797000.0,
+      "lowest": 4583000.0,
+      "order_count": 3009,
+      "volume": 911271
+    },
+    {
+      "average": 4623000.0,
+      "date": "2026-05-06",
+      "highest": 4800000.0,
+      "lowest": 4590000.0,
+      "order_count": 2995,
+      "volume": 994359
+    },
+    {
+      "average": 4638000.0,
+      "date": "2026-05-07",
+      "highest": 4799000.0,
+      "lowest": 4624000.0,
+      "order_count": 2958,
+      "volume": 995810
+    },
+    {
+      "average": 4651000.0,
+      "date": "2026-05-08",
+      "highest": 4820000.0,
+      "lowest": 4642000.0,
+      "order_count": 3409,
+      "volume": 1104045
+    },
+    {
+      "average": 4631000.0,
+      "date": "2026-05-09",
+      "highest": 4823000.0,
+      "lowest": 4591000.0,
+      "order_count": 3808,
+      "volume": 1027602
+    },
+    {
+      "average": 4643000.0,
+      "date": "2026-05-10",
+      "highest": 4836000.0,
+      "lowest": 4627000.0,
+      "order_count": 3788,
+      "volume": 914022
+    },
+    {
+      "average": 4672000.0,
+      "date": "2026-05-11",
+      "highest": 4870000.0,
+      "lowest": 4641000.0,
+      "order_count": 3165,
+      "volume": 879412
+    },
+    {
+      "average": 4723000.0,
+      "date": "2026-05-12",
+      "highest": 4800000.0,
+      "lowest": 4661000.0,
+      "order_count": 3112,
+      "volume": 957826
+    },
+    {
+      "average": 4717000.0,
+      "date": "2026-05-13",
+      "highest": 4900000.0,
+      "lowest": 4702000.0,
+      "order_count": 3089,
+      "volume": 943895
+    },
+    {
+      "average": 4696000.0,
+      "date": "2026-05-14",
+      "highest": 4890000.0,
+      "lowest": 4676000.0,
+      "order_count": 3235,
+      "volume": 1014276
+    },
+    {
+      "average": 4600000.0,
+      "date": "2026-05-15",
+      "highest": 4675000.0,
+      "lowest": 4520000.0,
+      "order_count": 4222,
+      "volume": 1801644
+    },
+    {
+      "average": 4555000.0,
+      "date": "2026-05-16",
+      "highest": 4609000.0,
+      "lowest": 4540000.0,
+      "order_count": 4520,
+      "volume": 1976825
+    },
+    {
+      "average": 4700000.0,
+      "date": "2026-05-17",
+      "highest": 4925000.0,
+      "lowest": 4611000.0,
+      "order_count": 5396,
+      "volume": 2010640
+    },
+    {
+      "average": 4694000.0,
+      "date": "2026-05-18",
+      "highest": 4928000.0,
+      "lowest": 4662000.0,
+      "order_count": 4375,
+      "volume": 1497978
+    },
+    {
+      "average": 4680000.0,
+      "date": "2026-05-19",
+      "highest": 4880000.0,
+      "lowest": 4625000.0,
+      "order_count": 3696,
+      "volume": 1237538
+    },
+    {
+      "average": 4630000.0,
+      "date": "2026-05-20",
+      "highest": 4847000.0,
+      "lowest": 4617000.0,
+      "order_count": 3937,
+      "volume": 1438278
+    },
+    {
+      "average": 4614000.0,
+      "date": "2026-05-21",
+      "highest": 4802000.0,
+      "lowest": 4605000.0,
+      "order_count": 3728,
+      "volume": 1272827
+    },
+    {
+      "average": 4617000.0,
+      "date": "2026-05-22",
+      "highest": 4799000.0,
+      "lowest": 4602000.0,
+      "order_count": 3957,
+      "volume": 1424573
+    },
+    {
+      "average": 4611000.0,
+      "date": "2026-05-23",
+      "highest": 4789000.0,
+      "lowest": 4600000.0,
+      "order_count": 4650,
+      "volume": 1735170
+    },
+    {
+      "average": 4601000.0,
+      "date": "2026-05-24",
+      "highest": 4810000.0,
+      "lowest": 4587000.0,
+      "order_count": 4778,
+      "volume": 1806888
+    },
+    {
+      "average": 4571000.0,
+      "date": "2026-05-25",
+      "highest": 4690000.0,
+      "lowest": 4555000.0,
+      "order_count": 3700,
+      "volume": 1234159
+    },
+    {
+      "average": 4575000.0,
+      "date": "2026-05-26",
+      "highest": 4699000.0,
+      "lowest": 4552000.0,
+      "order_count": 2927,
+      "volume": 876162
+    },
+    {
+      "average": 4553000.0,
+      "date": "2026-05-27",
+      "highest": 4754000.0,
+      "lowest": 4531000.0,
+      "order_count": 2913,
+      "volume": 999529
+    },
+    {
+      "average": 4550000.0,
+      "date": "2026-05-28",
+      "highest": 4579000.0,
+      "lowest": 4539000.0,
+      "order_count": 2984,
+      "volume": 870632
+    },
+    {
+      "average": 4546000.0,
+      "date": "2026-05-29",
+      "highest": 4630000.0,
+      "lowest": 4528000.0,
+      "order_count": 3402,
+      "volume": 1117275
+    },
+    {
+      "average": 4518000.0,
+      "date": "2026-05-30",
+      "highest": 4599000.0,
+      "lowest": 4510000.0,
+      "order_count": 3882,
+      "volume": 1425242
+    },
+    {
+      "average": 4516000.0,
+      "date": "2026-05-31",
+      "highest": 4660000.0,
+      "lowest": 4509000.0,
+      "order_count": 3915,
+      "volume": 1418943
+    },
+    {
+      "average": 4525000.0,
+      "date": "2026-06-01",
+      "highest": 4710000.0,
+      "lowest": 4513000.0,
+      "order_count": 3310,
+      "volume": 1139158
+    },
+    {
+      "average": 4548000.0,
+      "date": "2026-06-02",
+      "highest": 4673000.0,
+      "lowest": 4541000.0,
+      "order_count": 3008,
+      "volume": 852792
+    },
+    {
+      "average": 4535000.0,
+      "date": "2026-06-03",
+      "highest": 4550000.0,
+      "lowest": 4524000.0,
+      "order_count": 2792,
+      "volume": 965948
+    },
+    {
+      "average": 4574000.0,
+      "date": "2026-06-04",
+      "highest": 4743000.0,
+      "lowest": 4523000.0,
+      "order_count": 2834,
+      "volume": 939266
+    },
+    {
+      "average": 4569000.0,
+      "date": "2026-06-05",
+      "highest": 4720000.0,
+      "lowest": 4541000.0,
+      "order_count": 3219,
+      "volume": 995161
+    },
+    {
+      "average": 4566000.0,
+      "date": "2026-06-06",
+      "highest": 4769000.0,
+      "lowest": 4548000.0,
+      "order_count": 3510,
+      "volume": 1187004
+    },
+    {
+      "average": 4558000.0,
+      "date": "2026-06-07",
+      "highest": 4745000.0,
+      "lowest": 4536000.0,
+      "order_count": 3387,
+      "volume": 1248912
+    },
+    {
+      "average": 4601000.0,
+      "date": "2026-06-08",
+      "highest": 4791000.0,
+      "lowest": 4560000.0,
+      "order_count": 2794,
+      "volume": 893676
+    },
+    {
+      "average": 4570000.0,
+      "date": "2026-06-09",
+      "highest": 4773000.0,
+      "lowest": 4555000.0,
+      "order_count": 5151,
+      "volume": 1152442
+    },
+    {
+      "average": 4532000.0,
+      "date": "2026-06-10",
+      "highest": 4702000.0,
+      "lowest": 4526000.0,
+      "order_count": 4528,
+      "volume": 1034628
+    },
+    {
+      "average": 4536000.0,
+      "date": "2026-06-11",
+      "highest": 4600000.0,
+      "lowest": 4525000.0,
+      "order_count": 3830,
+      "volume": 1118462
+    },
+    {
+      "average": 4530000.0,
+      "date": "2026-06-12",
+      "highest": 4551000.0,
+      "lowest": 4523000.0,
+      "order_count": 3980,
+      "volume": 1029420
+    },
+    {
+      "average": 4517000.0,
+      "date": "2026-06-13",
+      "highest": 4600000.0,
+      "lowest": 4506000.0,
+      "order_count": 4432,
+      "volume": 1180417
+    },
+    {
+      "average": 4509000.0,
+      "date": "2026-06-14",
+      "highest": 4541000.0,
+      "lowest": 4504000.0,
+      "order_count": 4686,
+      "volume": 1077567
+    },
+    {
+      "average": 4535000.0,
+      "date": "2026-06-15",
+      "highest": 4700000.0,
+      "lowest": 4519000.0,
+      "order_count": 4256,
+      "volume": 913576
+    },
+    {
+      "average": 4519000.0,
+      "date": "2026-06-16",
+      "highest": 4699000.0,
+      "lowest": 4510000.0,
+      "order_count": 5223,
+      "volume": 1174492
+    },
+    {
+      "average": 4504000.0,
+      "date": "2026-06-17",
+      "highest": 4589000.0,
+      "lowest": 4484000.0,
+      "order_count": 3571,
+      "volume": 1401857
+    },
+    {
+      "average": 4480000.0,
+      "date": "2026-06-18",
+      "highest": 4519000.0,
+      "lowest": 4462000.0,
+      "order_count": 3747,
+      "volume": 1586838
+    },
+    {
+      "average": 4468000.0,
+      "date": "2026-06-19",
+      "highest": 4480000.0,
+      "lowest": 4461000.0,
+      "order_count": 4560,
+      "volume": 1895657
+    },
+    {
+      "average": 4495000.0,
+      "date": "2026-06-20",
+      "highest": 4584000.0,
+      "lowest": 4479000.0,
+      "order_count": 4566,
+      "volume": 1520581
+    },
+    {
+      "average": 4503000.0,
+      "date": "2026-06-21",
+      "highest": 4556000.0,
+      "lowest": 4493000.0,
+      "order_count": 4450,
+      "volume": 1572943
+    },
+    {
+      "average": 4501000.0,
+      "date": "2026-06-22",
+      "highest": 4600000.0,
+      "lowest": 4486000.0,
+      "order_count": 3553,
+      "volume": 1326283
+    },
+    {
+      "average": 5027000.0,
+      "date": "2026-06-23",
+      "highest": 5096000.0,
+      "lowest": 4863000.0,
+      "order_count": 6715,
+      "volume": 3524818
+    },
+    {
+      "average": 4864000.0,
+      "date": "2026-06-24",
+      "highest": 5000000.0,
+      "lowest": 4763000.0,
+      "order_count": 5638,
+      "volume": 2375434
+    },
+    {
+      "average": 4801000.0,
+      "date": "2026-06-25",
+      "highest": 4975000.0,
+      "lowest": 4717000.0,
+      "order_count": 4857,
+      "volume": 2003590
+    },
+    {
+      "average": 4685000.0,
+      "date": "2026-06-26",
+      "highest": 4897000.0,
+      "lowest": 4660000.0,
+      "order_count": 4996,
+      "volume": 2112881
+    },
+    {
+      "average": 4670000.0,
+      "date": "2026-06-27",
+      "highest": 4813000.0,
+      "lowest": 4622000.0,
+      "order_count": 5016,
+      "volume": 2011211
+    },
+    {
+      "average": 4700000.0,
+      "date": "2026-06-28",
+      "highest": 4850000.0,
+      "lowest": 4669000.0,
+      "order_count": 4740,
+      "volume": 1928025
+    },
+    {
+      "average": 4840000.0,
+      "date": "2026-06-29",
+      "highest": 4897000.0,
+      "lowest": 4720000.0,
+      "order_count": 3774,
+      "volume": 1343758
+    },
+    {
+      "average": 4800000.0,
+      "date": "2026-06-30",
+      "highest": 4896000.0,
+      "lowest": 4700000.0,
+      "order_count": 3849,
+      "volume": 1583917
+    },
+    {
+      "average": 4580000.0,
+      "date": "2026-07-01",
+      "highest": 4610000.0,
+      "lowest": 4538000.0,
+      "order_count": 2420,
+      "volume": 850965
+    },
+    {
+      "average": 4513000.0,
+      "date": "2026-07-02",
+      "highest": 4559000.0,
+      "lowest": 4500000.0,
+      "order_count": 2479,
+      "volume": 821140
+    },
+    {
+      "average": 4492000.0,
+      "date": "2026-07-03",
+      "highest": 4503000.0,
+      "lowest": 4482000.0,
+      "order_count": 2837,
+      "volume": 1026810
+    },
+    {
+      "average": 4490000.0,
+      "date": "2026-07-04",
+      "highest": 4511000.0,
+      "lowest": 4478000.0,
+      "order_count": 2737,
+      "volume": 961690
+    },
+    {
+      "average": 4495000.0,
+      "date": "2026-07-05",
+      "highest": 4635000.0,
+      "lowest": 4484000.0,
+      "order_count": 2999,
+      "volume": 896602
+    },
+    {
+      "average": 4499000.0,
+      "date": "2026-07-06",
+      "highest": 4510000.0,
+      "lowest": 4484000.0,
+      "order_count": 2446,
+      "volume": 874152
+    },
+    {
+      "average": 4505000.0,
+      "date": "2026-07-07",
+      "highest": 4689000.0,
+      "lowest": 4491000.0,
+      "order_count": 2333,
+      "volume": 739474
+    },
+    {
+      "average": 4500000.0,
+      "date": "2026-07-08",
+      "highest": 4600000.0,
+      "lowest": 4494000.0,
+      "order_count": 2370,
+      "volume": 803885
+    },
+    {
+      "average": 4503000.0,
+      "date": "2026-07-09",
+      "highest": 4580000.0,
+      "lowest": 4500000.0,
+      "order_count": 2542,
+      "volume": 795373
+    },
+    {
+      "average": 4500000.0,
+      "date": "2026-07-10",
+      "highest": 4510000.0,
+      "lowest": 4498000.0,
+      "order_count": 3354,
+      "volume": 970611
+    },
+    {
+      "average": 4495000.0,
+      "date": "2026-07-11",
+      "highest": 4600000.0,
+      "lowest": 4490000.0,
+      "order_count": 3972,
+      "volume": 955514
+    },
+    {
+      "average": 4501000.0,
+      "date": "2026-07-12",
+      "highest": 4650000.0,
+      "lowest": 4497000.0,
+      "order_count": 3452,
+      "volume": 865672
+    },
+    {
+      "average": 4500000.0,
+      "date": "2026-07-13",
+      "highest": 4506000.0,
+      "lowest": 4493000.0,
+      "order_count": 3039,
+      "volume": 961949
+    },
+    {
+      "average": 4487000.0,
+      "date": "2026-07-14",
+      "highest": 4500000.0,
+      "lowest": 4473000.0,
+      "order_count": 3208,
+      "volume": 1168214
+    },
+    {
+      "average": 4480000.0,
+      "date": "2026-07-15",
+      "highest": 4510000.0,
+      "lowest": 4473000.0,
+      "order_count": 3273,
+      "volume": 1261405
+    },
+    {
+      "average": 4476000.0,
+      "date": "2026-07-16",
+      "highest": 4484000.0,
+      "lowest": 4473000.0,
+      "order_count": 3160,
+      "volume": 1327924
+    },
+    {
+      "average": 4483000.0,
+      "date": "2026-07-17",
+      "highest": 4500000.0,
+      "lowest": 4477000.0,
+      "order_count": 3226,
+      "volume": 1344188
+    },
+    {
+      "average": 4500000.0,
+      "date": "2026-07-18",
+      "highest": 4600000.0,
+      "lowest": 4483000.0,
+      "order_count": 3453,
+      "volume": 1384005
+    },
+    {
+      "average": 4510000.0,
+      "date": "2026-07-19",
+      "highest": 4630000.0,
+      "lowest": 4502000.0,
+      "order_count": 3499,
+      "volume": 1370517
+    },
+    {
+      "average": 4494000.0,
+      "date": "2026-07-20",
+      "highest": 4646000.0,
+      "lowest": 4490000.0,
+      "order_count": 2805,
+      "volume": 1157401
+    },
+    {
+      "average": 4505000.0,
+      "date": "2026-07-21",
+      "highest": 4630000.0,
+      "lowest": 4500000.0,
+      "order_count": 2598,
+      "volume": 1098975
+    },
+    {
+      "average": 4498000.0,
+      "date": "2026-07-22",
+      "highest": 4511000.0,
+      "lowest": 4492000.0,
+      "order_count": 2705,
+      "volume": 1213461
+    },
+    {
+      "average": 4504000.0,
+      "date": "2026-07-23",
+      "highest": 4643000.0,
+      "lowest": 4500000.0,
+      "order_count": 2713,
+      "volume": 1228473
+    },
+    {
+      "average": 4502000.0,
+      "date": "2026-07-24",
+      "highest": 4513000.0,
+      "lowest": 4500000.0,
+      "order_count": 2803,
+      "volume": 1266509
+    },
+    {
+      "average": 4509000.0,
+      "date": "2026-07-25",
+      "highest": 4571000.0,
+      "lowest": 4503000.0,
+      "order_count": 3076,
+      "volume": 1292393
+    },
+    {
+      "average": 4511000.0,
+      "date": "2026-07-26",
+      "highest": 4649000.0,
+      "lowest": 4508000.0,
+      "order_count": 2975,
+      "volume": 982467
+    },
+    {
+      "average": 4515000.0,
+      "date": "2026-07-27",
+      "highest": 4686000.0,
+      "lowest": 4511000.0,
+      "order_count": 2527,
+      "volume": 849047
+    },
+    {
+      "average": 4511000.0,
+      "date": "2026-07-28",
+      "highest": 4665000.0,
+      "lowest": 4507000.0,
+      "order_count": 2612,
+      "volume": 895273
+    },
+    {
+      "average": 4514000.0,
+      "date": "2026-07-29",
+      "highest": 4700000.0,
+      "lowest": 4508000.0,
+      "order_count": 2848,
+      "volume": 865146
+    },
+    {
+      "average": 4508000.0,
+      "date": "2026-07-30",
+      "highest": 4561000.0,
+      "lowest": 4502000.0,
+      "order_count": 2586,
+      "volume": 1073018
+    },
+    {
+      "average": 4511000.0,
+      "date": "2026-07-31",
+      "highest": 4520000.0,
+      "lowest": 4506000.0,
+      "order_count": 2573,
+      "volume": 982009
+    },
+    {
+      "average": 4514000.0,
+      "date": "2026-08-01",
+      "highest": 4519000.0,
+      "lowest": 4512000.0,
+      "order_count": 2682,
+      "volume": 1095248
+    },
+    {
+      "average": 4529000.0,
+      "date": "2026-08-02",
+      "highest": 4699000.0,
+      "lowest": 4515000.0,
+      "order_count": 2571,
+      "volume": 904951
+    },
+    {
+      "average": 4526000.0,
+      "date": "2026-08-03",
+      "highest": 4726000.0,
+      "lowest": 4521000.0,
+      "order_count": 2341,
+      "volume": 706288
+    },
+    {
+      "average": 4536000.0,
+      "date": "2026-08-04",
+      "highest": 4713000.0,
+      "lowest": 4526000.0,
+      "order_count": 2281,
+      "volume": 781986
+    },
+    {
+      "average": 4532000.0,
+      "date": "2026-08-05",
+      "highest": 4720000.0,
+      "lowest": 4527000.0,
+      "order_count": 3109,
+      "volume": 845824
+    },
+    {
+      "average": 4527000.0,
+      "date": "2026-08-06",
+      "highest": 4737000.0,
+      "lowest": 4522000.0,
+      "order_count": 3201,
+      "volume": 780645
+    },
+    {
+      "average": 4535000.0,
+      "date": "2026-08-07",
+      "highest": 4600000.0,
+      "lowest": 4526000.0,
+      "order_count": 3073,
+      "volume": 886765
+    },
+    {
+      "average": 4540000.0,
+      "date": "2026-08-08",
+      "highest": 4736000.0,
+      "lowest": 4535000.0,
+      "order_count": 3212,
+      "volume": 872714
+    },
+    {
+      "average": 4537000.0,
+      "date": "2026-08-09",
+      "highest": 4650000.0,
+      "lowest": 4531000.0,
+      "order_count": 3447,
+      "volume": 973734
+    },
+    {
+      "average": 4547000.0,
+      "date": "2026-08-10",
+      "highest": 4765000.0,
+      "lowest": 4541000.0,
+      "order_count": 2727,
+      "volume": 773121
+    },
+    {
+      "average": 4566000.0,
+      "date": "2026-08-11",
+      "highest": 4750000.0,
+      "lowest": 4540000.0,
+      "order_count": 2781,
+      "volume": 758528
+    },
+    {
+      "average": 4573000.0,
+      "date": "2026-08-12",
+      "highest": 4750000.0,
+      "lowest": 4561000.0,
+      "order_count": 2602,
+      "volume": 713664
+    },
+    {
+      "average": 4571000.0,
+      "date": "2026-08-13",
+      "highest": 4742000.0,
+      "lowest": 4562000.0,
+      "order_count": 2507,
+      "volume": 718372
+    },
+    {
+      "average": 4563000.0,
+      "date": "2026-08-14",
+      "highest": 4580000.0,
+      "lowest": 4550000.0,
+      "order_count": 2738,
+      "volume": 943481
+    },
+    {
+      "average": 4602000.0,
+      "date": "2026-08-15",
+      "highest": 4750000.0,
+      "lowest": 4588000.0,
+      "order_count": 2867,
+      "volume": 952550
+    },
+    {
+      "average": 4590000.0,
+      "date": "2026-08-16",
+      "highest": 4750000.0,
+      "lowest": 4562000.0,
+      "order_count": 3225,
+      "volume": 991606
+    },
+    {
+      "average": 4602000.0,
+      "date": "2026-08-17",
+      "highest": 4815000.0,
+      "lowest": 4585000.0,
+      "order_count": 2456,
+      "volume": 638799
+    },
+    {
+      "average": 4595000.0,
+      "date": "2026-08-18",
+      "highest": 4810000.0,
+      "lowest": 4578000.0,
+      "order_count": 2652,
+      "volume": 773009
+    },
+    {
+      "average": 4625000.0,
+      "date": "2026-08-19",
+      "highest": 4839000.0,
+      "lowest": 4610000.0,
+      "order_count": 2383,
+      "volume": 701763
+    },
+    {
+      "average": 4610000.0,
+      "date": "2026-08-20",
+      "highest": 4780000.0,
+      "lowest": 4600000.0,
+      "order_count": 2456,
+      "volume": 802389
+    },
+    {
+      "average": 4610000.0,
+      "date": "2026-08-21",
+      "highest": 4750000.0,
+      "lowest": 4601000.0,
+      "order_count": 2650,
+      "volume": 845490
+    },
+    {
+      "average": 4603000.0,
+      "date": "2026-08-22",
+      "highest": 4644000.0,
+      "lowest": 4579000.0,
+      "order_count": 3333,
+      "volume": 1404577
+    },
+    {
+      "average": 4579000.0,
+      "date": "2026-08-23",
+      "highest": 4600000.0,
+      "lowest": 4571000.0,
+      "order_count": 3279,
+      "volume": 1431819
+    },
+    {
+      "average": 4592000.0,
+      "date": "2026-08-24",
+      "highest": 4693000.0,
+      "lowest": 4585000.0,
+      "order_count": 2565,
+      "volume": 1006929
+    },
+    {
+      "average": 4590000.0,
+      "date": "2026-08-25",
+      "highest": 4700000.0,
+      "lowest": 4581000.0,
+      "order_count": 2676,
+      "volume": 1094302
+    },
+    {
+      "average": 4581000.0,
+      "date": "2026-08-26",
+      "highest": 4600000.0,
+      "lowest": 4576000.0,
+      "order_count": 2607,
+      "volume": 1182302
+    },
+    {
+      "average": 4657000.0,
+      "date": "2026-08-27",
+      "highest": 4799000.0,
+      "lowest": 4605000.0,
+      "order_count": 3304,
+      "volume": 1407115
+    },
+    {
+      "average": 4626000.0,
+      "date": "2026-08-28",
+      "highest": 4820000.0,
+      "lowest": 4622000.0,
+      "order_count": 3291,
+      "volume": 1311692
+    },
+    {
+      "average": 4635000.0,
+      "date": "2026-08-29",
+      "highest": 4784000.0,
+      "lowest": 4615000.0,
+      "order_count": 3510,
+      "volume": 1345866
+    },
+    {
+      "average": 4610000.0,
+      "date": "2026-08-30",
+      "highest": 4798000.0,
+      "lowest": 4587000.0,
+      "order_count": 3710,
+      "volume": 1268528
+    },
+    {
+      "average": 4606000.0,
+      "date": "2026-08-31",
+      "highest": 4800000.0,
+      "lowest": 4601000.0,
+      "order_count": 3037,
+      "volume": 1204442
+    },
+    {
+      "average": 4606000.0,
+      "date": "2026-09-01",
+      "highest": 4798000.0,
+      "lowest": 4601000.0,
+      "order_count": 3838,
+      "volume": 1244077
+    },
+    {
+      "average": 4624000.0,
+      "date": "2026-09-02",
+      "highest": 4827000.0,
+      "lowest": 4604000.0,
+      "order_count": 3771,
+      "volume": 1150052
+    },
+    {
+      "average": 4602000.0,
+      "date": "2026-09-03",
+      "highest": 4798000.0,
+      "lowest": 4597000.0,
+      "order_count": 3022,
+      "volume": 845643
+    },
+    {
+      "average": 4612000.0,
+      "date": "2026-09-04",
+      "highest": 4799000.0,
+      "lowest": 4604000.0,
+      "order_count": 2710,
+      "volume": 840651
+    },
+    {
+      "average": 4607000.0,
+      "date": "2026-09-05",
+      "highest": 4800000.0,
+      "lowest": 4604000.0,
+      "order_count": 3169,
+      "volume": 1168249
+    },
+    {
+      "average": 4609000.0,
+      "date": "2026-09-06",
+      "highest": 4800000.0,
+      "lowest": 4604000.0,
+      "order_count": 3089,
+      "volume": 1050282
+    },
+    {
+      "average": 4616000.0,
+      "date": "2026-09-07",
+      "highest": 4810000.0,
+      "lowest": 4612000.0,
+      "order_count": 2742,
+      "volume": 932309
+    },
+    {
+      "average": 4632000.0,
+      "date": "2026-09-08",
+      "highest": 4802000.0,
+      "lowest": 4619000.0,
+      "order_count": 2396,
+      "volume": 649199
+    },
+    {
+      "average": 4663000.0,
+      "date": "2026-09-09",
+      "highest": 4846000.0,
+      "lowest": 4643000.0,
+      "order_count": 2608,
+      "volume": 719124
+    },
+    {
+      "average": 4646000.0,
+      "date": "2026-09-10",
+      "highest": 4800000.0,
+      "lowest": 4642000.0,
+      "order_count": 2343,
+      "volume": 726863
+    },
+    {
+      "average": 4666000.0,
+      "date": "2026-09-11",
+      "highest": 4849000.0,
+      "lowest": 4660000.0,
+      "order_count": 2503,
+      "volume": 672085
+    },
+    {
+      "average": 4900000.0,
+      "date": "2026-09-12",
+      "highest": 5014000.0,
+      "lowest": 4840000.0,
+      "order_count": 4870,
+      "volume": 1709895
+    },
+    {
+      "average": 4953000.0,
+      "date": "2026-09-13",
+      "highest": 5000000.0,
+      "lowest": 4785000.0,
+      "order_count": 4521,
+      "volume": 1464820
+    },
+    {
+      "average": 4970000.0,
+      "date": "2026-09-14",
+      "highest": 4986000.0,
+      "lowest": 4813000.0,
+      "order_count": 3442,
+      "volume": 1057210
+    },
+    {
+      "average": 4819000.0,
+      "date": "2026-09-15",
+      "highest": 4989000.0,
+      "lowest": 4755000.0,
+      "order_count": 3483,
+      "volume": 1128631
+    },
+    {
+      "average": 4811000.0,
+      "date": "2026-09-16",
+      "highest": 4988000.0,
+      "lowest": 4743000.0,
+      "order_count": 3204,
+      "volume": 976188
+    },
+    {
+      "average": 4842000.0,
+      "date": "2026-09-17",
+      "highest": 4995000.0,
+      "lowest": 4750000.0,
+      "order_count": 3031,
+      "volume": 991415
+    },
+    {
+      "average": 4831000.0,
+      "date": "2026-09-18",
+      "highest": 4997000.0,
+      "lowest": 4772000.0,
+      "order_count": 3073,
+      "volume": 896512
+    },
+    {
+      "average": 4970000.0,
+      "date": "2026-09-19",
+      "highest": 5000000.0,
+      "lowest": 4767000.0,
+      "order_count": 3886,
+      "volume": 1172340
+    },
+    {
+      "average": 4915000.0,
+      "date": "2026-09-20",
+      "highest": 4999000.0,
+      "lowest": 4737000.0,
+      "order_count": 3895,
+      "volume": 1167754
+    },
+    {
+      "average": 4673000.0,
+      "date": "2026-09-21",
+      "highest": 4850000.0,
+      "lowest": 4650000.0,
+      "order_count": 2258,
+      "volume": 691964
+    },
+    {
+      "average": 4668000.0,
+      "date": "2026-09-22",
+      "highest": 4795000.0,
+      "lowest": 4652000.0,
+      "order_count": 2442,
+      "volume": 721537
+    },
+    {
+      "average": 4655000.0,
+      "date": "2026-09-23",
+      "highest": 4710000.0,
+      "lowest": 4646000.0,
+      "order_count": 2530,
+      "volume": 882930
+    },
+    {
+      "average": 4651000.0,
+      "date": "2026-09-24",
+      "highest": 4800000.0,
+      "lowest": 4640000.0,
+      "order_count": 2656,
+      "volume": 820684
+    },
+    {
+      "average": 4668000.0,
+      "date": "2026-09-25",
+      "highest": 4688000.0,
+      "lowest": 4657000.0,
+      "order_count": 2670,
+      "volume": 747949
+    },
+    {
+      "average": 4648000.0,
+      "date": "2026-09-26",
+      "highest": 4664000.0,
+      "lowest": 4640000.0,
+      "order_count": 3506,
+      "volume": 1484458
+    },
+    {
+      "average": 4645000.0,
+      "date": "2026-09-27",
+      "highest": 4658000.0,
+      "lowest": 4641000.0,
+      "order_count": 3627,
+      "volume": 1369794
+    },
+    {
+      "average": 4651000.0,
+      "date": "2026-09-28",
+      "highest": 4665000.0,
+      "lowest": 4646000.0,
+      "order_count": 2909,
+      "volume": 1019291
+    },
+    {
+      "average": 4656000.0,
+      "date": "2026-09-29",
+      "highest": 4735000.0,
+      "lowest": 4650000.0,
+      "order_count": 3002,
+      "volume": 1210525
+    },
+    {
+      "average": 4655000.0,
+      "date": "2026-09-30",
+      "highest": 4660000.0,
+      "lowest": 4652000.0,
+      "order_count": 2710,
+      "volume": 1101726
+    },
+    {
+      "average": 4659000.0,
+      "date": "2026-10-01",
+      "highest": 4674000.0,
+      "lowest": 4656000.0,
+      "order_count": 2814,
+      "volume": 1133217
+    },
+    {
+      "average": 4655000.0,
+      "date": "2026-10-02",
+      "highest": 4666000.0,
+      "lowest": 4652000.0,
+      "order_count": 3128,
+      "volume": 1136028
+    },
+    {
+      "average": 4660000.0,
+      "date": "2026-10-03",
+      "highest": 4664000.0,
+      "lowest": 4658000.0,
+      "order_count": 3560,
+      "volume": 1268916
+    },
+    {
+      "average": 4662000.0,
+      "date": "2026-10-04",
+      "highest": 4680000.0,
+      "lowest": 4655000.0,
+      "order_count": 3398,
+      "volume": 1212430
+    },
+    {
+      "average": 4707000.0,
+      "date": "2026-10-05",
+      "highest": 4878000.0,
+      "lowest": 4690000.0,
+      "order_count": 2574,
+      "volume": 795351
+    },
+    {
+      "average": 4728000.0,
+      "date": "2026-10-06",
+      "highest": 4923000.0,
+      "lowest": 4708000.0,
+      "order_count": 2475,
+      "volume": 824374
+    },
+    {
+      "average": 4735000.0,
+      "date": "2026-10-07",
+      "highest": 4915000.0,
+      "lowest": 4722000.0,
+      "order_count": 2249,
+      "volume": 779037
+    },
+    {
+      "average": 4723000.0,
+      "date": "2026-10-08",
+      "highest": 4867000.0,
+      "lowest": 4715000.0,
+      "order_count": 2325,
+      "volume": 776871
+    },
+    {
+      "average": 4724000.0,
+      "date": "2026-10-09",
+      "highest": 4848000.0,
+      "lowest": 4710000.0,
+      "order_count": 2699,
+      "volume": 876925
+    },
+    {
+      "average": 4720000.0,
+      "date": "2026-10-10",
+      "highest": 4849000.0,
+      "lowest": 4714000.0,
+      "order_count": 3010,
+      "volume": 1005894
+    },
+    {
+      "average": 4726000.0,
+      "date": "2026-10-11",
+      "highest": 4850000.0,
+      "lowest": 4716000.0,
+      "order_count": 3069,
+      "volume": 1021668
+    },
+    {
+      "average": 4727000.0,
+      "date": "2026-10-12",
+      "highest": 4900000.0,
+      "lowest": 4718000.0,
+      "order_count": 2742,
+      "volume": 982603
+    },
+    {
+      "average": 4724000.0,
+      "date": "2026-10-13",
+      "highest": 4919000.0,
+      "lowest": 4710000.0,
+      "order_count": 3386,
+      "volume": 704708
+    },
+    {
+      "average": 4735000.0,
+      "date": "2026-10-14",
+      "highest": 4955000.0,
+      "lowest": 4726000.0,
+      "order_count": 3308,
+      "volume": 680212
+    },
+    {
+      "average": 4732000.0,
+      "date": "2026-10-15",
+      "highest": 4897000.0,
+      "lowest": 4723000.0,
+      "order_count": 3071,
+      "volume": 724663
+    },
+    {
+      "average": 4728000.0,
+      "date": "2026-10-16",
+      "highest": 4859000.0,
+      "lowest": 4723000.0,
+      "order_count": 2876,
+      "volume": 857835
+    },
+    {
+      "average": 4727000.0,
+      "date": "2026-10-17",
+      "highest": 4860000.0,
+      "lowest": 4723000.0,
+      "order_count": 3071,
+      "volume": 827102
+    },
+    {
+      "average": 4719000.0,
+      "date": "2026-10-18",
+      "highest": 4845000.0,
+      "lowest": 4711000.0,
+      "order_count": 3417,
+      "volume": 984506
+    },
+    {
+      "average": 4717000.0,
+      "date": "2026-10-19",
+      "highest": 4909000.0,
+      "lowest": 4708000.0,
+      "order_count": 2438,
+      "volume": 671978
+    },
+    {
+      "average": 4732000.0,
+      "date": "2026-10-20",
+      "highest": 4900000.0,
+      "lowest": 4713000.0,
+      "order_count": 2465,
+      "volume": 663314
+    },
+    {
+      "average": 4750000.0,
+      "date": "2026-10-21",
+      "highest": 4950000.0,
+      "lowest": 4722000.0,
+      "order_count": 2335,
+      "volume": 665498
+    },
+    {
+      "average": 4754000.0,
+      "date": "2026-10-22",
+      "highest": 4950000.0,
+      "lowest": 4742000.0,
+      "order_count": 2364,
+      "volume": 733352
+    },
+    {
+      "average": 4730000.0,
+      "date": "2026-10-23",
+      "highest": 4763000.0,
+      "lowest": 4693000.0,
+      "order_count": 3103,
+      "volume": 1433114
+    },
+    {
+      "average": 4764000.0,
+      "date": "2026-10-24",
+      "highest": 4827000.0,
+      "lowest": 4680000.0,
+      "order_count": 4518,
+      "volume": 2020451
+    },
+    {
+      "average": 4810000.0,
+      "date": "2026-10-25",
+      "highest": 4960000.0,
+      "lowest": 4790000.0,
+      "order_count": 4054,
+      "volume": 1458701
+    },
+    {
+      "average": 4808000.0,
+      "date": "2026-10-26",
+      "highest": 4984000.0,
+      "lowest": 4800000.0,
+      "order_count": 3179,
+      "volume": 1231370
+    },
+    {
+      "average": 4803000.0,
+      "date": "2026-10-27",
+      "highest": 4980000.0,
+      "lowest": 4785000.0,
+      "order_count": 2977,
+      "volume": 1155122
+    },
+    {
+      "average": 4784000.0,
+      "date": "2026-10-28",
+      "highest": 4948000.0,
+      "lowest": 4779000.0,
+      "order_count": 2932,
+      "volume": 1166171
+    },
+    {
+      "average": 4777000.0,
+      "date": "2026-10-29",
+      "highest": 4900000.0,
+      "lowest": 4767000.0,
+      "order_count": 3126,
+      "volume": 1160910
+    },
+    {
+      "average": 4767000.0,
+      "date": "2026-10-30",
+      "highest": 4900000.0,
+      "lowest": 4764000.0,
+      "order_count": 3128,
+      "volume": 1379678
+    },
+    {
+      "average": 4772000.0,
+      "date": "2026-10-31",
+      "highest": 4890000.0,
+      "lowest": 4767000.0,
+      "order_count": 3606,
+      "volume": 1449896
+    },
+    {
+      "average": 4767000.0,
+      "date": "2026-11-01",
+      "highest": 4925000.0,
+      "lowest": 4760000.0,
+      "order_count": 3690,
+      "volume": 1539287
+    },
+    {
+      "average": 4754000.0,
+      "date": "2026-11-02",
+      "highest": 4850000.0,
+      "lowest": 4745000.0,
+      "order_count": 3356,
+      "volume": 1551919
+    },
+    {
+      "average": 4772000.0,
+      "date": "2026-11-03",
+      "highest": 4950000.0,
+      "lowest": 4750000.0,
+      "order_count": 2934,
+      "volume": 1192597
+    },
+    {
+      "average": 4762000.0,
+      "date": "2026-11-04",
+      "highest": 4975000.0,
+      "lowest": 4754000.0,
+      "order_count": 2217,
+      "volume": 757818
+    },
+    {
+      "average": 4757000.0,
+      "date": "2026-11-05",
+      "highest": 4801000.0,
+      "lowest": 4753000.0,
+      "order_count": 1959,
+      "volume": 813377
+    },
+    {
+      "average": 4766000.0,
+      "date": "2026-11-06",
+      "highest": 4972000.0,
+      "lowest": 4757000.0,
+      "order_count": 2166,
+      "volume": 760672
+    },
+    {
+      "average": 4765000.0,
+      "date": "2026-11-07",
+      "highest": 4920000.0,
+      "lowest": 4757000.0,
+      "order_count": 2546,
+      "volume": 932016
+    },
+    {
+      "average": 4790000.0,
+      "date": "2026-11-08",
+      "highest": 4988000.0,
+      "lowest": 4779000.0,
+      "order_count": 2317,
+      "volume": 739246
+    },
+    {
+      "average": 4810000.0,
+      "date": "2026-11-09",
+      "highest": 4998000.0,
+      "lowest": 4798000.0,
+      "order_count": 2086,
+      "volume": 663851
+    },
+    {
+      "average": 5018000.0,
+      "date": "2026-11-10",
+      "highest": 5183000.0,
+      "lowest": 4960000.0,
+      "order_count": 4833,
+      "volume": 1309234
+    },
+    {
+      "average": 4917000.0,
+      "date": "2026-11-11",
+      "highest": 5093000.0,
+      "lowest": 4864000.0,
+      "order_count": 4029,
+      "volume": 1037064
+    },
+    {
+      "average": 4900000.0,
+      "date": "2026-11-12",
+      "highest": 4994000.0,
+      "lowest": 4857000.0,
+      "order_count": 3329,
+      "volume": 875913
+    },
+    {
+      "average": 4845000.0,
+      "date": "2026-11-13",
+      "highest": 5049000.0,
+      "lowest": 4836000.0,
+      "order_count": 3399,
+      "volume": 866614
+    },
+    {
+      "average": 4850000.02,
+      "date": "2026-11-14",
+      "highest": 5071000.0,
+      "lowest": 4831000.0,
+      "order_count": 3652,
+      "volume": 763273
+    },
+    {
+      "average": 4884000.0,
+      "date": "2026-11-15",
+      "highest": 5087000.0,
+      "lowest": 4862000.0,
+      "order_count": 3507,
+      "volume": 934465
+    },
+    {
+      "average": 4857000.0,
+      "date": "2026-11-16",
+      "highest": 5058000.0,
+      "lowest": 4849000.0,
+      "order_count": 3167,
+      "volume": 849588
+    },
+    {
+      "average": 4902000.0,
+      "date": "2026-11-17",
+      "highest": 5065000.0,
+      "lowest": 4852000.0,
+      "order_count": 2856,
+      "volume": 772903
+    },
+    {
+      "average": 4911000.0,
+      "date": "2026-11-18",
+      "highest": 5080000.0,
+      "lowest": 4866000.0,
+      "order_count": 2659,
+      "volume": 681359
+    },
+    {
+      "average": 5081000.0,
+      "date": "2026-11-19",
+      "highest": 5085000.0,
+      "lowest": 4910000.0,
+      "order_count": 2998,
+      "volume": 989273
+    },
+    {
+      "average": 4922000.0,
+      "date": "2026-11-20",
+      "highest": 5090000.0,
+      "lowest": 4882000.0,
+      "order_count": 3067,
+      "volume": 968805
+    },
+    {
+      "average": 4859000.0,
+      "date": "2026-11-21",
+      "highest": 5000000.0,
+      "lowest": 4852000.0,
+      "order_count": 2805,
+      "volume": 921753
+    },
+    {
+      "average": 4901000.0,
+      "date": "2026-11-22",
+      "highest": 5075000.0,
+      "lowest": 4881000.0,
+      "order_count": 2799,
+      "volume": 832025
+    },
+    {
+      "average": 4902000.0,
+      "date": "2026-11-23",
+      "highest": 5075000.0,
+      "lowest": 4878000.0,
+      "order_count": 2163,
+      "volume": 673107
+    },
+    {
+      "average": 4890000.0,
+      "date": "2026-11-24",
+      "highest": 5094000.0,
+      "lowest": 4872000.0,
+      "order_count": 2301,
+      "volume": 826944
+    },
+    {
+      "average": 4904000.0,
+      "date": "2026-11-25",
+      "highest": 5071000.0,
+      "lowest": 4872000.0,
+      "order_count": 2265,
+      "volume": 866447
+    },
+    {
+      "average": 4896000.0,
+      "date": "2026-11-26",
+      "highest": 5059000.0,
+      "lowest": 4873000.0,
+      "order_count": 2325,
+      "volume": 760747
+    },
+    {
+      "average": 4855000.0,
+      "date": "2026-11-27",
+      "highest": 4871000.0,
+      "lowest": 4842000.0,
+      "order_count": 3487,
+      "volume": 2303476
+    },
+    {
+      "average": 4883000.0,
+      "date": "2026-11-28",
+      "highest": 4950000.0,
+      "lowest": 4870000.0,
+      "order_count": 3236,
+      "volume": 1562430
+    },
+    {
+      "average": 4889000.0,
+      "date": "2026-11-29",
+      "highest": 4950000.0,
+      "lowest": 4875000.0,
+      "order_count": 2975,
+      "volume": 1449025
+    },
+    {
+      "average": 4893000.0,
+      "date": "2026-11-30",
+      "highest": 4900000.0,
+      "lowest": 4890000.0,
+      "order_count": 2567,
+      "volume": 1273260
+    },
+    {
+      "average": 4893000.0,
+      "date": "2026-12-01",
+      "highest": 4918000.0,
+      "lowest": 4888000.0,
+      "order_count": 2576,
+      "volume": 1288399
+    },
+    {
+      "average": 4899000.0,
+      "date": "2026-12-02",
+      "highest": 4906000.0,
+      "lowest": 4892000.0,
+      "order_count": 2367,
+      "volume": 1333054
+    },
+    {
+      "average": 4906000.0,
+      "date": "2026-12-03",
+      "highest": 4996000.0,
+      "lowest": 4899000.0,
+      "order_count": 2196,
+      "volume": 927886
+    },
+    {
+      "average": 5165000.0,
+      "date": "2026-12-04",
+      "highest": 5340000.0,
+      "lowest": 5010000.0,
+      "order_count": 4071,
+      "volume": 1990482
+    },
+    {
+      "average": 5208000.0,
+      "date": "2026-12-05",
+      "highest": 5387000.0,
+      "lowest": 5172000.0,
+      "order_count": 4994,
+      "volume": 2335195
+    },
+    {
+      "average": 5205000.0,
+      "date": "2026-12-06",
+      "highest": 5337000.0,
+      "lowest": 5162000.0,
+      "order_count": 4711,
+      "volume": 2066308
+    },
+    {
+      "average": 5251000.0,
+      "date": "2026-12-07",
+      "highest": 5343000.0,
+      "lowest": 5181000.0,
+      "order_count": 3290,
+      "volume": 1597885
+    },
+    {
+      "average": 5363000.0,
+      "date": "2026-12-08",
+      "highest": 5395000.0,
+      "lowest": 5264000.0,
+      "order_count": 3927,
+      "volume": 1904967
+    },
+    {
+      "average": 5390000.0,
+      "date": "2026-12-09",
+      "highest": 5403000.0,
+      "lowest": 5274000.0,
+      "order_count": 3693,
+      "volume": 1375633
+    },
+    {
+      "average": 4989000.0,
+      "date": "2026-12-10",
+      "highest": 5160000.0,
+      "lowest": 4960000.0,
+      "order_count": 2276,
+      "volume": 724298
+    },
+    {
+      "average": 4991000.0,
+      "date": "2026-12-11",
+      "highest": 5120000.0,
+      "lowest": 4974000.0,
+      "order_count": 2172,
+      "volume": 747018
+    },
+    {
+      "average": 4992000.0,
+      "date": "2026-12-12",
+      "highest": 5105000.0,
+      "lowest": 4983000.0,
+      "order_count": 2534,
+      "volume": 758726
+    },
+    {
+      "average": 5000000.0,
+      "date": "2026-12-13",
+      "highest": 5132000.0,
+      "lowest": 4991000.0,
+      "order_count": 2452,
+      "volume": 753413
+    },
+    {
+      "average": 5012000.0,
+      "date": "2026-12-14",
+      "highest": 5180000.0,
+      "lowest": 5009000.0,
+      "order_count": 1956,
+      "volume": 660650
+    },
+    {
+      "average": 5028000.0,
+      "date": "2026-12-15",
+      "highest": 5190000.0,
+      "lowest": 5024000.0,
+      "order_count": 2034,
+      "volume": 691631
+    },
+    {
+      "average": 5050000.0,
+      "date": "2026-12-16",
+      "highest": 5198000.0,
+      "lowest": 5039000.0,
+      "order_count": 2097,
+      "volume": 822781
+    },
+    {
+      "average": 5073000.0,
+      "date": "2026-12-17",
+      "highest": 5110000.0,
+      "lowest": 5055000.0,
+      "order_count": 2146,
+      "volume": 862466
+    },
+    {
+      "average": 5152000.0,
+      "date": "2026-12-18",
+      "highest": 5229000.0,
+      "lowest": 5075000.0,
+      "order_count": 2268,
+      "volume": 843605
+    },
+    {
+      "average": 5118000.0,
+      "date": "2026-12-19",
+      "highest": 5294000.0,
+      "lowest": 5082000.0,
+      "order_count": 2551,
+      "volume": 857445
+    },
+    {
+      "average": 5174000.0,
+      "date": "2026-12-20",
+      "highest": 5295000.0,
+      "lowest": 5122000.0,
+      "order_count": 2466,
+      "volume": 818293
+    },
+    {
+      "average": 5130000.0,
+      "date": "2026-12-21",
+      "highest": 5312000.0,
+      "lowest": 5120000.0,
+      "order_count": 2244,
+      "volume": 1002103
+    },
+    {
+      "average": 5101000.0,
+      "date": "2026-12-22",
+      "highest": 5157000.0,
+      "lowest": 5071000.0,
+      "order_count": 2437,
+      "volume": 1055501
+    },
+    {
+      "average": 5092000.0,
+      "date": "2026-12-23",
+      "highest": 5107000.0,
+      "lowest": 5085000.0,
+      "order_count": 2671,
+      "volume": 1559238
+    }
+  ]
+}

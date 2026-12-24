@@ -14,6 +14,11 @@ const (
 	AmarrSystem        = 30002187
 	TritaniumType      = 34
 	ForgeRegion        = 10000002
+	DomainRegion       = 10000043
+
+	// PLEX trades only in a region of its own.
+	PLEXType   = 44992
+	PLEXRegion = 19000001
 
 	// Items whose order book in The Forge is recorded, one per market state.
 	DrakeType             = 24698 // the structure next door outbids the station
@@ -24,7 +29,8 @@ const (
 
 	errorCharacterID = 1
 
-	queryPage = "page"
+	queryPage   = "page"
+	queryTypeID = "type_id"
 
 	statusForbidden    = 403
 	statusErrorLimited = 420
@@ -58,25 +64,39 @@ func Catalog() []Spec {
 		{Method: nhttp.MethodPost, Path: "/universe/ids", Body: []string{
 			"Jita", "Amarr", "Tritanium", "Rifter", "Drake",
 			"Spaceship Command", "Thanatos", "Shield Boost Amplifier I Blueprint", "Capsule",
+			"PLEX", "Domain",
 		}},
 		{Method: nhttp.MethodGet, Path: "/markets/prices"},
 		{Method: nhttp.MethodPost, Path: Path("route", id(JitaSystem), id(AmarrSystem)), Body: map[string]any{"preference": "Shorter"}},
 		{Method: nhttp.MethodGet, Path: Path("characters", id(errorCharacterID), "wallet"), Status: statusForbidden},
 		{Method: nhttp.MethodGet, Path: Path("characters", id(errorCharacterID), "assets"), Status: statusErrorLimited},
-		forgeOrders(TritaniumType),
-		forgeOrders(DrakeType),
-		forgeOrders(SpaceshipCommandType),
-		forgeOrders(ThanatosType),
-		forgeOrders(ShieldBoostAmpBPOType),
-		forgeOrders(CapsuleType),
+		orderBook(ForgeRegion, TritaniumType),
+		orderBook(ForgeRegion, DrakeType),
+		orderBook(ForgeRegion, SpaceshipCommandType),
+		orderBook(ForgeRegion, ThanatosType),
+		orderBook(ForgeRegion, ShieldBoostAmpBPOType),
+		orderBook(ForgeRegion, CapsuleType),
+		orderBook(DomainRegion, TritaniumType),
+		orderBook(PLEXRegion, PLEXType),
+		priceHistory(ForgeRegion, TritaniumType),
+		priceHistory(PLEXRegion, PLEXType),
 	}
 }
 
-func forgeOrders(typeID int) Spec {
+func orderBook(regionID, typeID int) Spec {
 	return Spec{
 		Method:   nhttp.MethodGet,
-		Path:     Path("markets", id(ForgeRegion), "orders"),
-		Query:    map[string]string{"type_id": id(typeID), "order_type": "all", queryPage: "1"},
+		Path:     Path("markets", id(regionID), "orders"),
+		Query:    map[string]string{queryTypeID: id(typeID), "order_type": "all", queryPage: "1"},
+		Snapshot: true,
+	}
+}
+
+func priceHistory(regionID, typeID int) Spec {
+	return Spec{
+		Method:   nhttp.MethodGet,
+		Path:     Path("markets", id(regionID), "history"),
+		Query:    map[string]string{queryTypeID: id(typeID)},
 		Snapshot: true,
 	}
 }

@@ -417,6 +417,8 @@ Live best buy and sell price for an item, from real orders on the market.
 
 Use this — not the average price in asset or mining results — whenever the answer involves actually buying or selling something. best_sell is what you would pay to buy right now; best_buy is what you would get selling instantly.
 
+PLEX trades on one market for all regions: region and whole_region do not apply to it.
+
 Returns: best_sell, best_buy, spread_pct, volumes, ccp_average_price, packaged_volume_m3.
 
 | Parameter | Type | Required | Bounds | Description |
