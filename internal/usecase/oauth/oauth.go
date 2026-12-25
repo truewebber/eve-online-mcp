@@ -226,60 +226,6 @@ type asMetaDocument struct {
 	JWKSURI string `json:"jwks_uri,omitempty"`
 }
 
-func (s *Server) ServeRegister(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusNoContent)
-
-		return
-	}
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-
-		return
-	}
-	var req struct {
-		RedirectURIs []string `json:"redirect_uris"`
-		ClientName   string   `json:"client_name"`
-	}
-	err := json.NewDecoder(r.Body).Decode(&req)
-	if err != nil || len(req.RedirectURIs) == 0 {
-		http.Error(w, `{"error":"invalid_client_metadata"}`, http.StatusBadRequest)
-
-		return
-	}
-	var allowed []string
-	for _, u := range req.RedirectURIs {
-		if s.redirectAllowed(u) {
-			allowed = append(allowed, u)
-		}
-	}
-	if len(allowed) == 0 {
-		http.Error(w, `{"error":"invalid_redirect_uri"}`, http.StatusBadRequest)
-
-		return
-	}
-	id := randomID(clientIDBytes)
-	err = s.clients.Upsert(r.Context(), oauthclient.Client{ID: id, Name: req.ClientName, RedirectURIs: allowed})
-	if err != nil {
-		s.writeOAuthError(w, err)
-
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	if err := json.NewEncoder(w).Encode(map[string]any{
-		paramClientID:                id,
-		"redirect_uris":              allowed,
-		"grant_types":                []string{grantAuthCode, grantRefresh},
-		"response_types":             []string{paramCode},
-		"token_endpoint_auth_method": "none",
-		"client_name":                req.ClientName,
-	}); err != nil {
-		s.logger.Error("oauth: encode client registration", "err", err)
-	}
-}
-
 func (s *Server) ServeAuthorize(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	mcpClient := q.Get(paramClientID)
@@ -297,6 +243,8 @@ func (s *Server) ServeAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.clientRedirectOK(r.Context(), mcpClient, redirect) {
+		s.logger.Info("oauth: authorize refused", logKeyReason, "the redirect_uri is not on the allow-list",
+			logKeyRequest, logSafe(queryParams(q), 0), logKeyCaller, s.caller(r))
 		http.Error(w, "unknown client or redirect_uri", http.StatusBadRequest)
 
 		return
