@@ -3,13 +3,19 @@ package http
 import (
 	"container/list"
 	"sync"
+	"time"
 )
 
-const maxNameEntries = 50_000
+const (
+	maxNameEntries = 50_000
+	// Owners rename structures, and CCP renames items and stations.
+	nameTTL = 24 * time.Hour
+)
 
 type nameItem struct {
-	id   int
-	name string
+	id      int
+	name    string
+	fetched time.Time
 }
 
 type nameCache struct {
@@ -22,9 +28,11 @@ func newNameCache() *nameCache {
 	return &nameCache{ll: list.New(), items: map[int]*list.Element{}}
 }
 
+// An expired name stays in names, so it is still shown when ESI cannot give
+// a new one. Absent and expired ids are both in toFetch.
 type nameHit struct {
 	names   map[int]string
-	missing []int
+	toFetch []int
 }
 
 func (c *nameCache) get(ids []int) nameHit {
@@ -34,18 +42,21 @@ func (c *nameCache) get(ids []int) nameHit {
 	for _, id := range ids {
 		el, ok := c.items[id]
 		if !ok {
-			out.missing = append(out.missing, id)
+			out.toFetch = append(out.toFetch, id)
 
 			continue
 		}
 		item, ok := el.Value.(*nameItem)
 		if !ok {
-			out.missing = append(out.missing, id)
+			out.toFetch = append(out.toFetch, id)
 
 			continue
 		}
 		c.ll.MoveToFront(el)
 		out.names[id] = item.name
+		if time.Since(item.fetched) >= nameTTL {
+			out.toFetch = append(out.toFetch, id)
+		}
 	}
 
 	return out
@@ -62,12 +73,12 @@ func (c *nameCache) put(id int, name string) {
 		if !ok {
 			return
 		}
-		item.name = name
+		item.name, item.fetched = name, time.Now()
 		c.ll.MoveToFront(el)
 
 		return
 	}
-	c.items[id] = c.ll.PushFront(&nameItem{id: id, name: name})
+	c.items[id] = c.ll.PushFront(&nameItem{id: id, name: name, fetched: time.Now()})
 	for c.ll.Len() > maxNameEntries {
 		el := c.ll.Back()
 		if el == nil {

@@ -54,14 +54,14 @@ func genericBody(path string) json.RawMessage {
 	switch {
 	case isCharacterSheet(path):
 		return mustJSON(map[string]any{
-			"name":            "Fixture Pilot",
+			fieldName:         "Fixture Pilot",
 			"corporation_id":  npcCorpID,
 			"security_status": 0.0,
 			"birthday":        "2010-01-01T00:00:00Z",
 		})
 	case isCorporationSheet(path):
 		return mustJSON(map[string]any{
-			"name":         "CBD Corporation",
+			fieldName:      "CBD Corporation",
 			"ticker":       "CBD",
 			"ceo_id":       1,
 			"member_count": 1,

@@ -10,6 +10,7 @@ const (
 
 	PublicCharacterID  = 196379789
 	FixtureCharacterID = 2112000001
+	FixtureStructureID = 1_030_000_000_001
 	JitaSystem         = 30000142
 	AmarrSystem        = 30002187
 	TritaniumType      = 34
@@ -31,6 +32,9 @@ const (
 
 	queryPage   = "page"
 	queryTypeID = "type_id"
+
+	fieldName  = "name"
+	fieldError = "error"
 
 	statusForbidden    = 403
 	statusErrorLimited = 420
@@ -60,6 +64,8 @@ func Catalog() []Spec {
 		{Method: nhttp.MethodGet, Path: assets, Query: map[string]string{queryPage: "1"}, Auth: true},
 		{Method: nhttp.MethodGet, Path: assets, Query: map[string]string{queryPage: "2"}, Auth: true},
 		{Method: nhttp.MethodGet, Path: mail, Auth: true},
+		{Method: nhttp.MethodGet, Path: Path("characters", id(FixtureCharacterID), "orders"), Auth: true},
+		{Method: nhttp.MethodGet, Path: Path("universe", "structures", id(FixtureStructureID)), Auth: true},
 		{Method: nhttp.MethodPost, Path: "/universe/names", Body: []int{TritaniumType, JitaSystem}},
 		{Method: nhttp.MethodPost, Path: "/universe/ids", Body: []string{
 			"Jita", "Amarr", "Tritanium", "Rifter", "Drake",
