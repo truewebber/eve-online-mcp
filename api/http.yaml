@@ -248,11 +248,13 @@ paths:
       operationId: getAuthCallback
       summary: EVE SSO callback
       description: |
-        Completes the EVE login. Success redirects the browser back to
-        the MCP client, or renders an HTML confirmation when no client
-        redirect was stored. Failures render a static HTML catalog page
-        (400 / 503 / 500). CCP `error` / `error_description` and Go
-        errors stay in the log.
+        Completes the EVE login and redirects the browser back to the
+        MCP client: with `code` on success, with an OAuth `error` when
+        the sign-in failed, and always with the client's `state` and
+        `iss` (RFC 9207). A callback that cannot be tied to a client —
+        no `state`, or a `state` no login record has — renders a static
+        HTML catalog page (400 / 503 / 500). CCP `error` /
+        `error_description` and Go errors stay in the log.
       tags: [auth]
       parameters:
         - name: code
@@ -279,9 +281,9 @@ paths:
               schema:
                 type: string
         "302":
-          description: Back to the MCP client with an authorization code
+          description: Back to the MCP client with `code` or `error`, plus `state` and `iss`
         "400":
-          description: Catalog HTML — refused, unknown, mismatch, short grant, or bad callback
+          description: Catalog HTML — unknown or expired login, a CCP error without a known login, or bad callback
           content:
             text/html:
               schema:
@@ -378,7 +380,7 @@ paths:
             type: string
       responses:
         "302":
-          description: Redirect to EVE SSO
+          description: Redirect to EVE SSO, or back to the client with `error=server_error`, `state` and `iss` when the login could not be started
         "200":
           description: HTML hint (no OAuth parameters)
           content:

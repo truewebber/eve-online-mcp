@@ -47,6 +47,12 @@ const (
 	paramCodeVerifier = "code_verifier"
 	paramRedirectURI  = "redirect_uri"
 	paramGrantType    = "grant_type"
+	paramState        = "state"
+	paramError        = "error"
+	paramIssuer       = "iss"
+	codeAccessDenied  = "access_denied"
+	codeServerError   = "server_error"
+	codeUnavailable   = "temporarily_unavailable"
 	typRefresh        = "refresh"
 	schemeHTTP        = "http"
 	schemeHTTPS       = "https"
@@ -54,21 +60,22 @@ const (
 )
 
 var (
-	ErrUnknownLogin    = errors.New("oauth: unknown login")
-	ErrHMACTooShort    = errors.New("oauth: HMAC key is too short")
-	ErrClientMismatch  = errors.New("oauth: client or pkce mismatch")
-	ErrLoginRefused    = errors.New("oauth: login refused")
-	ErrUnavailable     = errors.New("oauth: unavailable")
-	errShortGrant      = errors.New("oauth: short grant")
-	errBadAlg          = errors.New("alg")
-	errInvalidToken    = errors.New("invalid")
-	errNotRefresh      = errors.New("not refresh")
-	errNoSub           = errors.New("no sub")
-	errBadCharacter    = errors.New("oauth: character id")
-	errNoSID           = errors.New("oauth: sid")
-	errHostRequired    = errors.New("oauth: public URL, MCP path and callback URL are required")
-	errRuntimeRequired = errors.New("oauth: session runtime is required")
-	errLoggerRequired  = errors.New("oauth: logger is required")
+	ErrUnknownLogin        = errors.New("oauth: unknown login")
+	ErrHMACTooShort        = errors.New("oauth: HMAC key is too short")
+	ErrClientMismatch      = errors.New("oauth: client or pkce mismatch")
+	ErrLoginRefused        = errors.New("oauth: login refused")
+	ErrUnavailable         = errors.New("oauth: unavailable")
+	errShortGrant          = errors.New("oauth: short grant")
+	errBadAlg              = errors.New("alg")
+	errInvalidToken        = errors.New("invalid")
+	errNotRefresh          = errors.New("not refresh")
+	errNoSub               = errors.New("no sub")
+	errBadCharacter        = errors.New("oauth: character id")
+	errNoSID               = errors.New("oauth: sid")
+	errHostRequired        = errors.New("oauth: public URL, MCP path and callback URL are required")
+	errRuntimeRequired     = errors.New("oauth: session runtime is required")
+	errLoggerRequired      = errors.New("oauth: logger is required")
+	errRedirectNotAbsolute = errors.New("oauth: redirect_uri is not an absolute URL")
 )
 
 type ShortGrantError struct {
@@ -201,6 +208,8 @@ func (s *Server) AuthServerMeta() *oauthex.AuthServerMeta {
 		CodeChallengeMethodsSupported:     []string{"S256"},
 		TokenEndpointAuthMethodsSupported: []string{"none", "client_secret_post", "client_secret_basic"},
 		ScopesSupported:                   []string{scopeEve},
+
+		AuthorizationResponseIssParameterSupported: true,
 	}
 }
 
@@ -230,7 +239,7 @@ func (s *Server) ServeAuthorize(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	mcpClient := q.Get(paramClientID)
 	redirect := q.Get(paramRedirectURI)
-	state := q.Get("state")
+	state := q.Get(paramState)
 	challenge := q.Get("code_challenge")
 	if mcpClient == "" || redirect == "" || challenge == "" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -250,22 +259,16 @@ func (s *Server) ServeAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	record := loginstate.Login{MCPClientID: mcpClient, RedirectURI: redirect, MCPState: state, CodeChallenge: challenge}
 	prep, err := s.login.PrepareLogin(nil)
 	if err != nil {
-		s.writeOAuthError(w, err)
+		s.authorizeFailed(w, r, record, err)
 
 		return
 	}
-	if err := s.logins.Put(r.Context(), loginstate.Login{
-		State:         prep.State,
-		PKCEVerifier:  prep.Verifier,
-		Scopes:        prep.Scopes,
-		MCPClientID:   mcpClient,
-		RedirectURI:   redirect,
-		MCPState:      state,
-		CodeChallenge: challenge,
-	}); err != nil {
-		s.writeOAuthError(w, err)
+	record.State, record.PKCEVerifier, record.Scopes = prep.State, prep.Verifier, prep.Scopes
+	if err := s.logins.Put(r.Context(), record); err != nil {
+		s.authorizeFailed(w, r, record, err)
 
 		return
 	}
@@ -293,6 +296,19 @@ func (s *Server) ServeToken(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.Error(w, `{"error":"unsupported_grant_type"}`, http.StatusBadRequest)
 	}
+}
+
+// authorizeFailed reports a failure to a client whose redirect_uri has
+// passed the allow-list.
+func (s *Server) authorizeFailed(w http.ResponseWriter, r *http.Request, record loginstate.Login, err error) {
+	loc, buildErr := s.authResponse(record.RedirectURI, record.MCPState, paramError, codeServerError)
+	if buildErr != nil {
+		s.writeOAuthError(w, err)
+
+		return
+	}
+	s.logger.Error("oauth: server_error", "err", err)
+	http.Redirect(w, r, loc, http.StatusFound)
 }
 
 func (s *Server) writeOAuthError(w http.ResponseWriter, err error) {

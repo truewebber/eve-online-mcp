@@ -73,10 +73,14 @@ flows:
                     (EVE_CODE + our pkce_verifier [+ CLIENT_SECRET]) -> eve tokens;
                     CHECK granted scp covers the build's required set (SPEC §3.2);
                     upsert postgres.characters; park grant in postgres.auth_codes; mint OUR_CODE"
-      result: "302 -> client redirect_uri?code=OUR_CODE&state=mcp_state"
+      result: "302 -> client redirect_uri?code=OUR_CODE&state=mcp_state&iss=PUBLIC_URL"
       invariant: "EVE tokens NEVER enter this redirect — only our one-time code"
-      short_grant: "no code minted, no session; human page names the missing scopes
-                    and the instance application that has to list them"
+      short_grant: "no code minted, no session; 302 -> client redirect_uri?error=access_denied;
+                    the log names the missing scopes"
+      failure: "once login_states is consumed the client is known: 302 -> client
+                redirect_uri?error=...&state=mcp_state&iss=PUBLIC_URL, no description
+                (SPEC §3.1 lists the codes). CCP's own ?error=... with a known state is
+                passed on the same way. No known state -> static page, nothing to the client"
     - step: token_exchange
       from: mcp_client
       to: eve_mcp

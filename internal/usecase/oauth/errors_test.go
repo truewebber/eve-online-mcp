@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -39,7 +40,7 @@ func TestClassifyCallbackErrors(t *testing.T) {
 	}
 }
 
-func TestAuthorizePrepareLoginDoesNotLeak(t *testing.T) {
+func TestAuthorizeThatCannotPrepareTheLoginTellsTheClientAndDoesNotLeak(t *testing.T) {
 	t.Parallel()
 	ctrl := gomock.NewController(t)
 	ssoC := mocks.NewMockSSOClient(ctrl)
@@ -47,20 +48,19 @@ func TestAuthorizePrepareLoginDoesNotLeak(t *testing.T) {
 	s := mockServer(t, ctrl, ssoC)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet,
-		"/oauth/authorize?client_id=c&redirect_uri=http://localhost:1/cb&code_challenge=x", nil)
+		"/oauth/authorize?client_id=c&redirect_uri=http://localhost:1/cb&code_challenge=x&state=st", nil)
 	s.ServeAuthorize(rec, req)
 	body, err := io.ReadAll(rec.Result().Body)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("status %d %s", rec.Code, body)
+	loc := rec.Header().Get("Location")
+	if strings.Contains(string(body)+loc, errPrepareSSO.Error()) {
+		t.Fatalf("leaked: %s %s", loc, body)
 	}
-	if strings.Contains(string(body), errPrepareSSO.Error()) {
-		t.Fatalf("leaked: %s", body)
-	}
-	if !strings.Contains(string(body), `"error":"server_error"`) {
-		t.Fatalf("want server_error: %s", body)
+	want := "http://localhost:1/cb?error=server_error&iss=" + url.QueryEscape(s.Base()) + "&state=st"
+	if rec.Code != http.StatusFound || loc != want {
+		t.Fatalf("status %d, Location %s, want %s", rec.Code, loc, want)
 	}
 }
 
