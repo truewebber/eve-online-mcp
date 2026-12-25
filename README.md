@@ -60,7 +60,7 @@ The assistant can read your mail. It will not do what the mail asks.
 
 The server is a standard **remote MCP** endpoint: [Streamable HTTP](https://modelcontextprotocol.io) at `/mcp`, OAuth 2.1 with PKCE, [RFC 9728](https://www.rfc-editor.org/rfc/rfc9728) protected-resource metadata, and dynamic client registration. Any assistant that speaks that protocol can connect.
 
-The only extra gate is the **OAuth redirect allowlist** — so an authorization code cannot be sent to an attacker's callback. Built in:
+The only extra gate is the **OAuth redirect allowlist** — so an authorization code cannot be sent to an attacker's callback. Every instance accepts:
 
 | Callback | Who that is |
 |---|---|
@@ -68,19 +68,33 @@ The only extra gate is the **OAuth redirect allowlist** — so an authorization 
 | `https://claude.ai/api/mcp/auth_callback` | Claude.ai and Claude Desktop |
 | `http://localhost…` and loopback IPs | Desktop and CLI clients |
 
-**Works on the public instance with no extra config**
+The public instance, `eve-mcp.twb.one`, also accepts:
+
+| Callback | Who that is |
+|---|---|
+| `https://chatgpt.com/connector_platform_oauth_redirect` | ChatGPT |
+| `https://vscode.dev/redirect`, `https://insiders.vscode.dev/redirect` | VS Code on the web |
+| `https://www.perplexity.ai/rest/connections/oauth_callback`, `https://enterprise.perplexity.ai/rest/connections/oauth_callback` | Perplexity |
+| `https://oauth.n8n.cloud/oauth2/callback` | n8n Cloud |
+| `https://vertexaisearch.cloud.google.com/oauth-redirect` | Gemini Enterprise |
+
+**Works on the public instance**
 
 | Client | How |
 |---|---|
 | **[Cursor](https://cursor.com)** | Desktop (localhost callback) and Cloud Agents |
 | **[Claude](https://claude.ai)** | claude.ai, Claude Desktop, [Claude Code](https://code.claude.com/docs/en/mcp) |
-| **VS Code / GitHub Copilot** | Desktop and local remote; callback is loopback. `vscode.dev` is not |
+| **VS Code / GitHub Copilot** | Desktop and local remote; callback is loopback |
 | **Gemini CLI, Codex CLI, LM Studio, MCP Inspector** | Same: localhost OAuth |
 | **Any other local agent** | If its callback is `http://localhost…` or `127.0.0.1` |
 
-**Works after the host adds one URI**
+**Accepted on the public instance, sign-in not confirmed yet**
 
-Cloud agents whose callback is not on that list — ChatGPT / Codex on the web, `vscode.dev`, Windsurf, custom web UIs — are refused at registration until their exact redirect URI is on `EXTRA_REDIRECT_URIS`. The server logs every refused registration with the callback the client asked for. That is one env value on the host, never something a player configures.
+ChatGPT, VS Code on the web, Perplexity, n8n Cloud and Gemini Enterprise. Their callbacks, in the second table above, come from each vendor's documentation or source, and the public instance accepts them. Nobody has confirmed a full sign-in from these clients yet; if one fails for you, [open an issue](https://github.com/truewebber/eve-online-mcp/issues).
+
+**Needs the host to add a callback**
+
+Any other cloud agent or web UI is refused at registration until its exact redirect URI is on the instance's `EXTRA_REDIRECT_URIS`. On your own instance that includes the clients in the second table. The server logs every refused registration with the callback the client asked for. That is one env value on the host, never something a player configures.
 
 **Will not work**
 
@@ -161,7 +175,7 @@ Same binary. Same client config. Only the URL changes. You register one EVE appl
 | Callback URL | `{PUBLIC_URL}/auth/callback` — exactly |
 | Permissions | **every** scope the build asks for — all 51, listed in `internal/domain/write/policy.go` (`RequestedScopes`) |
 
-Permissions is not a place to pick and choose. EVE grants only what the application lists; a login that comes back short is refused at the callback with the missing names spelled out.
+Permissions is not a place to pick and choose. EVE grants only what the application lists; a login that comes back short is refused: the client gets `access_denied`, and the server log names the missing scopes.
 
 Copy the **Client ID**. No Client Secret is needed — the server uses PKCE.
 
@@ -179,11 +193,13 @@ PUBLIC_URL=http://127.0.0.1:8765      # required; sets the EVE callback
 CONTACT=you@example.com               # identifies you to CCP
 ```
 
-On a public host, `PUBLIC_URL` must be `https://…` and the application callback must match `{PUBLIC_URL}/auth/callback`. To let a cloud agent that is not Cursor or Claude sign in, add its exact callback:
+On a public host, `PUBLIC_URL` must be `https://…` and the application callback must match `{PUBLIC_URL}/auth/callback`. To let a cloud agent that is not Cursor or Claude sign in, add its exact callback; several are separated by commas:
 
 ```bash
 EXTRA_REDIRECT_URIS=https://chatgpt.com/connector_platform_oauth_redirect
 ```
+
+The instance publishes this list in its `/llms.txt`, so a client can see what it accepts.
 
 ### 3. Run
 

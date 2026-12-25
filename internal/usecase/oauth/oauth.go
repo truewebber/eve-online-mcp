@@ -179,6 +179,10 @@ func Open(pub Host, runtime *session.Session, opts Options, logger log.Logger) (
 
 func (s *Server) Base() string { return s.pub.BaseURL() }
 
+func (s *Server) ExtraRedirects() []string {
+	return slices.Clone(s.extraRedirects)
+}
+
 func (s *Server) ResourceURL() string {
 	return s.pub.URL(strings.TrimPrefix(s.pub.MCPPath, "/"))
 }

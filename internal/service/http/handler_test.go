@@ -228,6 +228,7 @@ type apiParts struct {
 	chars     *mocks.MockCharacterRepository
 	codes     *mocks.MockAuthcodeRepository
 	clients   *mocks.MockOauthclientRepository
+	extra     []string
 }
 
 func apiOver(t *testing.T, parts apiParts) *API {
@@ -256,7 +257,7 @@ func apiOver(t *testing.T, parts apiParts) *API {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := oauth.Open(host, runtime, oauth.Options{HMACKey: []byte(testHMACKey)}, mocks.QuietLogger(ctrl))
+	srv, err := oauth.Open(host, runtime, oauth.Options{HMACKey: []byte(testHMACKey), ExtraRedirects: parts.extra}, mocks.QuietLogger(ctrl))
 	if err != nil {
 		t.Fatal(err)
 	}

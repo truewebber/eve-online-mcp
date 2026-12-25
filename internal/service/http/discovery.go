@@ -71,18 +71,19 @@ func (h *API) GetSitemap(w http.ResponseWriter, _ *http.Request) {
 }
 
 type llmsData struct {
-	Endpoint      string
-	Index         string
-	PRM           string
-	ASMeta        string
-	Repo          string
-	Readme        string
-	Tools         string
-	Spec          string
-	Auth          string
-	ESI           string
-	AuthorizedApp string
-	Full          string
+	Endpoint       string
+	ExtraRedirects []string
+	Index          string
+	PRM            string
+	ASMeta         string
+	Repo           string
+	Readme         string
+	Tools          string
+	Spec           string
+	Auth           string
+	ESI            string
+	AuthorizedApp  string
+	Full           string
 }
 
 func (h *API) GetLLMsTxt(w http.ResponseWriter, _ *http.Request) {
@@ -246,18 +247,19 @@ func (h *API) renderLLMs() (string, error) {
 
 func (h *API) llmsData() llmsData {
 	return llmsData{
-		Endpoint:      h.OAuth.ResourceURL(),
-		Index:         h.Host.URL(),
-		PRM:           h.Host.URL(".well-known", "oauth-protected-resource"),
-		ASMeta:        h.Host.URL(".well-known", "oauth-authorization-server"),
-		Repo:          githubRepoURL,
-		Readme:        repoDoc("README.md"),
-		Tools:         repoDoc("docs", "TOOLS.md"),
-		Spec:          repoDoc("docs", "SPEC.md"),
-		Auth:          repoDoc("docs", "AUTH.md"),
-		ESI:           repoDoc("docs", "ESI.md"),
-		AuthorizedApp: "https://developers.eveonline.com/authorized-apps",
-		Full:          h.Host.URL(llmsFullPath),
+		Endpoint:       h.OAuth.ResourceURL(),
+		ExtraRedirects: h.OAuth.ExtraRedirects(),
+		Index:          h.Host.URL(),
+		PRM:            h.Host.URL(".well-known", "oauth-protected-resource"),
+		ASMeta:         h.Host.URL(".well-known", "oauth-authorization-server"),
+		Repo:           githubRepoURL,
+		Readme:         repoDoc("README.md"),
+		Tools:          repoDoc("docs", "TOOLS.md"),
+		Spec:           repoDoc("docs", "SPEC.md"),
+		Auth:           repoDoc("docs", "AUTH.md"),
+		ESI:            repoDoc("docs", "ESI.md"),
+		AuthorizedApp:  "https://developers.eveonline.com/authorized-apps",
+		Full:           h.Host.URL(llmsFullPath),
 	}
 }
 
@@ -296,7 +298,14 @@ MCP endpoint: {{.Endpoint}}
 - Transport: MCP Streamable HTTP (JSON-RPC over POST) at the endpoint above.
 - Auth: OAuth 2.1 with PKCE, dynamic client registration, RFC 9728 protected-resource metadata. An unauthenticated request answers 401 with WWW-Authenticate pointing at the metadata; the client registers itself and opens the EVE login page.
 - No API keys, no developer application, no local bridge. The player never registers anything at CCP.
-- OAuth redirects allowed out of the box: claude.ai, Cursor Cloud Agents, and any http://localhost or loopback callback. Other hosted clients need their exact redirect URI added by the instance operator.
+- OAuth redirects every instance allows: claude.ai, Cursor Cloud Agents, and any http://localhost or loopback callback.
+{{- if .ExtraRedirects}}
+- This instance also allows these exact redirect URIs:
+{{- range .ExtraRedirects}}
+  - {{.}}
+{{- end}}
+{{- end}}
+- A hosted client with any other redirect URI is refused at registration until the instance operator adds it.
 
 ## Connect
 
