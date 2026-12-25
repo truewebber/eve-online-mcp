@@ -63,14 +63,14 @@ func (h *API) GetAuthLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *API) GetAuthCallback(w http.ResponseWriter, r *http.Request, _ GetAuthCallbackParams) {
+	code, state := r.URL.Query().Get("code"), r.URL.Query().Get("state")
 	if errS := r.URL.Query().Get("error"); errS != "" {
 		desc := r.URL.Query().Get("error_description")
 		h.logPage(pageRefused, errCCPRefused, "error", errS, "error_description", desc)
-		writePage(w, pageRefused, "")
+		h.refuse(w, r, state, errS)
 
 		return
 	}
-	code, state := r.URL.Query().Get("code"), r.URL.Query().Get("state")
 	if code == "" || state == "" {
 		writePage(w, pageBadCallback, "")
 
@@ -78,7 +78,7 @@ func (h *API) GetAuthCallback(w http.ResponseWriter, r *http.Request, _ GetAuthC
 	}
 	cb, err := h.OAuth.CompleteCallback(r.Context(), code, state)
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 
 		return
 	}
@@ -120,15 +120,40 @@ func (h *API) bindError(w http.ResponseWriter, _ *http.Request, err error) {
 	http.Error(w, `{"error":"invalid_request"}`, http.StatusBadRequest)
 }
 
-func (h *API) writeErr(w http.ResponseWriter, err error) {
-	if short, ok := errors.AsType[oauth.ShortGrantError](err); ok {
+// refuse passes CCP's refusal on to the client that started the sign-in,
+// or shows the page when no login record says who that was.
+func (h *API) refuse(w http.ResponseWriter, r *http.Request, state, ccpError string) {
+	back, err := h.OAuth.RefuseCallback(r.Context(), state, ccpError)
+	switch {
+	case err == nil:
+		http.Redirect(w, r, back, http.StatusFound) //nolint:gosec // G710: the target is the redirect_uri stored at authorize, after the allow-list
+	case errors.Is(err, oauth.ErrUnknownLogin):
+		writePage(w, pageRefused, "")
+	default:
+		h.writeErr(w, r, err)
+	}
+}
+
+// writeErr logs the failure, then sends the browser back to the client with
+// the error when the client is known, and shows the page otherwise.
+func (h *API) writeErr(w http.ResponseWriter, r *http.Request, err error) {
+	entry := lookup(err)
+	short, isShort := errors.AsType[oauth.ShortGrantError](err)
+	if isShort {
 		h.logPage(pageShortGrant, err, "missing", short.Missing)
+	} else {
+		h.logPage(entry, err)
+	}
+	if back, ok := errors.AsType[oauth.ReturnError](err); ok {
+		http.Redirect(w, r, back.Location, http.StatusFound)
+
+		return
+	}
+	if isShort {
 		shortGrant(w, short.Missing)
 
 		return
 	}
-	entry := lookup(err)
-	h.logPage(entry, err)
 	writePage(w, entry, "")
 }
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -25,6 +26,7 @@ import (
 const (
 	testHMACKey       = "0123456789abcdef0123456789abcdef"
 	testRegistryProof = "v=MCPv1; k=ed25519; p=dGVzdC1wdWJsaWMta2V5"
+	pilotName         = "Pilot"
 )
 
 var (
@@ -128,7 +130,7 @@ func TestCallbackShortGrant(t *testing.T) {
 	logins.EXPECT().Take(gomock.Any(), "st").Return(&loginstate.Login{PKCEVerifier: "v"}, nil)
 	ssoC := mocks.NewMockSSOClient(ctrl)
 	ssoC.EXPECT().ExchangeCode(gomock.Any(), "x", "v").Return(&sso.CharacterToken{
-		CharacterID: 1, CharacterName: "Pilot",
+		CharacterID: 1, CharacterName: pilotName,
 	}, nil)
 	h := callbackAPI(t, mocks.QuietLogger(ctrl), logins, ssoC, mocks.NewMockCharacterRepository(ctrl), mocks.NewMockAuthcodeRepository(ctrl))
 	rec := callCallback(t, h)
@@ -147,7 +149,7 @@ func TestCallbackGenericOnBadRedirect(t *testing.T) {
 	}, nil)
 	ssoC := mocks.NewMockSSOClient(ctrl)
 	ssoC.EXPECT().ExchangeCode(gomock.Any(), "x", "v").Return(&sso.CharacterToken{
-		CharacterID: 1, CharacterName: "Pilot", OwnerHash: "h",
+		CharacterID: 1, CharacterName: pilotName, OwnerHash: "h",
 		Scopes: write.RequestedScopes(),
 	}, nil)
 	chars := mocks.NewMockCharacterRepository(ctrl)
@@ -211,23 +213,42 @@ func callbackAPI(
 	codes *mocks.MockAuthcodeRepository,
 ) *API {
 	t.Helper()
+
+	return apiOver(t, apiParts{
+		publicURL: "http://127.0.0.1:8765", logger: logger, logins: logins, sso: ssoClient, chars: chars, codes: codes,
+		clients: mocks.NewMockOauthclientRepository(gomock.NewController(t)),
+	})
+}
+
+type apiParts struct {
+	publicURL string
+	logger    log.Logger
+	logins    *mocks.MockLoginstateRepository
+	sso       sso.Client
+	chars     *mocks.MockCharacterRepository
+	codes     *mocks.MockAuthcodeRepository
+	clients   *mocks.MockOauthclientRepository
+}
+
+func apiOver(t *testing.T, parts apiParts) *API {
+	t.Helper()
 	ctrl := gomock.NewController(t)
 	esiC := mocks.NewMockESIClient(ctrl)
 	esiC.EXPECT().ForUser(gomock.Any()).Return(esiC).AnyTimes()
-	host := oauth.Host{
-		PublicURL:   "http://127.0.0.1:8765",
-		MCPPath:     "/mcp",
-		CallbackURL: "http://127.0.0.1:8765/auth/callback",
+	callback, err := url.JoinPath(parts.publicURL, "auth", "callback")
+	if err != nil {
+		t.Fatal(err)
 	}
+	host := oauth.Host{PublicURL: parts.publicURL, MCPPath: "/mcp", CallbackURL: callback}
 	runtime, err := session.Open(session.Options{
 		Mutations:  mocks.NewMockMutationRepository(ctrl),
 		ESI:        esiC,
-		SSO:        ssoClient,
-		Logins:     logins,
-		Characters: chars,
-		Codes:      codes,
+		SSO:        parts.sso,
+		Logins:     parts.logins,
+		Characters: parts.chars,
+		Codes:      parts.codes,
 		Sessions:   mocks.NewMockSessionRepository(ctrl),
-		Clients:    mocks.NewMockOauthclientRepository(ctrl),
+		Clients:    parts.clients,
 		Confirms:   mocks.NewMockConfirmRepository(ctrl),
 		WithinTx:   func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) },
 		Logger:     mocks.QuietLogger(ctrl),
@@ -239,7 +260,7 @@ func callbackAPI(
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := New(srv, host, []string{testRegistryProof}, logger)
+	h, err := New(srv, host, []string{testRegistryProof}, parts.logger)
 	if err != nil {
 		t.Fatal(err)
 	}

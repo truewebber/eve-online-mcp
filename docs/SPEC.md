@@ -148,7 +148,9 @@ that file in the same commit.
   RFC 9728 PRM: resource = `{base}/mcp`, AS = `{base}`, scope `eve`.
 - `GET /.well-known/oauth-authorization-server` — AS metadata:
   authorization/token/registration endpoints, `code` + PKCE S256,
-  grants `authorization_code` and `refresh_token`.
+  grants `authorization_code` and `refresh_token`,
+  `authorization_response_iss_parameter_supported: true`. Its `issuer`
+  and the PRM's only `authorization_servers` entry are both `{base}`.
 - `POST /oauth/register` — dynamic client registration. Redirect URIs are
   filtered against the allowlist; empty result → `invalid_redirect_uri`.
   A body over 64 KiB, not a JSON object, or without `redirect_uris` →
@@ -164,6 +166,28 @@ that file in the same commit.
   instance application. No intermediate form. A redirect off the
   allowlist is a 400, logged like a refused registration. Without OAuth params —
   human hint page.
+- **Authorization responses name the issuer (RFC 9207).** Every 302 back
+  to the client's `redirect_uri` carries `iss={base}` next to the
+  client's `state`; an `iss` already in the client's query is replaced.
+  Success adds `code`. A failure after the redirect was accepted adds
+  `error` instead, with no `error_description`:
+
+  | What failed | `error` |
+  |---|---|
+  | CCP answered the callback with `error=access_denied` | `access_denied` |
+  | CCP answered with any other `error` | `server_error` |
+  | CCP did not accept the code, or its token failed validation | `access_denied` |
+  | The EVE grant lacks a required scope (§3.2) | `access_denied` |
+  | The store failed after the login record was read | `temporarily_unavailable` |
+  | Anything else after the login record was read | `server_error` |
+  | `/oauth/authorize` could not prepare or store the login | `server_error` |
+
+  The client is known only while the server holds an accepted
+  `redirect_uri`: after the allowlist check in `/oauth/authorize`, and
+  after `/auth/callback` has read the login record by CCP's `state`.
+  Without one — no `state`, a `state` no record has, a store failure
+  while reading it — nothing is sent to a client and the player sees the
+  static page (§6). A CCP error consumes the login record like a success.
 - `POST /oauth/token` — `authorization_code` (verify PKCE, one-time code,
   2 min TTL) and `refresh_token` grants.
 - Tokens: JWT HS256, signed with the `HMAC_KEY` env secret (§2), never
@@ -718,11 +742,11 @@ cannot steal the route.
 | `GET /.well-known/mcp-registry-auth` | MCP Registry HTTP domain proof from `MCP_REGISTRY_AUTH` (§2); `404` when unset |
 | `GET /favicon.ico`, `/favicon.svg`, `/icon.svg`, `/icon.png`, `/apple-touch-icon.png`, `/og.png` | Icons and the 1200×630 link-preview image. The SVGs in `docs/assets` are the only sources: `make assets` renders the PNG and ICO files into the git-ignored `.build/assets` and compiles them, with the two SVGs, into string constants in `internal/service/http/assets.gen.go`. Tests fail when an SVG constant drifts from its file or a PNG/ICO constant has the wrong size. `/` carries Open Graph and Twitter card tags pointing at `/og.png` |
 | `GET /auth/login` | Redirect to `/oauth/authorize` |
-| `GET /auth/callback` | EVE SSO callback → 302 back to the MCP client. Failures render a static catalog page; CCP query strings and Go errors stay in the log |
+| `GET /auth/callback` | EVE SSO callback → 302 back to the MCP client with `code` or `error`, and `iss` (§3.1). A callback that cannot be tied to a client renders a static catalog page. CCP query strings and Go errors stay in the log |
 | `GET /.well-known/oauth-protected-resource` | PRM |
 | `GET /.well-known/oauth-authorization-server` | AS metadata |
 | `POST /oauth/register` | DCR |
-| `GET /oauth/authorize` | Validate + 302 to EVE SSO |
+| `GET /oauth/authorize` | Validate + 302 to EVE SSO; 302 back to the client with `error=server_error` if the login cannot be started |
 | `POST /oauth/token` | Code / refresh exchange |
 | `POST\|GET /mcp` | MCP Streamable HTTP (outside OpenAPI) |
 
@@ -944,8 +968,8 @@ Remaining, in dependency order:
    8 MiB body cap), id→name (50 000), reference prices (1 h) become
    bounded structures in `adapter/esi`.
 6. **Both scope checks** (§3.2, §3.5): compare the granted `scp` against
-   the required set at the callback and end the sign-in there, with a
-   page naming what is missing and where to add it; and revoke the
+   the required set at the callback and end the sign-in there, with
+   `access_denied` to the client and the missing scopes in the log; and revoke the
    session on `invalid_grant`, on `owner_hash` change and on scope
    drift, so a client is forced through `401` → OAuth. The second is
    what makes the product recoverable — items 1–5 without it leave
