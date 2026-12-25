@@ -151,9 +151,18 @@ that file in the same commit.
   grants `authorization_code` and `refresh_token`.
 - `POST /oauth/register` — dynamic client registration. Redirect URIs are
   filtered against the allowlist; empty result → `invalid_redirect_uri`.
+  A body over 64 KiB, not a JSON object, or without `redirect_uris` →
+  `invalid_client_metadata`. Every refusal is logged with its reason,
+  the metadata the client sent, and the caller (IP, `User-Agent`,
+  `Origin`, `Content-Type`, body size) — that line is how the host
+  learns which callback to add to `EXTRA_REDIRECT_URIS`. Fields that
+  hold a secret (`client_secret`, `software_statement`, any `…token`)
+  are logged as `[redacted]`, long values are cut, a body that is not
+  JSON is not logged, and the `Authorization` header never is.
 - `GET /oauth/authorize?client_id&redirect_uri&state&code_challenge` —
   validates client + redirect, then **302 straight to EVE SSO** with the
-  instance application. No intermediate form. Without OAuth params —
+  instance application. No intermediate form. A redirect off the
+  allowlist is a 400, logged like a refused registration. Without OAuth params —
   human hint page.
 - `POST /oauth/token` — `authorization_code` (verify PKCE, one-time code,
   2 min TTL) and `refresh_token` grants.

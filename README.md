@@ -80,7 +80,7 @@ The only extra gate is the **OAuth redirect allowlist** — so an authorization 
 
 **Works after the host adds one URI**
 
-Cloud agents whose callback is not on that list — ChatGPT / Codex on the web, `vscode.dev`, Windsurf, custom web UIs — register themselves fine, then fail at authorize until their exact redirect URI is on `EXTRA_REDIRECT_URIS`. That is one env value on the host, never something a player configures.
+Cloud agents whose callback is not on that list — ChatGPT / Codex on the web, `vscode.dev`, Windsurf, custom web UIs — are refused at registration until their exact redirect URI is on `EXTRA_REDIRECT_URIS`. The server logs every refused registration with the callback the client asked for. That is one env value on the host, never something a player configures.
 
 **Will not work**
 

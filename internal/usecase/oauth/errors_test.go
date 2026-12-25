@@ -19,6 +19,7 @@ import (
 var (
 	errDialDetail = errors.New("dial tcp detail")
 	errNoClient   = errors.New("no client")
+	errStoreDown  = errors.New("store is down")
 	errPrepareSSO = errors.New("sso-prepare-failed")
 )
 
@@ -96,10 +97,23 @@ func TestOAuthJSONErrorsHaveNoDescription(t *testing.T) {
 
 func mockServer(t *testing.T, ctrl *gomock.Controller, ssoC sso.Client) *Server {
 	t.Helper()
-	esiC := mocks.NewMockESIClient(ctrl)
-	esiC.EXPECT().ForUser(gomock.Any()).Return(esiC).AnyTimes()
 	clients := mocks.NewMockOauthclientRepository(ctrl)
 	clients.EXPECT().Get(gomock.Any(), gomock.Any()).Return(nil, errNoClient).AnyTimes()
+
+	return mockServerOver(t, ctrl, ssoC, serverParts{clients: clients, logger: mocks.QuietLogger(ctrl)})
+}
+
+type serverParts struct {
+	clients *mocks.MockOauthclientRepository
+	logger  *mocks.MockLogger
+	extra   []string
+}
+
+func mockServerOver(t *testing.T, ctrl *gomock.Controller, ssoC sso.Client, parts serverParts) *Server {
+	t.Helper()
+	esiC := mocks.NewMockESIClient(ctrl)
+	esiC.EXPECT().ForUser(gomock.Any()).Return(esiC).AnyTimes()
+	clients := parts.clients
 	runtime, err := session.Open(session.Options{
 		Mutations:  mocks.NewMockMutationRepository(ctrl),
 		ESI:        esiC,
@@ -116,7 +130,7 @@ func mockServer(t *testing.T, ctrl *gomock.Controller, ssoC sso.Client) *Server 
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := Open(testHost(), runtime, Options{HMACKey: []byte(testHMACKey)}, mocks.QuietLogger(ctrl))
+	s, err := Open(testHost(), runtime, Options{HMACKey: []byte(testHMACKey), ExtraRedirects: parts.extra}, parts.logger)
 	if err != nil {
 		t.Fatal(err)
 	}
