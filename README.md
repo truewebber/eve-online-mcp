@@ -265,6 +265,12 @@ Four invariants the tests will not save you from:
 3. All ESI traffic goes through `adapter/esi.Client`, never a bare `http.Client`.
 4. Numeric bounds belong in `patchBounds`, never in a `jsonschema` tag — the model reads the whole tag as prose.
 
----
+## License
 
-EVE Online is a trademark of CCP hf. This project is not affiliated with CCP. It talks to the official ESI API and sends players to CCP's own login page.
+The code is under the [MIT License](LICENSE).
+
+"EVE", "EVE Online", "CCP" and all related logos and images are trademarks or registered trademarks of CCP hf. Game data © CCP hf. All rights reserved. This project is not affiliated with or endorsed by CCP hf. It talks to the official ESI API and sends players to CCP's own login page.
+
+The MIT License covers this project's code only. It gives no rights to CCP's trademarks or game data, including the recorded ESI responses in [`testdata`](internal/adapter/esi/http/testdata).
+
+**If you run an instance for other people**, you register your own application with CCP, and you are the one bound by CCP's [Developer License Agreement](https://developers.eveonline.com/license-agreement) and its rules for using ESI. Read them before you open your instance to anyone. This project does not restate them and takes no responsibility for how an instance is run.

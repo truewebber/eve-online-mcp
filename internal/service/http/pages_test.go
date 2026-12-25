@@ -27,3 +27,18 @@ func TestShortGrantNamesMissingScopes(t *testing.T) {
 		}
 	}
 }
+
+func TestEveryPageCarriesTheCCPNotice(t *testing.T) {
+	t.Parallel()
+	index := httptest.NewRecorder()
+	page(index, indexTitle, "", "<h1>EVE MCP</h1>")
+	failure := httptest.NewRecorder()
+	writePage(failure, pageGeneric, "")
+	for name, body := range map[string]string{"a page": index.Body.String(), "an error page": failure.Body.String()} {
+		for _, part := range []string{"<footer>", "trademarks of CCP hf.", "not affiliated with or endorsed by CCP hf."} {
+			if !strings.Contains(body, part) {
+				t.Fatalf("%s lacks %q: %s", name, part, body)
+			}
+		}
+	}
+}

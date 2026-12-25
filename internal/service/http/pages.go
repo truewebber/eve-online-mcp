@@ -7,11 +7,17 @@ import (
 	"strings"
 )
 
-const headNoIndex = `<meta name=robots content="noindex, nofollow">`
+const (
+	headNoIndex = `<meta name=robots content="noindex, nofollow">`
+
+	// CCP's Developer License Agreement asks every application to keep this notice.
+	ccpNotice = `"EVE", "EVE Online", "CCP" and all related logos and images are trademarks or registered trademarks of CCP hf. ` +
+		`Game data © CCP hf. All rights reserved. This site is not affiliated with or endorsed by CCP hf.`
+)
 
 func page(w http.ResponseWriter, title, head, body string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprintf(w, pageTmpl, html.EscapeString(title), head, body)
+	fmt.Fprintf(w, pageTmpl, html.EscapeString(title), head, body, html.EscapeString(ccpNotice))
 }
 
 const pageTmpl = `<!doctype html><html lang=en><meta charset=utf-8>
@@ -32,8 +38,10 @@ const pageTmpl = `<!doctype html><html lang=en><meta charset=utf-8>
           background: #2b6cb0; color: #fff; text-decoration: none; border: 0; font: inherit; cursor: pointer; }
   label { display: block; margin: .8rem 0; }
   input { display: block; width: 100%%; margin-top: .25rem; padding: .45rem .55rem; font: inherit; box-sizing: border-box; }
+  footer { margin-top: 3rem; font-size: .8rem; opacity: .55; }
 </style>
 %s
+<footer>%s</footer>
 `
 
 func shortGrant(w http.ResponseWriter, missing []string) {
