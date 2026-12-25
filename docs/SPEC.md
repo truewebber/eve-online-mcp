@@ -86,7 +86,7 @@ into per-module `Options`.
 | `LISTEN_HOST_PORT` | **yes** | Public bind (host and port) |
 | `INTERNAL_LISTEN_HOST_PORT` | **yes** | Internal bind (host and port) |
 | `PUBLIC_URL` | **yes** | Public base URL; also fixes the EVE callback to `{PUBLIC_URL}/auth/callback` |
-| `EXTRA_REDIRECT_URIS` | no | Comma-separated exact redirect URIs added to the built-in allowlist (§3.1); empty means the built-in list only |
+| `EXTRA_REDIRECT_URIS` | no | Comma-separated exact redirect URIs added to the built-in allowlist (§3.1) and listed in `/llms.txt`; empty means the built-in list only |
 | `MCP_REGISTRY_AUTH` | no | Comma-separated MCP Registry proof records (`v=MCPv1; k=ed25519; p=<base64 public key>`) served at `/.well-known/mcp-registry-auth`; empty means that path is 404. Public keys only, at most 4096 bytes in all |
 | `DATABASE_URL` | **yes** | PostgreSQL DSN; sole durable store (see DB.md) |
 | `HMAC_KEY` | **yes** | MCP JWT signing key, min 32 bytes (`openssl rand -hex 32`). Rotation = new secret + restart → all clients re-authenticate |
@@ -736,7 +736,7 @@ cannot steal the route.
 | `GET /` | Human status page: version, whether ESI is reachable, how to connect. No character data, no counts — it is world-readable |
 | `GET /robots.txt` | Crawler rules: everything open except `/auth/`, `/oauth/` and the MCP path; names `/sitemap.xml` |
 | `GET /sitemap.xml` | The indexable pages: `/` and `/llms.txt`, absolute URLs from `PUBLIC_URL` |
-| `GET /llms.txt` | [llms.txt](https://llmstxt.org) summary for language models: this instance's MCP endpoint, how to connect, what it can and cannot do, links to the docs |
+| `GET /llms.txt` | [llms.txt](https://llmstxt.org) summary for language models: this instance's MCP endpoint, the redirect URIs it allows (`EXTRA_REDIRECT_URIS` verbatim), how to connect, what it can and cannot do, links to the docs |
 | `GET /llms-full.txt` | `/llms.txt`, then `docs/TOOLS.md` and `docs/AUTH.md` as compiled in (`docs/docs.gen.go`, `make generate`; a test fails when they drift from the files) |
 | `GET /.well-known/security.txt` | RFC 9116: GitHub private advisories as `Contact`, `Expires` one calendar month after today's UTC date (clamped to the month's last day), `SECURITY.md` as `Policy` |
 | `GET /.well-known/mcp-registry-auth` | MCP Registry HTTP domain proof from `MCP_REGISTRY_AUTH` (§2); `404` when unset |
