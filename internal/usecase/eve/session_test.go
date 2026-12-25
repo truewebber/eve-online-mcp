@@ -25,16 +25,28 @@ const fixturePilotName = "Fixture Pilot"
 
 func fixtureSession(t *testing.T) *session.Session {
 	t.Helper()
+
+	return sessionOver(t, fixtureTransport(t))
+}
+
+func fixtureTransport(t *testing.T) nhttp.RoundTripper {
+	t.Helper()
 	tr, err := esitest.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	return &esitest.Fallback{Inner: tr}
+}
+
+func sessionOver(t *testing.T, transport nhttp.RoundTripper) *session.Session {
+	t.Helper()
 	client, err := esihttp.New(esi.Options{
 		BaseURL:    esi.DefaultBaseURL,
 		CompatDate: esitest.CompatDate,
 		UserAgent:  "eve-mcp-test",
 		Observe:    observe.New(),
-	}, &nhttp.Client{Transport: &esitest.Fallback{Inner: tr}}, mocks.QuietLogger(gomock.NewController(t)))
+	}, &nhttp.Client{Transport: transport}, mocks.QuietLogger(gomock.NewController(t)))
 	if err != nil {
 		t.Fatal(err)
 	}

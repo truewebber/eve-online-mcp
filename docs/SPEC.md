@@ -127,7 +127,7 @@ bridge, no host policy"):
 | ESI concurrency | 8 in flight per character | Politeness |
 | HTTP timeout | 30 s | — |
 | ESI response cache | 256 MiB, 2000 entries per pod, bodies > 8 MiB not cached | §5.1 |
-| id→name cache | 50 000 ids per pod | §5.1 |
+| id→name cache | 50 000 ids per pod, a name kept 24 h | §5.1 |
 | Reference price cache | 1 h | §5.1 |
 | Public OAuth endpoint limit | 60 requests / min / IP / pod | §5.5 |
 | Audit retention | 90 days | §8, DB.md |
@@ -576,8 +576,11 @@ that must be exact is in this section — that is all in Postgres.
   misses are cheap: revalidation with the stored ETag costs a 304, not
   an error, and 304s cost nothing against CCP's error limit. Memory
   budget is per pod, so N pods hold up to N copies of the hot set.
-- Id→name (bounded at 50 000 ids, immutable data) and reference prices
-  (one blob, 1 h) are in-memory the same way.
+- Id→name (bounded at 50 000 ids) and reference prices (one blob, 1 h)
+  are in-memory the same way. Names are not immutable: owners rename
+  structures and CCP renames items and stations, so a name is fetched
+  again 24 h after it was fetched. When that fetch fails, the last
+  known name is shown and the next call tries again.
 - Error-limit accounting from `X-Esi-Error-Limit-Remain/Reset` on every
   response. When remain < 15 → fail fast with `EsiRateLimited` carrying
   `retry_at` (no sleeping inside tool calls). This is the last line of

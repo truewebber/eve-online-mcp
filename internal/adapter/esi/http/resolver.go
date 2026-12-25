@@ -78,10 +78,10 @@ func (r *Resolver) Names(ctx context.Context, ids []int, characterID *int) (map[
 		list = append(list, id)
 	}
 	hit := r.names.get(list)
-	if len(hit.missing) == 0 {
+	if len(hit.toFetch) == 0 {
 		return hit.names, nil
 	}
-	r.fillMissingNames(ctx, hit.names, hit.missing, characterID)
+	r.fillMissingNames(ctx, hit.names, hit.toFetch, characterID)
 	for id := range wanted {
 		if _, ok := hit.names[id]; !ok {
 			hit.names[id] = fmt.Sprintf("Unknown #%d", id)
@@ -370,7 +370,7 @@ func (r *Resolver) fillUniverseNames(ctx context.Context, out map[int]string, un
 func (r *Resolver) fillStructureNames(ctx context.Context, out map[int]string, structures []int, characterID int) {
 	type box struct {
 		id   int
-		name string
+		name structureName
 		ok   bool
 	}
 	ch := make(chan box, len(structures))
@@ -385,8 +385,10 @@ func (r *Resolver) fillStructureNames(ctx context.Context, out map[int]string, s
 		if !b.ok {
 			continue
 		}
-		r.names.put(b.id, b.name)
-		out[b.id] = b.name
+		out[b.id] = b.name.name
+		if !b.name.stale {
+			r.names.put(b.id, b.name.name)
+		}
 	}
 }
 
@@ -468,17 +470,27 @@ func lessNameMatch(matches []esi.NameMatch, rank map[string]int) func(i, j int) 
 	}
 }
 
-func (r *Resolver) structureName(ctx context.Context, structureID, characterID int) (string, error) {
+// structureName is stale when ESI failed and the client answered from its expired
+// cache: the name is shown, but it does not count as fetched.
+type structureName struct {
+	name  string
+	stale bool
+}
+
+func (r *Resolver) structureName(ctx context.Context, structureID, characterID int) (structureName, error) {
 	result, err := r.esi.Get(ctx, esi.Path("universe", "structures", esi.ID(structureID)), &characterID, nil, nil)
 	if err != nil {
-		return "", wrap("structureName", err)
+		return structureName{}, wrap("structureName", err)
 	}
-	name := j.Str(j.Map(result.Data)["name"])
-	if name == "" {
-		return fmt.Sprintf("Structure #%d", structureID), nil
+	out := structureName{
+		name:  j.Str(j.Map(result.Data)["name"]),
+		stale: result.FromCache && result.ExpiresAt <= float64(time.Now().Unix()),
+	}
+	if out.name == "" {
+		out.name = fmt.Sprintf("Structure #%d", structureID)
 	}
 
-	return name, nil
+	return out, nil
 }
 
 func (r *Resolver) blob(key string, maxAge time.Duration) any {

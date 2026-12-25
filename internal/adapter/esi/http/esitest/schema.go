@@ -14,7 +14,13 @@ const (
 	schemaRifterType  = 587
 	schemaJitaStation = 60003760
 	schemaStackSmall  = 50
-	schemaStackLarge  = 100
+	schemaOrderPrice  = 4.5
+	schemaOrderDays   = 90
+
+	schemaStructureOwner = 109299958
+	schemaStackLarge     = 100
+
+	FixtureStructureName = "Jita - Fixture Citadel"
 )
 
 func SchemaFixture(spec Spec) (Fixture, error) {
@@ -64,15 +70,19 @@ func schemaHeaders(spec Spec, status int) map[string]string {
 func schemaBody(spec Spec) (json.RawMessage, error) {
 	switch {
 	case spec.Status == statusForbidden:
-		return marshalBody(map[string]any{"error": "Forbidden"})
+		return marshalBody(map[string]any{fieldError: "Forbidden"})
 	case spec.Status == statusErrorLimited:
-		return marshalBody(map[string]any{"error": "This software has exceeded the error limit for ESI."})
+		return marshalBody(map[string]any{fieldError: "This software has exceeded the error limit for ESI."})
 	case spec.Path == Path("characters", id(FixtureCharacterID), "wallet"):
 		return marshalBody(schemaWalletISK)
 	case spec.Path == Path("characters", id(FixtureCharacterID), "assets"):
 		return marshalBody(schemaAssets(spec.Query["page"]))
 	case spec.Path == Path("characters", id(FixtureCharacterID), "mail"):
 		return marshalBody(schemaMail())
+	case spec.Path == Path("characters", id(FixtureCharacterID), "orders"):
+		return marshalBody(schemaOrders())
+	case spec.Path == Path("universe", "structures", id(FixtureStructureID)):
+		return marshalBody(schemaStructure())
 	default:
 		return nil, errNoSchema(spec)
 	}
@@ -97,6 +107,34 @@ func schemaAssets(page string) []map[string]any {
 	return []map[string]any{
 		item(schemaItemID1, TritaniumType, schemaJitaStation, schemaStackLarge),
 		item(schemaItemID2, schemaRifterType, schemaJitaStation, 1),
+	}
+}
+
+// One sell order of Tritanium, standing in a player structure.
+func schemaOrders() []map[string]any {
+	return []map[string]any{
+		{
+			"order_id":       1,
+			"type_id":        TritaniumType,
+			"region_id":      ForgeRegion,
+			"location_id":    FixtureStructureID,
+			"is_buy_order":   false,
+			"price":          schemaOrderPrice,
+			"volume_total":   schemaStackLarge,
+			"volume_remain":  schemaStackSmall,
+			"issued":         "2026-08-18T00:00:00Z",
+			"duration":       schemaOrderDays,
+			"range":          "region",
+			"is_corporation": false,
+		},
+	}
+}
+
+func schemaStructure() map[string]any {
+	return map[string]any{
+		fieldName:         FixtureStructureName,
+		"owner_id":        schemaStructureOwner,
+		"solar_system_id": JitaSystem,
 	}
 }
 
