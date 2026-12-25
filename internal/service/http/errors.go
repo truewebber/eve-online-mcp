@@ -2,7 +2,6 @@ package httpsvc
 
 import (
 	"errors"
-	"fmt"
 	"html"
 	"net/http"
 
@@ -90,5 +89,5 @@ func writePage(w http.ResponseWriter, entry pageErr, extra string) {
 	w.WriteHeader(entry.status)
 	body := "<h1>" + html.EscapeString(entry.title) + "</h1><p class=warn>" +
 		html.EscapeString(entry.sentence) + "</p>" + extra
-	fmt.Fprintf(w, pageTmpl, html.EscapeString(entry.title), headNoIndex, body)
+	page(w, entry.title, headNoIndex, body)
 }
