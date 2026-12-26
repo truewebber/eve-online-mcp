@@ -86,7 +86,8 @@ into per-module `Options`.
 | `LISTEN_HOST_PORT` | **yes** | Public bind (host and port) |
 | `INTERNAL_LISTEN_HOST_PORT` | **yes** | Internal bind (host and port) |
 | `PUBLIC_URL` | **yes** | Public base URL; also fixes the EVE callback to `{PUBLIC_URL}/auth/callback` |
-| `EXTRA_REDIRECT_URIS` | no | Comma-separated exact redirect URIs added to the built-in allowlist (§3.1) and listed in `/llms.txt`; empty means the built-in list only |
+| `ALLOW_LOOPBACK_REDIRECTS` | no | `true` accepts any loopback redirect URI (§3.1), which is how desktop and CLI clients sign in; not set means `false` |
+| `EXTRA_REDIRECT_URIS` | no | Comma-separated redirect URIs accepted as whole strings (§3.1) and listed in `/llms.txt`; the callbacks of known clients are in [REDIRECT_URIS.md](REDIRECT_URIS.md). Empty means none |
 | `MCP_REGISTRY_AUTH` | no | Comma-separated MCP Registry proof records (`v=MCPv1; k=ed25519; p=<base64 public key>`) served at `/.well-known/mcp-registry-auth`; empty means that path is 404. Public keys only, at most 4096 bytes in all |
 | `DATABASE_URL` | **yes** | PostgreSQL DSN; sole durable store (see DB.md) |
 | `HMAC_KEY` | **yes** | MCP JWT signing key, min 32 bytes (`openssl rand -hex 32`). Rotation = new secret + restart → all clients re-authenticate |
@@ -100,7 +101,7 @@ Validation at boot, fatal on failure:
   we sign, the `resource` of the PRM document and the EVE callback, and
   none of the three may vary between requests;
 - every entry of `EXTRA_REDIRECT_URIS` is an absolute URL with no
-  wildcard and no fragment;
+  wildcard and no fragment; `ALLOW_LOOPBACK_REDIRECTS` is a boolean;
 - `HMAC_KEY` decodes to at least 32 bytes.
 
 The base URL is `PUBLIC_URL` — **never** the request's `Host` header,
@@ -236,13 +237,14 @@ that file in the same commit.
 - Unauthenticated `/mcp` → `401` + `WWW-Authenticate: Bearer
   resource_metadata="…", scope="eve"`.
 
-Redirect URI allowlist (exact hosts, path prefixes):
-`http://localhost:*/…` and loopback IPs (http only),
-`https://{www.,}cursor.com/agents/mcp/oauth/callback`,
-`https://claude.ai/api/mcp/auth_callback`, plus anything in
-`EXTRA_REDIRECT_URIS` (§2). Nothing else. A client whose callback is not
-on that list cannot connect at all, and only the host can widen it —
+Redirect URI allowlist, all of it the host's configuration (§2):
+a URI in `EXTRA_REDIRECT_URIS`, compared as a whole string, any scheme;
+and, with `ALLOW_LOOPBACK_REDIRECTS=true`, any `http` URI whose host is
+`localhost` or a loopback IP, any port, with a path. Nothing else: the
+code names no vendor and accepts no pattern. A client whose callback is
+not on that list cannot connect at all, and only the host can widen it —
 that is the one piece of per-client setup the product keeps (PRD §5).
+The callbacks of known clients are in [REDIRECT_URIS.md](REDIRECT_URIS.md).
 
 ### 3.2 EVE SSO (CCP is the authorization server)
 
@@ -736,7 +738,7 @@ cannot steal the route.
 | `GET /` | Human status page: version, whether ESI is reachable, how to connect. Lists install links that open Claude, Cursor, VS Code and LM Studio with this instance's endpoint filled in, all `https`, and the steps for ChatGPT, which has no such link. No images or scripts from other hosts. No character data, no counts — it is world-readable |
 | `GET /robots.txt` | Crawler rules: everything open except `/auth/`, `/oauth/` and the MCP path; names `/sitemap.xml` |
 | `GET /sitemap.xml` | The indexable pages: `/` and `/llms.txt`, absolute URLs from `PUBLIC_URL` |
-| `GET /llms.txt` | [llms.txt](https://llmstxt.org) summary for language models: this instance's MCP endpoint, the redirect URIs it allows (`EXTRA_REDIRECT_URIS` verbatim), how to connect, what it can and cannot do, links to the docs |
+| `GET /llms.txt` | [llms.txt](https://llmstxt.org) summary for language models: this instance's MCP endpoint, whether loopback callbacks are allowed and the redirect URIs it lists (`EXTRA_REDIRECT_URIS` verbatim), how to connect, what it can and cannot do, links to the docs |
 | `GET /llms-full.txt` | `/llms.txt`, then `docs/TOOLS.md` and `docs/AUTH.md` as compiled in (`docs/docs.gen.go`, `make generate`; a test fails when they drift from the files) |
 | `GET /.well-known/security.txt` | RFC 9116: GitHub private advisories as `Contact`, `Expires` one calendar month after today's UTC date (clamped to the month's last day), `SECURITY.md` as `Policy` |
 | `GET /.well-known/mcp-registry-auth` | MCP Registry HTTP domain proof from `MCP_REGISTRY_AUTH` (§2); `404` when unset |

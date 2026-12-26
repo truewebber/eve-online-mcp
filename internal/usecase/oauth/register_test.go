@@ -138,6 +138,12 @@ func refusals() []refusal {
 			logHas: []string{chatGPTCallback, `"client_name":"ChatGPT"`, `"token_endpoint_auth_method":"none"`, `"refresh_token"`},
 		},
 		{
+			name:        "claude.ai on an instance that does not list its callback",
+			body:        `{"client_name":"Claude","redirect_uris":["https://claude.ai/api/mcp/auth_callback"]}`,
+			contentType: contentJSON, code: codeInvalidRedirect, reason: reasonNotOnList,
+			logHas: []string{"https://claude.ai/api/mcp/auth_callback", `"client_name":"Claude"`},
+		},
+		{
 			name: "a client that sends secrets along",
 			body: `{"redirect_uris":["https://client.example.org/callback","https://client.example.org/callback2"],` +
 				`"client_name":"My Example Client","token_endpoint_auth_method":"client_secret_basic",` +

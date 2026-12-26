@@ -66,11 +66,7 @@ func start(logger log.Logger) error {
 		return err
 	}
 	host := oauthHost(cfg)
-	oauthServer, err := oauth.Open(host, runtime.session, oauth.Options{
-		HMACKey:           cfg.hmacKey,
-		ExtraRedirects:    cfg.ExtraRedirects,
-		TrustConnectingIP: cfg.TrustConnectingIP,
-	}, logger)
+	oauthServer, err := oauth.Open(host, runtime.session, oauthOptions(cfg), logger)
 	if err != nil {
 		return fmt.Errorf("open oauth: %w", err)
 	}
@@ -168,6 +164,15 @@ func sessionOptions(cfg config, db *postgres.DB, logger log.Logger, obs *observe
 		SSO:    ssoClient,
 		Logger: logger,
 	}, nil
+}
+
+func oauthOptions(cfg config) oauth.Options {
+	return oauth.Options{
+		HMACKey:           cfg.hmacKey,
+		ExtraRedirects:    cfg.ExtraRedirects,
+		LoopbackRedirects: cfg.LoopbackRedirects,
+		TrustConnectingIP: cfg.TrustConnectingIP,
+	}
 }
 
 func oauthHost(cfg config) oauth.Host {

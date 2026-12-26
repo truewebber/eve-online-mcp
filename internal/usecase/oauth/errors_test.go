@@ -130,7 +130,7 @@ func mockServerOver(t *testing.T, ctrl *gomock.Controller, ssoC sso.Client, part
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := Open(testHost(), runtime, Options{HMACKey: []byte(testHMACKey), ExtraRedirects: parts.extra}, parts.logger)
+	s, err := Open(testHost(), runtime, Options{HMACKey: []byte(testHMACKey), ExtraRedirects: parts.extra, LoopbackRedirects: true}, parts.logger)
 	if err != nil {
 		t.Fatal(err)
 	}

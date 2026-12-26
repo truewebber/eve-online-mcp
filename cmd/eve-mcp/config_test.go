@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/hex"
 	"errors"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -199,5 +201,69 @@ func TestRegistryAuthOverRegistryLimitRefused(t *testing.T) {
 	c.RegistryRaw = "v=MCPv1; k=ed25519; p=" + strings.Repeat("A", registryMaxBytes)
 	if err := c.validate(); !errors.Is(err, errRegistryTooLong) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// environment sets what the server needs to read its configuration, plus the loopback switch when given.
+func environment(t *testing.T, loopback string) {
+	t.Helper()
+	t.Setenv("CLIENT_ID", "client")
+	if loopback != "" {
+		t.Setenv("ALLOW_LOOPBACK_REDIRECTS", loopback)
+	}
+}
+
+func TestLoopbackRedirectsAreOffUnlessSwitchedOn(t *testing.T) {
+	for loopback, on := range map[string]bool{"": false, "false": false, "true": true} {
+		t.Run("ALLOW_LOOPBACK_REDIRECTS="+loopback, func(t *testing.T) {
+			environment(t, loopback)
+			c, err := readEnv()
+			if err != nil || c.LoopbackRedirects != on {
+				t.Fatalf("loopback redirects %v, err %v", c.LoopbackRedirects, err)
+			}
+		})
+	}
+}
+
+func TestLoopbackSwitchThatIsNotABooleanStopsTheBoot(t *testing.T) {
+	environment(t, "sometimes")
+	_, err := readEnv()
+	if err == nil || !strings.Contains(err.Error(), "LoopbackRedirects") || !strings.Contains(err.Error(), "sometimes") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestRedirectAllowListOfTheEnvironmentReachesTheOAuthServer(t *testing.T) {
+	environment(t, "true")
+	t.Setenv("EXTRA_REDIRECT_URIS", "https://claude.ai/api/mcp/auth_callback, cursor://anysphere.cursor-mcp/oauth/callback")
+	c, err := readEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Listen, c.InternalListen, c.PublicURL = testListen, testInternal, "http://"+testListen
+	c.DatabaseURL, c.HMACKey = testDatabase, testHMACKeyHex
+	ready(t, &c)
+	opts := oauthOptions(c)
+	want := []string{"https://claude.ai/api/mcp/auth_callback", "cursor://anysphere.cursor-mcp/oauth/callback"}
+	if !opts.LoopbackRedirects || !slices.Equal(opts.ExtraRedirects, want) {
+		t.Fatalf("the OAuth server gets loopback %v and %v", opts.LoopbackRedirects, opts.ExtraRedirects)
+	}
+}
+
+func TestValueTheRedirectDocumentOffersPassesTheBootCheck(t *testing.T) {
+	t.Parallel()
+	doc, err := os.ReadFile("../../docs/REDIRECT_URIS.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := validConfig()
+	for line := range strings.SplitSeq(string(doc), "\n") {
+		if value, ok := strings.CutPrefix(line, "EXTRA_REDIRECT_URIS="); ok {
+			c.RedirectsRaw = value
+		}
+	}
+	ready(t, &c)
+	if len(c.ExtraRedirects) < 2 || len(c.ExtraRedirects) != strings.Count(c.RedirectsRaw, ",")+1 {
+		t.Fatalf("the document's value gives %d redirects: %q", len(c.ExtraRedirects), c.RedirectsRaw)
 	}
 }

@@ -46,13 +46,14 @@ type signIn struct {
 	record  loginstate.Login
 }
 
-func startSignIn(t *testing.T) *signIn {
+// startSignIn takes the instance's EXTRA_REDIRECT_URIS; its ALLOW_LOOPBACK_REDIRECTS is true.
+func startSignIn(t *testing.T, extra ...string) *signIn {
 	t.Helper()
 
-	return startSignInLogging(t, mocks.QuietLogger(gomock.NewController(t)))
+	return startSignInLogging(t, mocks.QuietLogger(gomock.NewController(t)), extra...)
 }
 
-func startSignInLogging(t *testing.T, logger *mocks.MockLogger) *signIn {
+func startSignInLogging(t *testing.T, logger *mocks.MockLogger, extra ...string) *signIn {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	s := &signIn{
@@ -67,6 +68,7 @@ func startSignInLogging(t *testing.T, logger *mocks.MockLogger) *signIn {
 	s.mux = http.NewServeMux()
 	mountPublic(apiOver(t, apiParts{
 		publicURL: issuer, logger: logger, logins: s.logins, sso: s.sso, chars: s.chars, codes: s.codes, clients: s.clients,
+		extra: extra, loopback: true,
 	}), s.mux)
 
 	return s
@@ -109,6 +111,12 @@ func (s *signIn) callback(t *testing.T, query url.Values) *httptest.ResponseReco
 // sentToClient is the query of the authorization response: a 302 to the client's callback.
 func sentToClient(t *testing.T, rec *httptest.ResponseRecorder) url.Values {
 	t.Helper()
+
+	return sentTo(t, rec, clientCallback)
+}
+
+func sentTo(t *testing.T, rec *httptest.ResponseRecorder, callback string) url.Values {
+	t.Helper()
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status %d, body %s", rec.Code, rec.Body.String())
 	}
@@ -116,7 +124,7 @@ func sentToClient(t *testing.T, rec *httptest.ResponseRecorder) url.Values {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := loc.Scheme + "://" + loc.Host + loc.Path; got != clientCallback {
+	if got := loc.Scheme + "://" + loc.Host + loc.Path; got != callback {
 		t.Fatalf("redirected to %s", got)
 	}
 
