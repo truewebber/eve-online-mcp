@@ -16,6 +16,21 @@ const (
 	TritaniumType      = 34
 	ForgeRegion        = 10000002
 	DomainRegion       = 10000043
+	SinqLaisonRegion   = 10000032
+	HeimatarRegion     = 10000030
+	MetropolisRegion   = 10000042
+	DelveRegion        = 10000060 // a region with none of the five trade hubs
+
+	// The trade hub stations: Jita 4-4, Amarr 8, Dodixie 9-20, Rens 6-8, Hek 8-12.
+	JitaStation    = 60003760
+	AmarrStation   = 60008494
+	DodixieStation = 60011866
+	RensStation    = 60004588
+	HekStation     = 60005686
+	// Jita IV - Moon 5 - Caldari Navy Assembly Plant: next door to Jita 4-4 and named almost like it.
+	JitaMoon5Station = 60003757
+	// Jita VI - Paragon Fulfillment Center: the shortest station name in Jita, so a search ranks it first.
+	JitaParagonStation = 60015169
 
 	// PLEX trades only in a region of its own.
 	PLEXType   = 44992
@@ -66,11 +81,17 @@ func Catalog() []Spec {
 		{Method: nhttp.MethodGet, Path: mail, Auth: true},
 		{Method: nhttp.MethodGet, Path: Path("characters", id(FixtureCharacterID), "orders"), Auth: true},
 		{Method: nhttp.MethodGet, Path: Path("universe", "structures", id(FixtureStructureID)), Auth: true},
-		{Method: nhttp.MethodPost, Path: "/universe/names", Body: []int{TritaniumType, JitaSystem}},
+		{Method: nhttp.MethodPost, Path: "/universe/names", Body: []int{
+			TritaniumType, JitaSystem,
+			JitaStation, AmarrStation, DodixieStation, RensStation, HekStation, JitaMoon5Station, JitaParagonStation,
+			ForgeRegion, DomainRegion, SinqLaisonRegion, HeimatarRegion, MetropolisRegion, DelveRegion,
+		}},
 		{Method: nhttp.MethodPost, Path: "/universe/ids", Body: []string{
 			"Jita", "Amarr", "Tritanium", "Rifter", "Drake",
 			"Spaceship Command", "Thanatos", "Shield Boost Amplifier I Blueprint", "Capsule",
-			"PLEX", "Domain",
+			"PLEX", "Domain", "The Forge", "Delve",
+			// Characters carry the short names of two hub stations.
+			"Jita 4-4", "Amarr 8",
 		}},
 		{Method: nhttp.MethodGet, Path: "/markets/prices"},
 		{Method: nhttp.MethodPost, Path: Path("route", id(JitaSystem), id(AmarrSystem)), Body: map[string]any{"preference": "Shorter"}},
@@ -83,6 +104,10 @@ func Catalog() []Spec {
 		orderBook(ForgeRegion, ShieldBoostAmpBPOType),
 		orderBook(ForgeRegion, CapsuleType),
 		orderBook(DomainRegion, TritaniumType),
+		orderBook(SinqLaisonRegion, TritaniumType),
+		orderBook(HeimatarRegion, TritaniumType),
+		orderBook(MetropolisRegion, TritaniumType),
+		orderBook(DelveRegion, TritaniumType),
 		orderBook(PLEXRegion, PLEXType),
 		priceHistory(ForgeRegion, TritaniumType),
 		priceHistory(PLEXRegion, PLEXType),

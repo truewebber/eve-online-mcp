@@ -29,7 +29,7 @@ func TestConfirmCycleDoesNotDependOnTheAnnotations(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := parseTool(t, res)
-	if j.Str(out["status"]) != "confirmation_required" || j.Str(out["confirm_token"]) == "" {
+	if j.Str(out["status"]) != needsConfirm || j.Str(out["confirm_token"]) == "" {
 		t.Fatalf("%+v", out)
 	}
 	for _, req := range e.sent.requests() {

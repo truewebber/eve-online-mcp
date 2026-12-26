@@ -1,8 +1,10 @@
 package tests
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	nhttp "net/http"
 	"net/http/httptest"
 	"net/url"
@@ -69,11 +71,22 @@ type sentLog struct {
 type sentRequest struct {
 	Method string
 	Path   string
+	Query  url.Values
+	Body   string
 }
 
 func (l *sentLog) RoundTrip(req *nhttp.Request) (*nhttp.Response, error) {
+	sent := sentRequest{Method: req.Method, Path: req.URL.Path, Query: req.URL.Query()}
+	if req.Body != nil {
+		raw, err := io.ReadAll(req.Body)
+		if err != nil {
+			return nil, wrap("sentLog", err)
+		}
+		sent.Body = string(raw)
+		req.Body = io.NopCloser(bytes.NewReader(raw))
+	}
 	l.mu.Lock()
-	l.calls = append(l.calls, sentRequest{Method: req.Method, Path: req.URL.Path})
+	l.calls = append(l.calls, sent)
 	l.mu.Unlock()
 
 	return l.inner.RoundTrip(req) //nolint:wrapcheck // a pass-through; the caller sees the transport's own error.

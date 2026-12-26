@@ -35,14 +35,14 @@ func TestExtraCharacterArgumentIsRefused(t *testing.T) {
 	res, err := e.client.CallTool(t.Context(), &mcp.CallToolParams{
 		Name: "eve_character_overview",
 		Arguments: map[string]any{
-			"character": "Someone Else",
+			kindCharacter: "Someone Else",
 		},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := toolText(res)
-	if !strings.Contains(text, "character") {
+	if !strings.Contains(text, kindCharacter) {
 		t.Fatalf("want a refusal that names the extra field, got %q", text)
 	}
 	if strings.Contains(text, fixtureName) {

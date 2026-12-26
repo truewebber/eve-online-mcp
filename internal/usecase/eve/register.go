@@ -40,6 +40,12 @@ Reading data
   * EVE names must be exact for eve_market_price, eve_universe_route,
     eve_universe_item and eve_ui_set_waypoint. When unsure, resolve the
     name with eve_universe_search first rather than guessing.
+  * The five trade hub stations also answer to the names players use:
+    "Jita 4-4", "Amarr 8", "Dodixie 9-20", "Rens 6-8", "Hek 8-12". Those
+    work as a waypoint, an asset location, a Show Info target and a search.
+    eve_market_price takes them as hub: jita, amarr, dodixie, rens, hek.
+    A mail recipient or a contact is never a station: characters carry
+    these names too.
   * Two different prices exist and confusing them misleads the user. Asset and
     mining valuations use CCP's global average price, fine for "roughly how
     much is parked here". eve_market_price returns live hub quotes — use it

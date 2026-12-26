@@ -9,14 +9,14 @@
     "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
     "Content-Language": "en",
     "Content-Type": "application/json; charset=UTF-8",
-    "Date": "Thu, 24 Dec 2026 22:47:34 GMT",
+    "Date": "Sat, 26 Dec 2026 15:52:55 GMT",
     "Strict-Transport-Security": "max-age=31536000",
     "Vary": "X-Tenant",
     "X-Compatibility-Date": "2020-01-01",
     "X-Esi-Cache-Status": "MISS",
     "X-Esi-Error-Limit-Remain": "100",
-    "X-Esi-Error-Limit-Reset": "26",
-    "X-Esi-Request-Id": "62ff6797-7b5e-4c88-b562-0de3f3a3acd4"
+    "X-Esi-Error-Limit-Reset": "5",
+    "X-Esi-Request-Id": "9e2ba394-79d6-4ad4-824b-f409a7ac5c38"
   },
   "body": {
     "alliances": [
@@ -61,6 +61,14 @@
       {
         "id": 890244278,
         "name": "plex"
+      },
+      {
+        "id": 91064360,
+        "name": "Jita 4-4"
+      },
+      {
+        "id": 2123761320,
+        "name": "Amarr 8"
       }
     ],
     "corporations": [
@@ -79,6 +87,10 @@
       {
         "id": 289425773,
         "name": "Planetary Expeditions"
+      },
+      {
+        "id": 1726948389,
+        "name": "MELLOW HUNTERS"
       }
     ],
     "inventory_types": [
@@ -119,6 +131,14 @@
       {
         "id": 10000043,
         "name": "Domain"
+      },
+      {
+        "id": 10000002,
+        "name": "The Forge"
+      },
+      {
+        "id": 10000060,
+        "name": "Delve"
       }
     ],
     "systems": [

@@ -15,10 +15,6 @@ import (
 )
 
 const (
-	theForgeRegionID = 10000002
-	jita44StationID  = 60003760
-	jita44Name       = "Jita IV-4"
-
 	// PLEX trades in a region of its own: no other region has orders or history for it.
 	plexTypeID     = 44992
 	plexRegionID   = 19000001
@@ -27,7 +23,8 @@ const (
 
 type marketPriceIn struct {
 	Item        string `json:"item"                   jsonschema:"Exact item type name, e.g. 'Tritanium' or 'Rifter'. Must match the in-game name exactly."`
-	Region      string `json:"region,omitempty"       jsonschema:"Exact region name. Empty means The Forge / Jita 4-4."`
+	Hub         string `json:"hub,omitempty"          jsonschema:"Trade hub to price at: 'jita', 'amarr', 'dodixie', 'rens' or 'hek'. Empty means the hub of the given region, or Jita when no region is given."`
+	Region      string `json:"region,omitempty"       jsonschema:"Exact region name. A region with one of the five trade hubs is priced at that hub; any other region is priced whole."`
 	WholeRegion *bool  `json:"whole_region,omitempty" jsonschema:"Price across every station in the region instead of just the main hub."`
 	HistoryDays int    `json:"history_days,omitempty" jsonschema:"Summarise this many days of daily price history. 0 skips it."`
 }
@@ -48,7 +45,7 @@ func registerMarket(s *mcp.Server) {
 	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_market_price",
 		Title:       "Market price",
-		Description: "Live best buy and sell price for an item, from real orders on the market.\n\nUse this — not the average price in asset or mining results — whenever the answer involves actually buying or selling something. best_sell is what you would pay to buy right now; best_buy is what you would get selling instantly.\n\nPLEX trades on one market for all regions: region and whole_region do not apply to it.\n\nReturns: best_sell, best_buy, spread_pct, volumes, ccp_average_price, packaged_volume_m3.",
+		Description: "Live best buy and sell price for an item, from real orders on the market.\n\nUse this — not the average price in asset or mining results — whenever the answer involves actually buying or selling something. best_sell is what you would pay to buy right now; best_buy is what you would get selling instantly.\n\nThe quote is for one trade hub station: Jita 4-4 unless hub or region says otherwise. priced_at names the place that was priced. A side with no orders at the hub is empty, never filled from elsewhere.\n\nPLEX trades on one market for all regions: hub, region and whole_region do not apply to it.\n\nReturns: priced_at, best_sell, best_buy, spread_pct, volumes, ccp_average_price, packaged_volume_m3.",
 	}), sessionTool(eveMarketPrice))
 	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_market_orders",
@@ -111,9 +108,12 @@ type marketPlaceResult struct {
 	regionID     int
 	regionName   string
 	station      *int
+	stationName  string
 	names        []string
 	global       bool
 	placeIgnored bool
+	// The asked region has none of the five hubs, so all of it is priced.
+	noHub bool
 }
 
 func (p marketPlaceResult) pricedAt() string {
@@ -121,7 +121,7 @@ func (p marketPlaceResult) pricedAt() string {
 	case p.global:
 		return plexMarketName
 	case p.station != nil:
-		return jita44Name
+		return p.stationName
 	default:
 		return "all of " + p.regionName
 	}
@@ -129,27 +129,72 @@ func (p marketPlaceResult) pricedAt() string {
 
 func marketPlace(ctx context.Context, a *session.Session, in marketPriceIn, typeID int) (marketPlaceResult, error) {
 	if typeID == plexTypeID {
-		asked := strings.TrimSpace(in.Region) != "" || in.WholeRegion != nil
+		asked := strings.TrimSpace(in.Region) != "" || in.WholeRegion != nil || strings.TrimSpace(in.Hub) != ""
 
 		return marketPlaceResult{regionID: plexRegionID, global: true, placeIgnored: asked}, nil
 	}
-	out := marketPlaceResult{regionID: theForgeRegionID, regionName: "The Forge"}
-	if strings.TrimSpace(in.Region) != "" {
-		r, err := resolveNamed(ctx, a, in.Region, []string{"regions"})
-		if err != nil {
-			return marketPlaceResult{}, err
-		}
-		if r.Chosen == nil {
-			return marketPlaceResult{names: []string{in.Region}}, nil
-		}
-		out.regionID, out.regionName = r.Chosen.ID, r.Chosen.Name
+	key, err := pickEnum(fHub, in.Hub, "", hubKeys()...)
+	if err != nil {
+		return marketPlaceResult{}, err
 	}
-	if !boolDef(in.WholeRegion, false) && out.regionID == theForgeRegionID {
-		station := jita44StationID
-		out.station = &station
+	hub, given := hubByKey(key)
+	out, priced, err := pricedRegion(ctx, a, in.Region, askedHub{hub: hub, given: given})
+	if err != nil || out.names != nil || boolDef(in.WholeRegion, false) {
+		return out, err
+	}
+	if priced == nil {
+		out.noHub = true
+
+		return out, nil
+	}
+	out.station = &priced.StationID
+	if out.stationName, err = a.Resolver.Name(ctx, priced.StationID, nil); err != nil {
+		return marketPlaceResult{}, wrap("marketPlace", err)
 	}
 
 	return out, nil
+}
+
+type askedHub struct {
+	hub   tradeHub
+	given bool
+}
+
+// pricedRegion returns the region to read and the hub to price in it: the hub asked, else the region's own,
+// else Jita when no region is asked either. A nil hub means the asked region has none.
+func pricedRegion(ctx context.Context, a *session.Session, region string, asked askedHub) (marketPlaceResult, *tradeHub, error) {
+	if strings.TrimSpace(region) == "" {
+		hub := asked.hub
+		if !asked.given {
+			hub, _ = hubByKey(hubJita)
+		}
+		name, err := a.Resolver.Name(ctx, hub.RegionID, nil)
+		if err != nil {
+			return marketPlaceResult{}, nil, wrap("pricedRegion", err)
+		}
+
+		return marketPlaceResult{regionID: hub.RegionID, regionName: name}, &hub, nil
+	}
+	r, err := resolveNamed(ctx, a, region, []string{"regions"})
+	if err != nil {
+		return marketPlaceResult{}, nil, err
+	}
+	if r.Chosen == nil {
+		return marketPlaceResult{names: []string{region}}, nil, nil
+	}
+	out := marketPlaceResult{regionID: r.Chosen.ID, regionName: r.Chosen.Name}
+	if asked.given {
+		if asked.hub.RegionID != out.regionID {
+			return marketPlaceResult{}, nil, ValidationError{Field: fHub, Invariant: fmt.Sprintf("contradicts region: %s is not in %s; give one of the two", asked.hub.ShortName, out.regionName)}
+		}
+
+		return out, &asked.hub, nil
+	}
+	if own, has := hubOfRegion(out.regionID); has {
+		return out, &own, nil
+	}
+
+	return out, nil, nil
 }
 
 type quoteView struct {
@@ -198,7 +243,7 @@ func marketNote(in quoteView) string {
 	}
 	note := "PLEX trades on one market for all regions."
 	if in.place.placeIgnored {
-		note += " region and whole_region are ignored for PLEX."
+		note += " hub, region and whole_region are ignored for PLEX."
 	}
 
 	return note
@@ -209,11 +254,15 @@ func marketNote(in quoteView) string {
 func marketGapNote(in quoteView) string {
 	noSell, noBuy := in.quotes["best_sell"] == nil, in.quotes["best_buy"] == nil
 	if in.place.station == nil {
+		var parts []string
+		if in.place.noHub {
+			parts = append(parts, in.place.regionName+" has no known trade hub, so the whole region is priced.")
+		}
 		if noSell && noBuy {
-			return "No orders in " + in.place.regionName + ". Try a different region — not everything is traded outside the main hubs."
+			parts = append(parts, "No orders in "+in.place.regionName+". Try a different region — not everything is traded outside the main hubs.")
 		}
 
-		return ""
+		return strings.Join(parts, " ")
 	}
 	var missing string
 	switch {
@@ -227,7 +276,7 @@ func marketGapNote(in quoteView) string {
 		return ""
 	}
 
-	return "No " + missing + " at " + jita44Name + ". Try whole_region=true to price across all of " + in.place.regionName + "."
+	return "No " + missing + " at " + in.place.stationName + ". Try whole_region=true to price across all of " + in.place.regionName + "."
 }
 
 func marketSpread(quotes map[string]any) any {

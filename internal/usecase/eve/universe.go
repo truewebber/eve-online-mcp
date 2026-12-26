@@ -3,6 +3,7 @@ package eve
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -35,7 +36,7 @@ func routePref(key string) (string, bool) {
 }
 
 type universeSearchIn struct {
-	Query      string `json:"query"                jsonschema:"At least 3 characters. Prefix match by default, so 'Trit' finds 'Tritanium'."`
+	Query      string `json:"query"                jsonschema:"At least 3 characters. Prefix match by default, so 'Trit' finds 'Tritanium'. A trade hub's short name such as 'Jita 4-4' finds that station."`
 	Categories string `json:"categories,omitempty" jsonschema:"Comma-separated subset of: agent, alliance, character, constellation, corporation, faction, inventory_type, region, solar_system, station, structure."`
 	Strict     *bool  `json:"strict,omitempty"     jsonschema:"Exact-match instead of prefix match."`
 	Limit      int    `json:"limit,omitempty"      jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
@@ -110,6 +111,17 @@ func eveUniverseSearch(ctx context.Context, a *session.Session, in universeSearc
 	if err != nil {
 		return nil, err
 	}
+	if slices.Contains(wanted, kindStation) {
+		hub, isHub, err := namedHub(ctx, a, in.Query)
+		if err != nil {
+			return nil, err
+		}
+		if isHub {
+			hit.hub = &hub
+			others := slices.DeleteFunc(hit.raw[kindStation], func(id int) bool { return id == hub.Hub.StationID })
+			hit.raw[kindStation] = append([]int{hub.Hub.StationID}, others...)
+		}
+	}
 
 	return universeSearchAssemble(ctx, a, token.CharacterID, in, hit)
 }
@@ -157,12 +169,19 @@ func universeSearchAssemble(ctx context.Context, a *session.Session, characterID
 		out["matched_on_prefix"] = hit.used
 		out[fNote] = fmt.Sprintf("Nothing matched %q exactly. ESI matches on prefix, not fuzzily, so the search was retried with the shorter prefix %q. Check that the result below is really what was meant.", in.Query, hit.used)
 	}
+	rank := searchRank{pool: pool, limit: limit}
+	if hit.hub != nil {
+		// ESI's search does not know the short names, so the hub is put first among the stations here.
+		rank.first = hit.hub.Hub.StationID
+		names[rank.first] = hit.hub.Name
+		out[fNote] = strings.TrimSpace(fmt.Sprintf("%q is the trade hub station %s, listed first under station. %s", strings.TrimSpace(in.Query), hit.hub.Name, j.Str(out[fNote])))
+	}
 	anyHit := false
 	for cat, ids := range hit.raw {
 		if len(ids) > 0 {
 			anyHit = true
 		}
-		out[cat] = map[string]any{fTotal: len(ids), "results": universeSearchRanked(ids, names, pool, limit)}
+		out[cat] = map[string]any{fTotal: len(ids), "results": universeSearchRanked(ids, names, rank)}
 	}
 	if !anyHit {
 		out[fNote] = fmt.Sprintf("No matches for %q even after shortening the prefix. ESI searches by prefix, so a typo in the first few characters cannot be recovered. Try a different part of the name, or widen `categories`.", in.Query)
@@ -185,13 +204,22 @@ func universeSearchIDSet(raw map[string][]int, pool int) map[int]struct{} {
 	return idSet
 }
 
-func universeSearchRanked(ids []int, names map[int]string, pool, limit int) []map[string]any {
+// searchRank orders one category of a search result; first, when set, is the id that leads whatever its name.
+type searchRank struct {
+	pool, limit, first int
+}
+
+func universeSearchRanked(ids []int, names map[int]string, rank searchRank) []map[string]any {
 	var ranked []map[string]any
-	n := min(len(ids), pool)
+	n := min(len(ids), rank.pool)
 	for _, id := range ids[:n] {
 		ranked = append(ranked, map[string]any{"id": id, fName: nameOr(names, id)})
 	}
+	limit := rank.limit
 	sort.Slice(ranked, func(i, k int) bool {
+		if leads := j.Int(ranked[i]["id"]) == rank.first; leads || j.Int(ranked[k]["id"]) == rank.first {
+			return leads
+		}
 		ni, nk := j.Str(ranked[i][fName]), j.Str(ranked[k][fName])
 		if len(ni) != len(nk) {
 			return len(ni) < len(nk)
@@ -549,6 +577,8 @@ type searchHit struct {
 	raw  map[string][]int
 	used string
 	age  float64
+	// Set when the query is a trade hub's station name and stations were asked for.
+	hub *hubStation
 }
 
 type searchQuery struct {

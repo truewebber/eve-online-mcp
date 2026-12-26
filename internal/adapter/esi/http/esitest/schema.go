@@ -7,15 +7,17 @@ import (
 )
 
 const (
-	schemaWalletISK   = 1_000_000.0
-	schemaItemID1     = 1_000_000_000_001
-	schemaItemID2     = 1_000_000_000_002
-	schemaItemID3     = 1_000_000_000_003
-	schemaRifterType  = 587
-	schemaJitaStation = 60003760
-	schemaStackSmall  = 50
-	schemaOrderPrice  = 4.5
-	schemaOrderDays   = 90
+	schemaWalletISK  = 1_000_000.0
+	schemaItemID1    = 1_000_000_000_001
+	schemaItemID2    = 1_000_000_000_002
+	schemaItemID3    = 1_000_000_000_003
+	schemaItemID4    = 1_000_000_000_004
+	schemaItemID5    = 1_000_000_000_005
+	schemaItemID6    = 1_000_000_000_006
+	schemaRifterType = 587
+	schemaStackSmall = 50
+	schemaOrderPrice = 4.5
+	schemaOrderDays  = 90
 
 	schemaStructureOwner = 109299958
 	schemaStackLarge     = 100
@@ -88,25 +90,36 @@ func schemaBody(spec Spec) (json.RawMessage, error) {
 	}
 }
 
+// Hangars at Jita 4-4, at the station next door, at the Amarr hub and in a player structure in Jita.
 func schemaAssets(page string) []map[string]any {
 	item := func(itemID, typeID, locationID, qty int) map[string]any {
+		locationType := "station"
+		if locationID == FixtureStructureID {
+			locationType = "item"
+		}
+
 		return map[string]any{
 			"item_id":       itemID,
 			"type_id":       typeID,
 			"location_id":   locationID,
-			"location_type": "station",
+			"location_type": locationType,
 			"location_flag": "Hangar",
 			"quantity":      qty,
 			"is_singleton":  false,
 		}
 	}
 	if page == "2" {
-		return []map[string]any{item(schemaItemID3, TritaniumType, schemaJitaStation, schemaStackSmall)}
+		return []map[string]any{
+			item(schemaItemID3, TritaniumType, JitaStation, schemaStackSmall),
+			item(schemaItemID4, TritaniumType, JitaMoon5Station, schemaStackSmall),
+			item(schemaItemID5, TritaniumType, AmarrStation, schemaStackSmall),
+			item(schemaItemID6, TritaniumType, FixtureStructureID, schemaStackSmall),
+		}
 	}
 
 	return []map[string]any{
-		item(schemaItemID1, TritaniumType, schemaJitaStation, schemaStackLarge),
-		item(schemaItemID2, schemaRifterType, schemaJitaStation, 1),
+		item(schemaItemID1, TritaniumType, JitaStation, schemaStackLarge),
+		item(schemaItemID2, schemaRifterType, JitaStation, 1),
 	}
 }
 

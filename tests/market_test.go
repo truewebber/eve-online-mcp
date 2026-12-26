@@ -19,11 +19,11 @@ func TestMarketPriceUnsoldAtJitaLeadsToTheRegion(t *testing.T) {
 	t.Parallel()
 	e := openEnv(t)
 	hub := marketPrice(t, e, map[string]any{argItem: unsoldAtJita})
-	if _, has := hub["best_sell_isk"]; has || j.Str(hub["priced_at"]) != "Jita IV-4" {
+	if _, has := hub["best_sell_isk"]; has || j.Str(hub[keyPricedAt]) != jita44Full {
 		t.Fatalf("a region price under the Jita label: %+v", hub)
 	}
 	note := j.Str(hub["note"])
-	if !strings.Contains(note, "Jita IV-4") || !strings.Contains(note, "whole_region=true") {
+	if !strings.Contains(note, "No orders at "+jita44Full) || !strings.Contains(note, "whole_region=true") {
 		t.Fatalf("note %q", note)
 	}
 	region := marketPrice(t, e, map[string]any{argItem: unsoldAtJita, "whole_region": true})
@@ -36,7 +36,7 @@ func TestMarketPriceUnsoldAtJitaLeadsToTheRegion(t *testing.T) {
 func TestMarketPricePLEXIsOneMarketWhateverRegionIsAsked(t *testing.T) {
 	t.Parallel()
 	e := openEnv(t)
-	got := marketPrice(t, e, map[string]any{argItem: "PLEX", "region": "Domain", "history_days": 30})
+	got := marketPrice(t, e, map[string]any{argItem: "PLEX", argRegion: "Domain", "history_days": 30})
 	if j.Float(got["best_sell_isk"]) != 5_501_000 || j.Float(got["best_buy_isk"]) != 5_237_000 {
 		t.Fatalf("%+v", got)
 	}

@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	pricedAtJita  = "Jita IV-4"
+	pricedAtJita  = "Jita IV - Moon 4 - Caldari Navy Assembly Plant"
 	pricedAtForge = "all of The Forge"
 	pricedAtPLEX  = "the global PLEX market"
 	noPrice       = "—"
@@ -28,6 +28,7 @@ const (
 type marketQuestion struct {
 	name        string
 	item        string
+	hub         string
 	region      string
 	wholeRegion bool
 	pricedAt    string
@@ -62,7 +63,7 @@ func marketQuestions() []marketQuestion {
 			// The bug: 39 sell orders elsewhere in the region used to be shown as the Jita price.
 			name: "a blueprint nobody sells at Jita: no price, and a way forward",
 			item: "Shield Boost Amplifier I Blueprint", pricedAt: pricedAtJita,
-			note: []string{"No orders at Jita IV-4", adviceWiden},
+			note: []string{"No orders at " + pricedAtJita, adviceWiden},
 		},
 		{
 			name: "the same blueprint after following the advice",
@@ -74,7 +75,7 @@ func marketQuestions() []marketQuestion {
 			name: "a skillbook sold at Jita and bought only elsewhere",
 			item: "Spaceship Command", pricedAt: pricedAtJita,
 			sell: 29_400, sellVolume: 48,
-			note: []string{"No buy orders at Jita IV-4", adviceWiden},
+			note: []string{"No buy orders at " + pricedAtJita, adviceWiden},
 		},
 		{
 			name: "the same skillbook across the region",
@@ -87,7 +88,7 @@ func marketQuestions() []marketQuestion {
 			name: "a capital ship bought at Jita and sold only elsewhere",
 			item: "Thanatos", pricedAt: pricedAtJita,
 			buy: 146_000_000, buyVolume: 3,
-			note: []string{"No sell orders at Jita IV-4", adviceWiden},
+			note: []string{"No sell orders at " + pricedAtJita, adviceWiden},
 		},
 		{
 			name: "the same capital across the region",
@@ -97,7 +98,7 @@ func marketQuestions() []marketQuestion {
 		{
 			name: "an item that is never on the market, asked at Jita",
 			item: "Capsule", pricedAt: pricedAtJita,
-			note: []string{"No orders at Jita IV-4", adviceWiden},
+			note: []string{"No orders at " + pricedAtJita, adviceWiden},
 		},
 		{
 			name: "the same item across the region: nothing wider is left to suggest",
@@ -109,13 +110,6 @@ func marketQuestions() []marketQuestion {
 
 func marketQuestionsElsewhere() []marketQuestion {
 	return []marketQuestion{
-		{
-			// The best bid, 3.15, has range "station"; the cheapest ask, 2.99, is at another
-			// station. Across a region the spread can be negative.
-			name: "a mineral in another region: that region's book, no hub",
-			item: itemTritanium, region: regionDomain, pricedAt: "all of Domain",
-			sell: 2.99, buy: 3.15, sellVolume: 3_147_723_970, buyVolume: 3_912_295_408, spread: -5.35,
-		},
 		{
 			// The best bid, 5.237M, is at a Perimeter structure; Jita 4-4 bids 5.223M.
 			// PLEX has no hub filter.
@@ -142,15 +136,27 @@ func marketQuestionsElsewhere() []marketQuestion {
 			sell: 5_501_000, buy: 5_237_000, sellVolume: 162_936, buyVolume: 1_194_870_747, spread: 4.8,
 			note: []string{plexOneMarket, plexIgnored},
 		},
+		{
+			name: "PLEX asked at a hub: the same quote, and the hub is said to be ignored",
+			item: itemPLEX, hub: hubAmarr, pricedAt: pricedAtPLEX,
+			sell: 5_501_000, buy: 5_237_000, sellVolume: 162_936, buyVolume: 1_194_870_747, spread: 4.8,
+			note: []string{plexOneMarket, plexIgnored},
+		},
+		{
+			name: "PLEX with a hub that does not exist: the hub does not matter either",
+			item: itemPLEX, hub: "perimeter", pricedAt: pricedAtPLEX,
+			sell: 5_501_000, buy: 5_237_000, sellVolume: 162_936, buyVolume: 1_194_870_747, spread: 4.8,
+			note: []string{plexOneMarket, plexIgnored},
+		},
 	}
 }
 
 func TestMarketPriceAnswersFromRecordedBooks(t *testing.T) {
 	t.Parallel()
-	for _, q := range slices.Concat(marketQuestions(), marketQuestionsElsewhere()) {
+	for _, q := range slices.Concat(marketQuestions(), marketQuestionsElsewhere(), marketQuestionsAtHubs()) {
 		t.Run(q.name, func(t *testing.T) {
 			t.Parallel()
-			in := marketPriceIn{Item: q.item, Region: q.region}
+			in := marketPriceIn{Item: q.item, Hub: q.hub, Region: q.region}
 			if q.wholeRegion {
 				in.WholeRegion = &q.wholeRegion
 			}
