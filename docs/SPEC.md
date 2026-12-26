@@ -733,7 +733,7 @@ cannot steal the route.
 
 | Route | Purpose |
 |---|---|
-| `GET /` | Human status page: version, whether ESI is reachable, how to connect. No character data, no counts — it is world-readable |
+| `GET /` | Human status page: version, whether ESI is reachable, how to connect. Lists install links that open Claude, Cursor, VS Code and LM Studio with this instance's endpoint filled in, all `https`, and the steps for ChatGPT, which has no such link. No images or scripts from other hosts. No character data, no counts — it is world-readable |
 | `GET /robots.txt` | Crawler rules: everything open except `/auth/`, `/oauth/` and the MCP path; names `/sitemap.xml` |
 | `GET /sitemap.xml` | The indexable pages: `/` and `/llms.txt`, absolute URLs from `PUBLIC_URL` |
 | `GET /llms.txt` | [llms.txt](https://llmstxt.org) summary for language models: this instance's MCP endpoint, the redirect URIs it allows (`EXTRA_REDIRECT_URIS` verbatim), how to connect, what it can and cannot do, links to the docs |

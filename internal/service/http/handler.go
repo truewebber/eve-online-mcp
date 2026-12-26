@@ -47,15 +47,7 @@ func (h *API) GetIndex(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	repo := html.EscapeString(githubRepoURL)
-	body := fmt.Sprintf(`
-			<h1>EVE MCP</h1>
-			<p>Add this URL in Cursor or Claude Code. The client will show <b>Authentication required</b> and send you to the EVE login.</p>
-			<p>MCP endpoint: <code>%s</code></p>
-			<p class=dim><a href="%s">%s</a></p>
-			<p class=dim>Writes: confirm (mail cap 5/hour)</p>`,
-		html.EscapeString(h.OAuth.ResourceURL()), repo, repo)
-	page(w, indexTitle, h.indexHead(), body)
+	page(w, indexTitle, h.indexHead(), h.indexBody())
 }
 
 func (h *API) GetAuthLogin(w http.ResponseWriter, r *http.Request) {
