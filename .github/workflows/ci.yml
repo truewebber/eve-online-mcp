@@ -1,8 +1,16 @@
 name: ci
 
 on:
-  push:
   pull_request:
+  push:
+    # A pull request can read only master's caches and its own, so the run on
+    # master is what keeps the Go cache warm for the next one.
+    branches: [master]
+    tags: ["v*"]
+
+env:
+  # A PR builds the image as a check; only a release tag publishes it.
+  PUSH: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
   lint:
@@ -14,6 +22,9 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          # The default key hashes go.mod and the test job saves under it; with
+          # the same key the linter's own modules and build are never saved.
+          cache-dependency-path: go.sum
       - name: Lint
         run: make lint
 
@@ -48,32 +59,41 @@ jobs:
         run: go test ./... -count=1
 
   docker:
+    # The pull request has already built what lands on master.
+    if: github.ref != 'refs/heads/master'
     needs: [lint, test]
-    runs-on: ubuntu-26.04
+    strategy:
+      matrix:
+        # Each architecture builds on a runner of its own: emulating arm64
+        # under QEMU made the build about seven times slower.
+        include:
+          - arch: amd64
+            runner: ubuntu-26.04
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
-    env:
-      # Every push and PR builds the image; only a release tag publishes it.
-      PUSH: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    outputs:
+      # Each matrix job sets only its own; the publish job reads both.
+      amd64: ${{ steps.digest.outputs.amd64 }}
+      arm64: ${{ steps.digest.outputs.arm64 }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
           # go build stamps the version from the tag; a shallow clone has none.
           fetch-depth: 0
-      - name: Image tags
-        id: tags
+      - name: Image output
+        id: image
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
           if [[ "$PUSH" == true ]]; then
-            echo "tags=${image}:${GITHUB_REF_NAME},${image}:latest" >> "$GITHUB_OUTPUT"
+            # Pushed by digest, without a tag: the publish job tags both as one image.
+            echo "outputs=type=image,name=ghcr.io/${GITHUB_REPOSITORY,,},push-by-digest=true,name-canonical=true,push=true" >> "$GITHUB_OUTPUT"
           else
-            # A branch or PR ref (12/merge) is no valid tag; the build is only a check.
-            echo "tags=eve-mcp:ci" >> "$GITHUB_OUTPUT"
+            echo "outputs=type=cacheonly" >> "$GITHUB_OUTPUT"
           fi
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
       - name: Login to GitHub Container Registry
@@ -83,13 +103,43 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and Push Docker Image
+      - name: Build Docker Image
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: ${{ env.PUSH == 'true' }}
-          tags: ${{ steps.tags.outputs.tags }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          platforms: linux/${{ matrix.arch }}
+          outputs: ${{ steps.image.outputs.outputs }}
+      - name: Image digest
+        id: digest
+        if: env.PUSH == 'true'
+        env:
+          ARCH: ${{ matrix.arch }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: echo "${ARCH}=${DIGEST}" >> "$GITHUB_OUTPUT"
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: docker
+    runs-on: ubuntu-26.04
+    permissions:
+      packages: write
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag the two builds as one image
+        env:
+          AMD64: ${{ needs.docker.outputs.amd64 }}
+          ARM64: ${{ needs.docker.outputs.arm64 }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker buildx imagetools create \
+            --tag "${image}:${GITHUB_REF_NAME}" --tag "${image}:latest" \
+            "${image}@${AMD64}" "${image}@${ARM64}"

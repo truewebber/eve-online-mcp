@@ -291,7 +291,7 @@ make generate                     # mockgen + oapi-codegen
 make assets                       # docs/assets/*.svg → icons and og.png in assets.gen.go (rsvg-convert, magick)
 ```
 
-`oapi-codegen` regenerates `internal/service/http/api.gen.go` from `api/http.yaml` (`make gen`). CI on every push and pull request: lint, `go test ./...` against a Postgres service, then a multi-arch image. A `v*` tag publishes it as `ghcr.io/truewebber/eve-online-mcp:<tag>` and `:latest`. `make ci` is the lint-and-test half locally. Nothing in CI talks to CCP.
+`oapi-codegen` regenerates `internal/service/http/api.gen.go` from `api/http.yaml` (`make gen`). CI on every pull request and `v*` tag: lint, `go test ./...` against a Postgres service, then a multi-arch image; on `master`, lint and tests only. A `v*` tag publishes the image as `ghcr.io/truewebber/eve-online-mcp:<tag>` and `:latest`. `make ci` is the lint-and-test half locally. Nothing in CI talks to CCP.
 
 Nothing reloads in place. Rebuild, then start the binary again. Schema is `make migrate` (or the same goose command in the deploy pipeline), never the server process.
 
