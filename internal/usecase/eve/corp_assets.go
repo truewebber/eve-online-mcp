@@ -41,8 +41,15 @@ func eveCorpAssetsList(ctx context.Context, a *session.Session, in corpAssetsLis
 	if err != nil {
 		return nil, wrap("eveCorpAssetsList", err)
 	}
+	location, err := locationAsked(ctx, a, in.Location)
+	if err != nil {
+		return nil, err
+	}
 	buckets := corpAssetBuckets(assets, roots, prices)
-	rows := corpAssetLocationRows(corpLocIn{buckets: buckets, placeNames: placeNames, typeNames: typeNames, prices: prices, in: in})
+	rows := corpAssetLocationRows(corpLocIn{
+		buckets: buckets, placeNames: placeNames, typeNames: typeNames, prices: prices,
+		in: in, location: location,
+	})
 	sort.Slice(rows, func(i, k int) bool { return j.Float(rows[i]["value_isk"]) > j.Float(rows[k]["value_isk"]) })
 	paged := pageByOffset(rows, in.Offset, limitOr(in.Limit, limitShort), "Pass offset to continue, or filter with `location` / `min_value`.")
 	out := merge(who(corp), merge(map[string]any{
@@ -106,15 +113,15 @@ type corpLocIn struct {
 	placeNames, typeNames map[int]string
 	prices                map[int]map[string]float64
 	in                    corpAssetsListIn
+	location              askedLocation
 }
 
 func corpAssetLocationRows(in corpLocIn) []map[string]any {
-	needle := strings.ToLower(strings.TrimSpace(in.in.Location))
 	itemsN := limitOr(in.in.Items, limitTopItems)
 	var rows []map[string]any
 	for placeID, b := range in.buckets {
 		place := nameOr(in.placeNames, placeID)
-		if needle != "" && !strings.Contains(strings.ToLower(place), needle) {
+		if !atAskedLocation(in.location, placeID, place) {
 			continue
 		}
 		if b.value < in.in.MinValue {

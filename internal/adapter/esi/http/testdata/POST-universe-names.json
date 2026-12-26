@@ -9,14 +9,14 @@
     "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
     "Content-Language": "en",
     "Content-Type": "application/json; charset=UTF-8",
-    "Date": "Mon, 31 Aug 2026 23:06:55 GMT",
+    "Date": "Sat, 26 Dec 2026 15:52:55 GMT",
     "Strict-Transport-Security": "max-age=31536000",
     "Vary": "X-Tenant",
     "X-Compatibility-Date": "2020-01-01",
     "X-Esi-Cache-Status": "MISS",
-    "X-Esi-Error-Limit-Remain": "99",
+    "X-Esi-Error-Limit-Remain": "100",
     "X-Esi-Error-Limit-Reset": "5",
-    "X-Esi-Request-Id": "bbbdf9e2-b0c2-4718-b70b-0218c8413db3"
+    "X-Esi-Request-Id": "5ada5a13-db36-4e41-a0d4-0e16db1d3866"
   },
   "body": [
     {
@@ -28,6 +28,71 @@
       "category": "solar_system",
       "id": 30000142,
       "name": "Jita"
+    },
+    {
+      "category": "station",
+      "id": 60003760,
+      "name": "Jita IV - Moon 4 - Caldari Navy Assembly Plant"
+    },
+    {
+      "category": "station",
+      "id": 60008494,
+      "name": "Amarr VIII (Oris) - Emperor Family Academy"
+    },
+    {
+      "category": "station",
+      "id": 60011866,
+      "name": "Dodixie IX - Moon 20 - Federation Navy Assembly Plant"
+    },
+    {
+      "category": "station",
+      "id": 60004588,
+      "name": "Rens VI - Moon 8 - Brutor Tribe Treasury"
+    },
+    {
+      "category": "station",
+      "id": 60005686,
+      "name": "Hek VIII - Moon 12 - Boundless Creation Factory"
+    },
+    {
+      "category": "station",
+      "id": 60003757,
+      "name": "Jita IV - Moon 5 - Caldari Navy Assembly Plant"
+    },
+    {
+      "category": "station",
+      "id": 60015169,
+      "name": "Jita VI - Paragon Fulfillment Center"
+    },
+    {
+      "category": "region",
+      "id": 10000002,
+      "name": "The Forge"
+    },
+    {
+      "category": "region",
+      "id": 10000043,
+      "name": "Domain"
+    },
+    {
+      "category": "region",
+      "id": 10000032,
+      "name": "Sinq Laison"
+    },
+    {
+      "category": "region",
+      "id": 10000030,
+      "name": "Heimatar"
+    },
+    {
+      "category": "region",
+      "id": 10000042,
+      "name": "Metropolis"
+    },
+    {
+      "category": "region",
+      "id": 10000060,
+      "name": "Delve"
     }
   ]
 }

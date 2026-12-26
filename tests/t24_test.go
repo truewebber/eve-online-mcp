@@ -53,7 +53,7 @@ func TestCalendarRespondReachableFromList(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := parseTool(t, res)
-	if j.Str(out["status"]) != "confirmation_required" {
+	if j.Str(out["status"]) != needsConfirm {
 		t.Fatalf("%+v", out)
 	}
 	if j.Str(out["confirm_token"]) == "" {
@@ -67,7 +67,7 @@ func TestMailSendPreviewStatesPricedCSPA(t *testing.T) {
 	res, err := e.client.CallTool(t.Context(), &mcp.CallToolParams{
 		Name: "eve_mail_send",
 		Arguments: map[string]any{
-			"to":            []string{"Tritanium"},
+			"to":            []string{tritanium},
 			"subject":       "hello",
 			"body":          "world",
 			"approved_cost": 3000,
@@ -91,7 +91,7 @@ func TestOpenWindowNewmailNamesAcceptedValues(t *testing.T) {
 	e := openEnv(t)
 	res, err := e.client.CallTool(t.Context(), &mcp.CallToolParams{
 		Name:      "eve_ui_open_window",
-		Arguments: map[string]any{"window": "newmail", "target": "1"},
+		Arguments: map[string]any{argWindow: "newmail", argTarget: "1"},
 	})
 	if err != nil {
 		t.Fatal(err)

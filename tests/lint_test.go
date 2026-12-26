@@ -58,7 +58,7 @@ func TestLintNoCharacterParameter(t *testing.T) {
 		fieldName:        "eve_with_character",
 		fieldDescription: strings.Repeat("x", minDescriptionChars),
 		fieldInputSchema: map[string]any{
-			fieldProperties: map[string]any{"character": map[string]any{
+			fieldProperties: map[string]any{kindCharacter: map[string]any{
 				fieldDescription: "who",
 				fieldType:        "string",
 			}},
