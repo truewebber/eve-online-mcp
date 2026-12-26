@@ -23,7 +23,7 @@ func registerWaypoint(s *mcp.Server) {
 }
 
 type waypointIn struct {
-	Destination         string `json:"destination"                     jsonschema:"Exact system, station or structure name."`
+	Destination         string `json:"destination"                     jsonschema:"Exact system, station or structure name. The five trade hub stations also answer to their short names: 'Jita 4-4', 'Amarr 8', 'Dodixie 9-20', 'Rens 6-8', 'Hek 8-12'."`
 	ClearOtherWaypoints *bool  `json:"clear_other_waypoints,omitempty" jsonschema:"True replaces the whole existing route. Default true."`
 	AddToBeginning      *bool  `json:"add_to_beginning,omitempty"      jsonschema:"Insert as the very next hop rather than the final stop."`
 	ConfirmToken        string `json:"confirm_token,omitempty"         jsonschema:"Leave empty on the first call: the tool returns a preview of exactly what it would do plus a single-use token. Show that preview to the user, get an explicit yes, then call again with identical arguments and the token here."`
@@ -91,7 +91,7 @@ func registerOpenWindow(s *mcp.Server) {
 
 type openWindowIn struct {
 	Window       string `json:"window"                  jsonschema:"'market' opens market details for an item. 'info' opens Show Info. 'contract' opens one contract."`
-	Target       string `json:"target"                  jsonschema:"For market, an exact item name. For info, an exact name of any entity. For contract, the numeric contract_id."`
+	Target       string `json:"target"                  jsonschema:"For market, an exact item name. For info, an exact name of any entity; a trade hub's short name such as 'Jita 4-4' means the station. For contract, the numeric contract_id."`
 	ConfirmToken string `json:"confirm_token,omitempty" jsonschema:"Leave empty on the first call: the tool returns a preview of exactly what it would do plus a single-use token. Show that preview to the user, get an explicit yes, then call again with identical arguments and the token here."`
 }
 
@@ -141,6 +141,13 @@ func eveUIOpenWindow(ctx context.Context, a *session.Session, in openWindowIn) (
 }
 
 func resolveDestination(ctx context.Context, a *session.Session, name string, characterID int) (map[string]any, error) {
+	hub, isHub, err := namedHub(ctx, a, name)
+	if err != nil {
+		return nil, err
+	}
+	if isHub {
+		return map[string]any{"id": hub.Hub.StationID, fName: hub.Name, fKind: kindStation}, nil
+	}
 	order := []string{fStations, fSystems}
 	resolved, err := a.Resolver.ResolveNames(ctx, []string{name}, order, order)
 	if err != nil {
@@ -197,6 +204,20 @@ func resolveEntity(ctx context.Context, a *session.Session, name string, charact
 		return nil, wrap("resolveEntity", err)
 	}
 	match := resolved[strings.ToLower(strings.TrimSpace(name))]
+	if kind == windowInfo {
+		hub, isHub, err := namedHub(ctx, a, name)
+		if err != nil {
+			return nil, err
+		}
+		if isHub {
+			out := map[string]any{"id": hub.Hub.StationID, fName: hub.Name, fKind: kindStation}
+			if also := hubNameAlsoMeans(name, hub, match); also != "" {
+				out["ambiguity"] = also
+			}
+
+			return out, nil
+		}
+	}
 	if match.Chosen != nil {
 		out := map[string]any{"id": match.Chosen.ID, fName: match.Chosen.Name, fKind: match.Chosen.Kind}
 		if match.Ambiguous() {

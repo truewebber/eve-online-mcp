@@ -564,14 +564,19 @@ the model a reason not to try the other twelve tools one by one.
   resolve via authenticated `/universe/structures/{id}` instead.
 - Reference prices: `/markets/prices` (average/adjusted), cached 1 h;
   asset valuations use them, never live orders.
-- Live quotes default to The Forge (region `10000002`) filtered to
-  Jita 4-4 (station `60003760`) unless the caller widens the region.
+- Live quotes are for one of five trade hub stations, known by id:
+  Jita 4-4 (`60003760`, The Forge), Amarr 8 (`60008494`, Domain),
+  Dodixie 9-20 (`60011866`, Sinq Laison), Rens 6-8 (`60004588`,
+  Heimatar), Hek 8-12 (`60005686`, Metropolis). The default is Jita;
+  `hub` or a `region` that has a hub picks another; a region without
+  one, and `whole_region`, are priced whole (TOOLS.md, Conventions).
   A hub quote holds only orders at that station: when the hub has none
   for a side, that side is empty, never filled from the region, and
   the answer carries a note that points at `whole_region`.
+  Station and region names shown come from ESI by id, never from code.
   PLEX (type `44992`) trades only in region `19000001`. Its orders and
-  price history are always read there, with no hub filter; `region`
-  and `whole_region` are ignored, and the answer's note says so.
+  price history are always read there, with no hub filter; `hub`,
+  `region` and `whole_region` are ignored, and the answer's note says so.
 - Wallet transactions page by cursor (`from_id` / `transaction_id`),
   2500 rows per page, ≤ 4 pages — internal to the fold, because
   `eve_wallet_history` summarises the window it read (§4).

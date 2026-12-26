@@ -13,7 +13,7 @@ import (
 )
 
 type assetsListIn struct {
-	Location       string  `json:"location,omitempty"        jsonschema:"Case-insensitive substring of a station or structure name, e.g. 'Jita' or 'Amarr VIII'. Empty means every location."`
+	Location       string  `json:"location,omitempty"        jsonschema:"Case-insensitive substring of a station or structure name, e.g. 'Jita' or 'Amarr VIII'. A trade hub's short name such as 'Jita 4-4' means exactly that station. Empty means every location."`
 	MinValue       float64 `json:"min_value,omitempty"       jsonschema:"Hide locations holding less than this many ISK."`
 	Limit          int     `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	Offset         int     `json:"offset,omitempty"          jsonschema:"Skip this many rows of the result before returning any. The result carries the total, so this is how you continue a long list."`
@@ -95,10 +95,14 @@ func eveAssetsList(ctx context.Context, a *session.Session, in assetsListIn) (an
 	if err != nil {
 		return nil, wrap("eveAssetsList", err)
 	}
+	location, err := locationAsked(ctx, a, in.Location)
+	if err != nil {
+		return nil, err
+	}
 	buckets := assetBuckets(assets, roots, prices)
 	rows := assetLocationRows(assetLocIn{
 		buckets: buckets, placeNames: placeNames, typeNames: typeNames, prices: prices,
-		location: in.Location, minValue: in.MinValue, itemsN: limitOr(in.Items, limitTopItems),
+		location: location, minValue: in.MinValue, itemsN: limitOr(in.Items, limitTopItems),
 	})
 	sort.Slice(rows, func(i, k int) bool { return j.Float(rows[i]["value_isk"]) > j.Float(rows[k]["value_isk"]) })
 	paged := pageByOffset(rows, in.Offset, limitOr(in.Limit, limitShort), "Pass offset to continue, or filter with `location` / `min_value`.")
@@ -145,20 +149,19 @@ type assetLocIn struct {
 	buckets               map[int]*assetBucket
 	placeNames, typeNames map[int]string
 	prices                map[int]map[string]float64
-	location              string
+	location              askedLocation
 	minValue              float64
 	itemsN                int
 }
 
 func assetLocationRows(in assetLocIn) []map[string]any {
-	needle := strings.ToLower(strings.TrimSpace(in.location))
 	var rows []map[string]any
 	for placeID, b := range in.buckets {
 		place := in.placeNames[placeID]
 		if place == "" {
 			place = fmt.Sprintf("Unknown #%d", placeID)
 		}
-		if needle != "" && !strings.Contains(strings.ToLower(place), needle) {
+		if !atAskedLocation(in.location, placeID, place) {
 			continue
 		}
 		if b.value < in.minValue {
@@ -171,6 +174,33 @@ func assetLocationRows(in assetLocIn) []map[string]any {
 	}
 
 	return rows
+}
+
+// askedLocation is the location filter of the asset lists: a trade hub keeps its station alone,
+// any other text keeps the places whose name contains it.
+type askedLocation struct {
+	hub          *tradeHub
+	nameContains string
+}
+
+func locationAsked(ctx context.Context, a *session.Session, text string) (askedLocation, error) {
+	found, isHub, err := namedHub(ctx, a, text)
+	if err != nil {
+		return askedLocation{}, err
+	}
+	if isHub {
+		return askedLocation{hub: &found.Hub, nameContains: ""}, nil
+	}
+
+	return askedLocation{hub: nil, nameContains: strings.ToLower(strings.TrimSpace(text))}, nil
+}
+
+func atAskedLocation(asked askedLocation, placeID int, place string) bool {
+	if asked.hub != nil {
+		return placeID == asked.hub.StationID
+	}
+
+	return asked.nameContains == "" || strings.Contains(strings.ToLower(place), asked.nameContains)
 }
 
 func topItemLines(types map[int]int, typeNames map[int]string, prices map[int]map[string]float64, itemsN int) []string {

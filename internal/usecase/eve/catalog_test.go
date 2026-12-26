@@ -326,7 +326,7 @@ func accountSurface() []toolWant {
 		{name: "eve_industry_planets", params: []wantParam{optBool("detail")}},
 		{name: "eve_industry_mining", params: []wantParam{optLimit(), optOffset()}},
 		{name: "eve_market_price", params: []wantParam{
-			reqString(fItem), optString(fRegion), optBool("whole_region"),
+			reqString(fItem), optString(fHub), optString(fRegion), optBool("whole_region"),
 			{"history_days", schemaInteger, false, ""},
 		}},
 		{name: "eve_market_orders", params: listFmt()},

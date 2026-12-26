@@ -86,7 +86,7 @@ func esiRole(name string) bool {
 }
 
 type corpAssetsListIn struct {
-	Location       string  `json:"location,omitempty"        jsonschema:"Case-insensitive substring of a station or structure name."`
+	Location       string  `json:"location,omitempty"        jsonschema:"Case-insensitive substring of a station or structure name. A trade hub's short name such as 'Jita 4-4' means exactly that station."`
 	MinValue       float64 `json:"min_value,omitempty"       jsonschema:"Hide locations holding less than this many ISK."`
 	Limit          int     `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	Offset         int     `json:"offset,omitempty"          jsonschema:"Skip this many rows of the result before returning any. The result carries the total, so this is how you continue a long list."`

@@ -26,6 +26,33 @@
       "location_type": "station",
       "quantity": 50,
       "type_id": 34
+    },
+    {
+      "is_singleton": false,
+      "item_id": 1000000000004,
+      "location_flag": "Hangar",
+      "location_id": 60003757,
+      "location_type": "station",
+      "quantity": 50,
+      "type_id": 34
+    },
+    {
+      "is_singleton": false,
+      "item_id": 1000000000005,
+      "location_flag": "Hangar",
+      "location_id": 60008494,
+      "location_type": "station",
+      "quantity": 50,
+      "type_id": 34
+    },
+    {
+      "is_singleton": false,
+      "item_id": 1000000000006,
+      "location_flag": "Hangar",
+      "location_id": 1030000000001,
+      "location_type": "item",
+      "quantity": 50,
+      "type_id": 34
     }
   ]
 }

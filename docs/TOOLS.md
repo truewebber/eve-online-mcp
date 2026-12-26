@@ -25,6 +25,38 @@ Every entry below inherits these; they are not repeated per tool.
 - **Enumerated parameters are validated against their list.** An
   unrecognised value is an error naming the accepted ones, never a
   fall-through to whichever branch happens to be last.
+- **Five trade hubs are known by id** (`internal/usecase/eve/hubs.go`).
+  The code holds the ids and the short names; the station's full name
+  is read from ESI, because CCP renames stations.
+
+  | `hub` | Short name | Station id | Region id |
+  |---|---|---|---|
+  | `jita` | Jita 4-4 | 60003760 | 10000002 (The Forge) |
+  | `amarr` | Amarr 8 | 60008494 | 10000043 (Domain) |
+  | `dodixie` | Dodixie 9-20 | 60011866 | 10000032 (Sinq Laison) |
+  | `rens` | Rens 6-8 | 60004588 | 10000030 (Heimatar) |
+  | `hek` | Hek 8-12 | 60005686 | 10000042 (Metropolis) |
+
+  `eve_market_price` prices one place and names it in `priced_at`:
+
+  | `hub` | `region` | `whole_region` | Priced |
+  |---|---|---|---|
+  | — | — | — | Jita 4-4 |
+  | given | — or the hub's own | — | that hub's station |
+  | — | a region with a hub | — | that hub's station |
+  | — | any other region | — | the whole region; the note says it has no known trade hub |
+  | given | another region | any | refused: hub contradicts region |
+  | any | any | true | the whole region of the hub or of `region` |
+
+  The short name and the station's current full name, trimmed and in any
+  case, mean the station in `eve_ui_set_waypoint` `destination`,
+  `eve_ui_open_window` `target` (window `info`; the preview's
+  `ambiguous_name` says who else carries the name), `eve_assets_list`
+  and `eve_corp_assets_list` `location` (that station only, not a
+  substring) and `eve_universe_search` `query` (first under `station`).
+  A bare system name keeps its meaning. Mail recipients and contacts
+  never read these names as stations: characters are called "Jita 4-4"
+  and "Amarr 8".
 - **Pagination mirrors the ESI endpoint behind the tool** (SPEC §4), and
   the table below is the assignment. `limit` bounds one page, never the
   query; a truncated result always says so.
@@ -142,6 +174,12 @@ Reading data
   * EVE names must be exact for eve_market_price, eve_universe_route,
     eve_universe_item and eve_ui_set_waypoint. When unsure, resolve the
     name with eve_universe_search first rather than guessing.
+  * The five trade hub stations also answer to the names players use:
+    "Jita 4-4", "Amarr 8", "Dodixie 9-20", "Rens 6-8", "Hek 8-12". Those
+    work as a waypoint, an asset location, a Show Info target and a search.
+    eve_market_price takes them as hub: jita, amarr, dodixie, rens, hek.
+    A mail recipient or a contact is never a station: characters carry
+    these names too.
   * Two different prices exist and confusing them misleads the user. Asset and
     mining valuations use CCP's global average price, fine for "roughly how
     much is parked here". eve_market_price returns live hub quotes — use it
@@ -335,7 +373,7 @@ Returns: total_estimated_value, total_locations, locations[] sorted by value.
 
 | Parameter | Type | Required | Bounds | Description |
 |---|---|---|---|---|
-| `location` | string | no | — | Case-insensitive substring of a station or structure name, e.g. 'Jita' or 'Amarr VIII'. Empty means every location. |
+| `location` | string | no | — | Case-insensitive substring of a station or structure name, e.g. 'Jita' or 'Amarr VIII'. A trade hub's short name such as 'Jita 4-4' means exactly that station. Empty means every location. |
 | `min_value` | float64 | no | ≥ 0 | Hide locations holding less than this many ISK. |
 | `limit` | int | no | 1–500 | shared |
 | `offset` | int | no | ≥ 0 | shared |
@@ -468,14 +506,17 @@ Live best buy and sell price for an item, from real orders on the market.
 
 Use this — not the average price in asset or mining results — whenever the answer involves actually buying or selling something. best_sell is what you would pay to buy right now; best_buy is what you would get selling instantly.
 
-PLEX trades on one market for all regions: region and whole_region do not apply to it.
+The quote is for one trade hub station: Jita 4-4 unless hub or region says otherwise. priced_at names the place that was priced. A side with no orders at the hub is empty, never filled from elsewhere.
 
-Returns: best_sell, best_buy, spread_pct, volumes, ccp_average_price, packaged_volume_m3.
+PLEX trades on one market for all regions: hub, region and whole_region do not apply to it.
+
+Returns: priced_at, best_sell, best_buy, spread_pct, volumes, ccp_average_price, packaged_volume_m3.
 
 | Parameter | Type | Required | Bounds | Description |
 |---|---|---|---|---|
 | `item` | string | **yes** | — | Exact item type name, e.g. 'Tritanium' or 'Rifter'. Must match the in-game name exactly. |
-| `region` | string | no | — | Exact region name. Empty means The Forge / Jita 4-4. |
+| `hub` | string | no | — | Trade hub to price at: 'jita', 'amarr', 'dodixie', 'rens' or 'hek'. Empty means the hub of the given region, or Jita when no region is given. |
+| `region` | string | no | — | Exact region name. A region with one of the five trade hubs is priced at that hub; any other region is priced whole. |
 | `whole_region` | bool | no | — | Price across every station in the region instead of just the main hub. |
 | `history_days` | int | no | 0–365 | Summarise this many days of daily price history. 0 skips it. |
 
@@ -637,7 +678,7 @@ Returns: one section per requested category, each with total and results[] of {i
 
 | Parameter | Type | Required | Bounds | Description |
 |---|---|---|---|---|
-| `query` | string | **yes** | — | At least 3 characters. Prefix match by default, so 'Trit' finds 'Tritanium'. |
+| `query` | string | **yes** | — | At least 3 characters. Prefix match by default, so 'Trit' finds 'Tritanium'. A trade hub's short name such as 'Jita 4-4' finds that station. |
 | `categories` | string | no | — | Comma-separated subset of: agent, alliance, character, constellation, corporation, faction, inventory_type, region, solar_system, station, structure. |
 | `strict` | bool | no | — | Exact-match instead of prefix match. |
 | `limit` | int | no | 1–500 | shared |
@@ -734,7 +775,7 @@ Corporation assets grouped by station or structure, with an ISK estimate. Needs 
 
 | Parameter | Type | Required | Bounds | Description |
 |---|---|---|---|---|
-| `location` | string | no | — | Case-insensitive substring of a station or structure name. |
+| `location` | string | no | — | Case-insensitive substring of a station or structure name. A trade hub's short name such as 'Jita 4-4' means exactly that station. |
 | `min_value` | float64 | no | ≥ 0 | Hide locations holding less than this many ISK. |
 | `limit` | int | no | 1–500 | shared |
 | `offset` | int | no | ≥ 0 | shared |
@@ -906,7 +947,7 @@ This only moves the route marker on the map. It never undocks, flies or activate
 
 | Parameter | Type | Required | Bounds | Description |
 |---|---|---|---|---|
-| `destination` | string | **yes** | — | Exact system, station or structure name. |
+| `destination` | string | **yes** | — | Exact system, station or structure name. The five trade hub stations also answer to their short names: 'Jita 4-4', 'Amarr 8', 'Dodixie 9-20', 'Rens 6-8', 'Hek 8-12'. |
 | `clear_other_waypoints` | bool | no | — | True replaces the whole existing route. Default true. |
 | `add_to_beginning` | bool | no | — | Insert as the very next hop rather than the final stop. |
 | `confirm_token` | string | no | — | shared |
@@ -926,7 +967,7 @@ A `window` outside the three values is refused with the list of accepted ones �
 | Parameter | Type | Required | Bounds | Description |
 |---|---|---|---|---|
 | `window` | string | **yes** | — | 'market' opens market details for an item. 'info' opens Show Info. 'contract' opens one contract. |
-| `target` | string | **yes** | — | For market, an exact item name. For info, an exact name of any entity. For contract, the numeric contract_id. |
+| `target` | string | **yes** | — | For market, an exact item name. For info, an exact name of any entity; a trade hub's short name such as 'Jita 4-4' means the station. For contract, the numeric contract_id. |
 | `confirm_token` | string | no | — | shared |
 
 ### `eve_fitting_save`

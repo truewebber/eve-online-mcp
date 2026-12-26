@@ -74,7 +74,7 @@ func TestAssetsBlueprintsPageIsOneGet(t *testing.T) {
 			asked = params[fPage]
 
 			return esi.Result{Data: []any{
-				map[string]any{fTypeID: 34, "location_id": 60003760, "runs": -1,
+				map[string]any{fTypeID: 34, keyLocationID: 60003760, "runs": -1,
 					fMaterialEfficiency: 10, fTimeEfficiency: 20, fQuantity: 1},
 			}, Pages: &pages}, nil
 		},
