@@ -79,6 +79,8 @@ func patchBounds(schema *jsonschema.Schema) {
 			prop.Minimum, prop.Maximum = new(1.0), new(argItemsMax)
 		case fDivision:
 			prop.Minimum, prop.Maximum = new(1.0), new(argDivisionMax)
+		case fPriceBandPct:
+			prop.Minimum, prop.Maximum = new(0.0), new(float64(maxPriceBandPct))
 		case "history_days":
 			prop.Minimum, prop.Maximum = new(0.0), new(argHistoryDays)
 		case fApprovedCost, "min_value":

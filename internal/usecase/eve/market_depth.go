@@ -3,6 +3,7 @@ package eve
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,6 +19,10 @@ const (
 
 	// One call looks up the route from at most this many systems: a book can list orders from many.
 	maxMeasuredSystems = 25
+
+	defaultPriceBandPct = 10
+	maxPriceBandPct     = 100
+	centsPerISK         = 100
 )
 
 // countedBook holds the orders a quote counts, in the order a trade takes them:
@@ -112,6 +117,48 @@ func reachOf(o esi.MarketOrder, hub tradeHub) orderReach {
 	return orderReach{decided: false, reaches: false, jumps: jumps}
 }
 
+// bookSide is the orders of one side that count, best price first, cut at the price band.
+// The best order is always in the band, so a side with orders has some in it.
+type bookSide struct {
+	inBand []esi.MarketOrder
+	beyond []esi.MarketOrder
+}
+
+// cutAtBand splits orders, sorted best price first, where they leave the band around the best price.
+func cutAtBand(orders []esi.MarketOrder, bandPct int) bookSide {
+	for i, o := range orders {
+		if !withinBand(o, orders[0].Price, bandPct) {
+			return bookSide{inBand: orders[:i], beyond: orders[i:]}
+		}
+	}
+
+	return bookSide{inBand: orders, beyond: nil}
+}
+
+// withinBand counts in whole hundredths of an ISK, the step of a price: in floats 100.00 plus
+// 10% is 110.00000000000001, and an order on the boundary must not depend on which way that falls.
+func withinBand(o esi.MarketOrder, best float64, bandPct int) bool {
+	price, bestCents := math.Round(o.Price*centsPerISK)*percentScale, math.Round(best*centsPerISK)
+	if o.Buy {
+		return price >= bestCents*float64(percentScale-bandPct)
+	}
+
+	return price <= bestCents*float64(percentScale+bandPct)
+}
+
+// beyondBandView says what a quote left out: the units outside the band and the price they start at.
+func beyondBandView(sells, buys bookSide) map[string]any {
+	out := map[string]any{}
+	if len(sells.beyond) > 0 {
+		out["sell"] = map[string]any{fUnits: volumeOf(sells.beyond), fNextPrice: sells.beyond[0].Price}
+	}
+	if len(buys.beyond) > 0 {
+		out["buy"] = map[string]any{fUnits: volumeOf(buys.beyond), fNextPrice: buys.beyond[0].Price}
+	}
+
+	return out
+}
+
 func bestPrice(orders []esi.MarketOrder) any {
 	if len(orders) == 0 {
 		return nil
@@ -185,23 +232,39 @@ func depthSideView(walk bookWalk, quantity int, withStations bool) map[string]an
 	return out
 }
 
-// thinBookNote names the sides whose orders exist but do not cover the quantity; a side
-// with no orders at all is marketGapNote's to report.
+// thinBookNote names the sides whose orders in the band do not cover the quantity, and what
+// each of them has beyond it; a side with no orders at all is marketGapNote's to report.
 func thinBookNote(in quoteView, depth *marketDepth) string {
 	if depth == nil {
 		return ""
 	}
 	var short []string
-	if len(in.counted.sells) > 0 && depth.buyNow.filled < depth.quantity {
-		short = append(short, fmt.Sprintf("sell orders cover %d", depth.buyNow.filled))
+	beyond := false
+	if len(in.sells.inBand) > 0 && depth.buyNow.filled < depth.quantity {
+		short = append(short, fmt.Sprintf("sell orders cover %d", depth.buyNow.filled)+beyondNote(in.sells, "asked higher"))
+		beyond = beyond || len(in.sells.beyond) > 0
 	}
-	if len(in.counted.buys) > 0 && depth.sellNow.filled < depth.quantity {
-		short = append(short, fmt.Sprintf("buy orders cover %d", depth.sellNow.filled))
+	if len(in.buys.inBand) > 0 && depth.sellNow.filled < depth.quantity {
+		short = append(short, fmt.Sprintf("buy orders cover %d", depth.sellNow.filled)+beyondNote(in.buys, "bid lower"))
+		beyond = beyond || len(in.buys.beyond) > 0
 	}
 	if len(short) == 0 {
 		return ""
 	}
 	where := in.place.pricedAt()
+	note := fmt.Sprintf("%s cannot fill %d units within %d%% of the best price: %s.",
+		strings.ToUpper(where[:1])+where[1:], depth.quantity, in.bandPct, strings.Join(short, "; "))
+	if beyond && in.bandPct < maxPriceBandPct {
+		note += " Raise price_band_pct to take them."
+	}
 
-	return fmt.Sprintf("%s cannot fill %d units: %s.", strings.ToUpper(where[:1])+where[1:], depth.quantity, strings.Join(short, ", "))
+	return note
+}
+
+func beyondNote(side bookSide, how string) string {
+	if len(side.beyond) == 0 {
+		return ""
+	}
+
+	return fmt.Sprintf(" and %d more units are %s, from %s", volumeOf(side.beyond), how, isk(side.beyond[0].Price))
 }

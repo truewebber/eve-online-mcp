@@ -328,6 +328,7 @@ func accountSurface() []toolWant {
 		{name: "eve_market_price", params: []wantParam{
 			reqString(fItem), optString(fHub), optString(fRegion), optBool("whole_region"),
 			{"history_days", schemaInteger, false, ""}, {fQuantity, schemaInteger, false, ""},
+			{fPriceBandPct, schemaInteger, false, ""},
 		}},
 		{name: "eve_market_orders", params: listFmt()},
 		{name: "eve_market_contracts", params: []wantParam{optBool("outstanding_only"), optPage(), optLimit(), optFormat()}},

@@ -60,15 +60,38 @@ Every entry below inherits these; they are not repeated per tool.
   | a number of jumps | its `system_id` is the hub's system, or the shortest gate route from there to the hub's system is at most that many jumps |
   | `station` | only by the first row |
 
-  `best_buy` and `buy_volume_wanted` follow this rule with or without
-  `quantity`. A jump count is the `Shorter` route of ESI, looked up once
+  `best_buy` follows this rule with or without `quantity`. A jump count is the `Shorter` route of ESI, looked up once
   per pair of systems and kept. One call measures the way from at most
   25 systems, highest bids first; the note says how many buy orders
   were left out. No route means the order does not reach. With
   `whole_region`, and for PLEX, every order counts.
 
-  With `quantity`, `buy_now` takes the sell orders that count, cheapest
-  first, and `sell_now` takes the buy orders that count, highest first,
+  Of the orders that count, a quote keeps those in the price band: no
+  further than `price_band_pct` percent from the best price of their
+  side, the boundary included. Not given means 10.
+
+  | Side | In the band when |
+  |---|---|
+  | sell orders | `price <= best_sell * (1 + price_band_pct / 100)` |
+  | buy orders | `price >= best_buy * (1 - price_band_pct / 100)` |
+
+  Prices are compared in whole hundredths of an ISK, so an order on the
+  boundary is never lost to floating point. 0 keeps the orders at the
+  best price. 100 keeps every buy order, and sell orders up to twice
+  the best ask. `best_sell`, `best_buy` and `spread_pct` do not depend
+  on the band. `sell_volume_available` and `buy_volume_wanted` count
+  the units in the band. `price_band_pct` in the answer is the band
+  that was applied. `beyond_band` is present when an order that counts
+  is outside the band; it holds `sell`, `buy` or both, each only when
+  that side has such orders:
+
+  | Field | Meaning |
+  |---|---|
+  | `units` | units in the orders outside the band |
+  | `next_price` | the best price among them: the first ask above the band, the first bid below it |
+
+  With `quantity`, `buy_now` takes the sell orders in the band, cheapest
+  first, and `sell_now` takes the buy orders in the band, highest first,
   until the quantity is filled. A buy order whose `min_volume` is above
   what is left is passed over. Each side holds:
 
@@ -83,9 +106,12 @@ Every entry below inherits these; they are not repeated per tool.
   | `orders_used` | number of orders taken |
   | `stations_used` | distinct places among them; only when a whole region is walked |
 
-  When the orders of a side do not cover the quantity, the note says how
-  much they cover; at a hub it points at `whole_region`. The book is
-  read up to 10 pages; when ESI has more, the note says the quote may
+  When the orders of a side in the band do not cover the quantity, the
+  note says how much they cover and, when that side has orders beyond
+  the band, how many units and from what price; it names
+  `price_band_pct` while the band is below 100, and at a hub it points
+  at `whole_region`. Without `quantity` the note says nothing of the
+  band. The book is read up to 10 pages; when ESI has more, the note says the quote may
   be incomplete.
 
   The short name and the station's current full name, trimmed and in any
@@ -548,11 +574,13 @@ Use this — not the average price in asset or mining results — whenever the a
 
 The quote is for one trade hub station: Jita 4-4 unless hub or region says otherwise. priced_at names the place that was priced. Sell orders count when they are at that station. Buy orders count when they reach it: placed there, or placed elsewhere with a range that covers it. A side with no such orders is empty, never filled from elsewhere.
 
-The best price may cover only a few units. Pass quantity to learn what a real amount costs: buy_now walks the sell orders, sell_now walks the buy orders. Fees are not included.
+A book has a tail nobody trades against: bids of 0.01 ISK, asks at a thousand times the price. Only orders within price_band_pct of the best price of their side are counted, in the volumes and in the walk; beyond_band says how many units lie outside and at what price they start.
+
+The best price may cover only a few units. Pass quantity to learn what a real amount costs: buy_now walks the sell orders, sell_now walks the buy orders. What the band does not cover is the shortfall. Fees are not included.
 
 PLEX trades on one market for all regions: hub, region and whole_region do not apply to it.
 
-Returns: priced_at, best_sell, best_buy, spread_pct, volumes, ccp_average_price, packaged_volume_m3; with quantity also buy_now and sell_now.
+Returns: priced_at, best_sell, best_buy, spread_pct, volumes, price_band_pct, beyond_band, ccp_average_price, packaged_volume_m3; with quantity also buy_now and sell_now.
 
 | Parameter | Type | Required | Bounds | Description |
 |---|---|---|---|---|
@@ -561,6 +589,7 @@ Returns: priced_at, best_sell, best_buy, spread_pct, volumes, ccp_average_price,
 | `region` | string | no | — | Exact region name. A region with one of the five trade hubs is priced at that hub; any other region is priced whole. |
 | `whole_region` | bool | no | — | Price across every station in the region instead of just the main hub. |
 | `quantity` | int | no | ≥ 1 | Units to buy or sell right now. Adds buy_now and sell_now: what that many units cost or bring when the orders are taken one by one, best price first. |
+| `price_band_pct` | int | no | 0–100 | How far from the best price an order may be and still count, in percent. Default 10. Raise it when beyond_band shows orders you would take. |
 | `history_days` | int | no | 0–365 | Summarise this many days of daily price history. 0 skips it. |
 
 ### `eve_market_orders`

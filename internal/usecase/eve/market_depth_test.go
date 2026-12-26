@@ -3,6 +3,7 @@ package eve
 import (
 	"errors"
 	nhttp "net/http"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -16,6 +17,8 @@ const (
 	keyBuyNow        = "buy_now"
 	keySellNow       = "sell_now"
 	cannotFill       = "cannot fill"
+	adviceBand       = "Raise price_band_pct"
+	buyOrdersCover   = "buy orders cover"
 	rangeOneJump     = "1"
 	itemDrake        = "Drake"
 	urlenStation     = 60000367      // Urlen, two jumps from Jita
@@ -33,20 +36,22 @@ type depthWant struct {
 }
 
 type depthQuestion struct {
-	name            string
-	item            string
-	hub             string
-	region          string
-	wholeRegion     bool
-	quantity        int
+	name        string
+	item        string
+	hub         string
+	region      string
+	wholeRegion bool
+	quantity    int
+	// bandPct is price_band_pct as the call gives it; nil leaves it out.
+	bandPct         *int
 	buyNow, sellNow depthWant
 	note            []string
-	noteLacks       string
+	noteLacks       []string
 }
 
 // What a quantity costs and brings in the recorded books. The numbers were computed from the
 // recordings by a separate script: sell orders at the station cheapest first, buy orders that
-// reach it highest first, by the recorded gate routes.
+// reach it highest first, by the recorded gate routes, each side as far as the price band goes.
 func depthQuestions() []depthQuestion {
 	return []depthQuestion{
 		{
@@ -66,55 +71,111 @@ func depthQuestions() []depthQuestion {
 			sellNow: depthWant{filled: 3_949_248_595, total: 14_130_319_288.15, average: 3.58, worst: 3.42, orders: 27},
 		},
 		{
-			// 396 hulls are for sale at the station and bids reach it for 105, down to 500 ISK.
-			name: "more ships than Jita holds: both sides fall short",
+			// Asks go up to 53.00M inside the band; the next is 53.08M. Bids go down to 42.00M;
+			// the next is 30.25M, and the last is 500 ISK for 50 hulls.
+			name: "more ships than Jita trades near the price: both sides fall short",
 			item: itemDrake, quantity: 500,
-			buyNow:  depthWant{filled: 396, shortfall: 104, total: 21_259_550_000, average: 53_685_732.32, worst: 64_660_000, orders: 46},
-			sellNow: depthWant{filled: 105, shortfall: 395, total: 1_922_483_000, average: 18_309_361.9, worst: 500, orders: 15},
-			note:    []string{pricedAtJita + " " + cannotFill + " 500 units", "sell orders cover 396", "buy orders cover 105", adviceWiden},
+			buyNow:  depthWant{filled: 161, shortfall: 339, total: 8_423_570_000, average: 52_320_310.56, worst: 53_000_000, orders: 7},
+			sellNow: depthWant{filled: 39, shortfall: 461, total: 1_746_430_000, average: 44_780_256.41, worst: 42_000_000, orders: 9},
+			note: []string{
+				pricedAtJita + " " + cannotFill + " 500 units within 10% of the best price",
+				"sell orders cover 161 and 235 more units are asked higher, from 53.08m",
+				"buy orders cover 39 and 66 more units are bid lower, from 30.25m",
+				adviceBand, adviceWiden,
+			},
 		},
 		{
-			name: "the same ship across the region: the sell side fills from six stations",
+			name: "the same ship across the region: the band holds, three stations sell",
 			item: itemDrake, wholeRegion: true, quantity: 400,
-			buyNow:  depthWant{filled: 400, total: 21_440_750_000, average: 53_601_875, worst: 62_000_000, orders: 50, stations: 6},
-			sellNow: depthWant{filled: 105, shortfall: 295, total: 1_922_483_000, average: 18_309_361.9, worst: 500, orders: 15, stations: 3},
-			note:    []string{"All of The Forge " + cannotFill + " 400 units", "buy orders cover 105"}, noteLacks: adviceWiden,
+			buyNow:  depthWant{filled: 165, shortfall: 235, total: 8_631_770_000, average: 52_313_757.58, worst: 53_000_000, orders: 9, stations: 3},
+			sellNow: depthWant{filled: 39, shortfall: 361, total: 1_746_430_000, average: 44_780_256.41, worst: 42_000_000, orders: 9, stations: 3},
+			note:    []string{"All of The Forge " + cannotFill + " 400 units", "sell orders cover 165 and 238 more", "buy orders cover 39", adviceBand}, noteLacks: []string{adviceWiden},
 		},
 		{
-			// 48 books are for sale at the station. The one bid, from Perimeter, wants 9983.
+			// 48 books are for sale at the station, at one price. The one bid, from Perimeter, wants 9983.
 			name: "a skillbook: the station cannot sell a hundred, next door buys them all",
 			item: itemSkillbook, quantity: 100,
 			buyNow:  depthWant{filled: 48, shortfall: 52, total: 1_411_200, average: 29_400, worst: 29_400, orders: 1},
 			sellNow: depthWant{filled: 100, total: 10_000, average: 100, worst: 100, orders: 1},
-			note:    []string{cannotFill + " 100 units", "sell orders cover 48", adviceWiden}, noteLacks: "buy orders cover",
+			note:    []string{cannotFill + " 100 units", "sell orders cover 48", adviceWiden}, noteLacks: []string{buyOrdersCover, "more units", adviceBand},
 		},
 		{
-			// Nobody sells the hull at Jita 4-4. Selling two takes the 165M bid from Perimeter
-			// and one of the station's bids at 146M.
-			name: "a capital ship: nothing to buy, two to sell",
+			// Nobody sells the hull at Jita 4-4. The 165M bid from Perimeter takes one; the
+			// station's own bids start at 146M, more than 10% below.
+			name: "a capital ship: nothing to buy, one to sell near the price",
 			item: itemThanatos, quantity: 2,
 			buyNow:  depthWant{shortfall: 2},
-			sellNow: depthWant{filled: 2, total: 311_000_000, average: 155_500_000, worst: 146_000_000, orders: 2},
-			note:    []string{noSellAtJita, adviceWiden}, noteLacks: cannotFill,
+			sellNow: depthWant{filled: 1, shortfall: 1, total: 165_000_000, average: 165_000_000, worst: 165_000_000, orders: 1},
+			note:    []string{noSellAtJita, "buy orders cover 1 and 4 more units are bid lower, from 146.00m", adviceBand, adviceWiden}, noteLacks: []string{"sell orders cover"},
 		},
 		{
 			name: "an item that is never on the market: both sides are empty",
 			item: itemCapsule, quantity: 10,
 			buyNow: depthWant{shortfall: 10}, sellNow: depthWant{shortfall: 10},
-			note: []string{noSellAtJita, noBidReaches, adviceWiden}, noteLacks: cannotFill,
+			note: []string{noSellAtJita, noBidReaches, adviceWiden}, noteLacks: []string{cannotFill, adviceBand},
+		},
+	}
+}
+
+// The same Jita books with price_band_pct given.
+func depthQuestionsBanded() []depthQuestion {
+	return []depthQuestion{
+		{
+			name: "the same ships with a band of 25: nearly every hull for sale, the same bids",
+			item: itemDrake, quantity: 500, bandPct: new(25),
+			buyNow:  depthWant{filled: 390, shortfall: 110, total: 20_879_610_000, average: 53_537_461.54, worst: 59_850_000, orders: 43},
+			sellNow: depthWant{filled: 39, shortfall: 461, total: 1_746_430_000, average: 44_780_256.41, worst: 42_000_000, orders: 9},
+			note:    []string{"within 25% of the best price", "sell orders cover 390 and 6 more units are asked higher, from 61.98m", adviceBand},
 		},
 		{
-			// The bids come from six places: the station and structures one to four jumps away.
-			name: "hub dodixie: selling takes bids from the systems around",
+			name: "the same ships with a band of 0: only the orders at the best price",
+			item: itemDrake, quantity: 500, bandPct: new(0),
+			buyNow:  depthWant{filled: 1, shortfall: 499, total: 48_200_000, average: 48_200_000, worst: 48_200_000, orders: 1},
+			sellNow: depthWant{filled: 7, shortfall: 493, total: 324_800_000, average: 46_400_000, worst: 46_400_000, orders: 1},
+			note:    []string{"within 0% of the best price", "395 more units are asked higher, from 48.21m", "98 more units are bid lower, from 46.38m"},
+		},
+		{
+			// No ask is above twice the best one, and no bid can be more than 100% below.
+			name: "the same ships with a band of 100: the whole book, down to the bid of 500 ISK",
+			item: itemDrake, quantity: 500, bandPct: new(100),
+			buyNow:  depthWant{filled: 396, shortfall: 104, total: 21_259_550_000, average: 53_685_732.32, worst: 64_660_000, orders: 46},
+			sellNow: depthWant{filled: 105, shortfall: 395, total: 1_922_483_000, average: 18_309_361.9, worst: 500, orders: 15},
+			note:    []string{"sell orders cover 396", "buy orders cover 105", adviceWiden}, noteLacks: []string{"more units", adviceBand},
+		},
+		{
+			name: "the same capital with a band of 25: three bids, down to 126.1M",
+			item: itemThanatos, quantity: 5, bandPct: new(25),
+			buyNow:  depthWant{shortfall: 5},
+			sellNow: depthWant{filled: 3, shortfall: 2, total: 437_100_000, average: 145_700_000, worst: 126_100_000, orders: 3},
+			note:    []string{"buy orders cover 3 and 2 more units are bid lower, from 43.54m"},
+		},
+		{
+			name: "the same capital with a band of 100: all five bids, and the quantity is filled",
+			item: itemThanatos, quantity: 5, bandPct: new(100),
+			buyNow:  depthWant{shortfall: 5},
+			sellNow: depthWant{filled: 5, total: 520_010_000, average: 104_002_000, worst: 39_370_000, orders: 5},
+			note:    []string{noSellAtJita, adviceWiden}, noteLacks: []string{cannotFill, adviceBand},
+		},
+	}
+}
+
+func depthQuestionsElsewhere() []depthQuestion {
+	return []depthQuestion{
+		{
+			// One ask of 16.7M units at 3.49; the next is 3.86, outside the band. The bids
+			// come from six places: the station and structures one to four jumps away.
+			name: "hub dodixie: one ask near the price, bids from the systems around",
 			item: itemTritanium, hub: hubDodixie, quantity: 600_000_000,
-			buyNow:  depthWant{filled: 600_000_000, total: 2_463_717_381.46, average: 4.11, worst: 4.78, orders: 16},
+			buyNow:  depthWant{filled: 16_733_329, shortfall: 583_266_671, total: 58_399_318.21, average: 3.49, worst: 3.49, orders: 1},
 			sellNow: depthWant{filled: 600_000_000, total: 1_718_817_882.07, average: 2.86, worst: 2.74, orders: 12},
+			note:    []string{"sell orders cover 16733329 and 1269656346 more units are asked higher, from 3.86", adviceBand, adviceWiden}, noteLacks: []string{buyOrdersCover},
 		},
 		{
-			name: "a whole region: every station of Domain is walked",
+			name: "a whole region: the stations of Domain that trade near the price",
 			item: itemTritanium, region: regionDomain, wholeRegion: true, quantity: 2_000_000_000,
-			buyNow:  depthWant{filled: 2_000_000_000, total: 6_503_145_135.58, average: 3.25, worst: 3.53, orders: 54, stations: 18},
-			sellNow: depthWant{filled: 2_000_000_000, total: 4_537_867_810.98, average: 2.27, worst: 0.01, orders: 24, stations: 9},
+			buyNow:  depthWant{filled: 963_869_448, shortfall: 1_036_130_552, total: 2_978_371_838.32, average: 3.09, worst: 3.28, orders: 31, stations: 15},
+			sellNow: depthWant{filled: 851_932_164, shortfall: 1_148_067_836, total: 2_574_520_929.69, average: 3.02, worst: 2.9, orders: 13, stations: 4},
+			note:    []string{"All of Domain " + cannotFill + " 2000000000 units", "from 3.29", "from 2.51", adviceBand}, noteLacks: []string{adviceWiden},
 		},
 		{
 			// Nobody sells in Delve; one bid of 5.00 takes the million.
@@ -134,26 +195,39 @@ func depthQuestionsPLEX() []depthQuestion {
 			item: itemPLEX, quantity: 500,
 			buyNow:  depthWant{filled: 500, total: 2_750_500_000, average: 5_501_000, worst: 5_501_000, orders: 1},
 			sellNow: depthWant{filled: 500, total: 2_618_500_000, average: 5_237_000, worst: 5_237_000, orders: 1},
-			note:    []string{plexOneMarket}, noteLacks: cannotFill,
+			note:    []string{plexOneMarket}, noteLacks: []string{cannotFill},
 		},
 		{
-			// 162,936 PLEX are for sale in all. The bids take a million over 488 orders,
-			// passing over the ones whose minimum volume is above what is left.
-			name: "PLEX: a million is more than is for sale",
+			// 160,557 PLEX are asked within 10% of 5.501M; the next ask is 6.5M. The bids take
+			// a million over 488 orders, passing over the ones whose minimum volume is above
+			// what is left, and stay above 4.713M, where the band ends.
+			name: "PLEX: a million is more than is for sale near the price",
 			item: itemPLEX, quantity: 1_000_000,
-			buyNow:  depthWant{filled: 162_936, shortfall: 837_064, total: 977_065_806_000, average: 5_996_623.25, worst: 5_147_000_000, orders: 80},
+			buyNow:  depthWant{filled: 160_557, shortfall: 839_443, total: 893_244_182_000, average: 5_563_408.52, worst: 6_000_000, orders: 59},
 			sellNow: depthWant{filled: 1_000_000, total: 4_940_139_641_000, average: 4_940_139.64, worst: 4_721_000, orders: 488},
-			note:    []string{"The global PLEX market " + cannotFill + " 1000000 units", "sell orders cover 162936"}, noteLacks: adviceWiden,
+			note: []string{
+				"The global PLEX market " + cannotFill + " 1000000 units",
+				"sell orders cover 160557 and 2379 more units are asked higher, from 6.50m", adviceBand,
+			},
+			noteLacks: []string{adviceWiden, buyOrdersCover},
+		},
+		{
+			// Twice the best ask is 11.002M; 1262 PLEX are asked above that, and no band takes them.
+			name: "PLEX with a band of 100: asks above twice the price stay out, and nothing says to raise the band",
+			item: itemPLEX, quantity: 1_000_000, bandPct: new(100),
+			buyNow:  depthWant{filled: 161_674, shortfall: 838_326, total: 903_555_176_000, average: 5_588_747.58, worst: 10_030_000, orders: 66},
+			sellNow: depthWant{filled: 1_000_000, total: 4_940_139_641_000, average: 4_940_139.64, worst: 4_721_000, orders: 488},
+			note:    []string{"sell orders cover 161674 and 1262 more units are asked higher, from 11.80m"}, noteLacks: []string{adviceBand},
 		},
 	}
 }
 
 func TestAQuantityIsWalkedThroughTheRecordedBooks(t *testing.T) {
 	t.Parallel()
-	for _, q := range append(depthQuestions(), depthQuestionsPLEX()...) {
+	for _, q := range slices.Concat(depthQuestions(), depthQuestionsBanded(), depthQuestionsElsewhere(), depthQuestionsPLEX()) {
 		t.Run(q.name, func(t *testing.T) {
 			t.Parallel()
-			in := marketPriceIn{Item: q.item, Hub: q.hub, Region: q.region, Quantity: &q.quantity}
+			in := marketPriceIn{Item: q.item, Hub: q.hub, Region: q.region, Quantity: &q.quantity, PriceBandPct: q.bandPct}
 			if q.wholeRegion {
 				in.WholeRegion = &q.wholeRegion
 			}
@@ -164,7 +238,10 @@ func TestAQuantityIsWalkedThroughTheRecordedBooks(t *testing.T) {
 			out := asMap(t, got)
 			assertDepthSide(t, out, keyBuyNow, q.buyNow, q.wholeRegion)
 			assertDepthSide(t, out, keySellNow, q.sellNow, q.wholeRegion)
-			assertNote(t, j.Str(out[fNote]), marketQuestion{note: q.note, noteLacks: q.noteLacks})
+			assertNote(t, j.Str(out[fNote]), marketQuestion{note: q.note})
+			for _, lacks := range q.noteLacks {
+				assertNote(t, j.Str(out[fNote]), marketQuestion{note: q.note, noteLacks: lacks})
+			}
 		})
 	}
 }
@@ -325,9 +402,9 @@ func priceOf(t *testing.T, a *session.Session, in marketPriceIn) map[string]any 
 
 func TestBuyingWalksTheSellOrdersCheapestFirst(t *testing.T) {
 	t.Parallel()
-	book := forgeBook{orders: []bookOrder{jitaAsk(4.50, 100_000), jitaAsk(4.00, 10_000), jitaAsk(4.10, 30_000)}}
+	book := forgeBook{orders: []bookOrder{jitaAsk(4.30, 100_000), jitaAsk(4.00, 10_000), jitaAsk(4.10, 30_000)}}
 	out := priceOf(t, book.session(t), marketPriceIn{Item: itemTritanium, Quantity: new(50_000)})
-	assertDepthSide(t, out, keyBuyNow, depthWant{filled: 50_000, total: 208_000, average: 4.16, worst: 4.50, orders: 3}, false)
+	assertDepthSide(t, out, keyBuyNow, depthWant{filled: 50_000, total: 206_000, average: 4.12, worst: 4.30, orders: 3}, false)
 	assertSide(t, out, "best_sell", 4.00)
 }
 

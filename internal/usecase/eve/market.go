@@ -23,12 +23,13 @@ const (
 )
 
 type marketPriceIn struct {
-	Item        string `json:"item"                   jsonschema:"Exact item type name, e.g. 'Tritanium' or 'Rifter'. Must match the in-game name exactly."`
-	Hub         string `json:"hub,omitempty"          jsonschema:"Trade hub to price at: 'jita', 'amarr', 'dodixie', 'rens' or 'hek'. Empty means the hub of the given region, or Jita when no region is given."`
-	Region      string `json:"region,omitempty"       jsonschema:"Exact region name. A region with one of the five trade hubs is priced at that hub; any other region is priced whole."`
-	WholeRegion *bool  `json:"whole_region,omitempty" jsonschema:"Price across every station in the region instead of just the main hub."`
-	Quantity    *int   `json:"quantity,omitempty"     jsonschema:"Units to buy or sell right now. Adds buy_now and sell_now: what that many units cost or bring when the orders are taken one by one, best price first."`
-	HistoryDays int    `json:"history_days,omitempty" jsonschema:"Summarise this many days of daily price history. 0 skips it."`
+	Item         string `json:"item"                     jsonschema:"Exact item type name, e.g. 'Tritanium' or 'Rifter'. Must match the in-game name exactly."`
+	Hub          string `json:"hub,omitempty"            jsonschema:"Trade hub to price at: 'jita', 'amarr', 'dodixie', 'rens' or 'hek'. Empty means the hub of the given region, or Jita when no region is given."`
+	Region       string `json:"region,omitempty"         jsonschema:"Exact region name. A region with one of the five trade hubs is priced at that hub; any other region is priced whole."`
+	WholeRegion  *bool  `json:"whole_region,omitempty"   jsonschema:"Price across every station in the region instead of just the main hub."`
+	Quantity     *int   `json:"quantity,omitempty"       jsonschema:"Units to buy or sell right now. Adds buy_now and sell_now: what that many units cost or bring when the orders are taken one by one, best price first."`
+	PriceBandPct *int   `json:"price_band_pct,omitempty" jsonschema:"How far from the best price an order may be and still count, in percent. Default 10. Raise it when beyond_band shows orders you would take."`
+	HistoryDays  int    `json:"history_days,omitempty"   jsonschema:"Summarise this many days of daily price history. 0 skips it."`
 }
 
 type marketOrdersIn struct {
@@ -47,7 +48,7 @@ func registerMarket(s *mcp.Server) {
 	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_market_price",
 		Title:       "Market price",
-		Description: "Live best buy and sell price for an item, from real orders on the market.\n\nUse this — not the average price in asset or mining results — whenever the answer involves actually buying or selling something. best_sell is what you would pay to buy right now; best_buy is what you would get selling instantly.\n\nThe quote is for one trade hub station: Jita 4-4 unless hub or region says otherwise. priced_at names the place that was priced. Sell orders count when they are at that station. Buy orders count when they reach it: placed there, or placed elsewhere with a range that covers it. A side with no such orders is empty, never filled from elsewhere.\n\nThe best price may cover only a few units. Pass quantity to learn what a real amount costs: buy_now walks the sell orders, sell_now walks the buy orders. Fees are not included.\n\nPLEX trades on one market for all regions: hub, region and whole_region do not apply to it.\n\nReturns: priced_at, best_sell, best_buy, spread_pct, volumes, ccp_average_price, packaged_volume_m3; with quantity also buy_now and sell_now.",
+		Description: "Live best buy and sell price for an item, from real orders on the market.\n\nUse this — not the average price in asset or mining results — whenever the answer involves actually buying or selling something. best_sell is what you would pay to buy right now; best_buy is what you would get selling instantly.\n\nThe quote is for one trade hub station: Jita 4-4 unless hub or region says otherwise. priced_at names the place that was priced. Sell orders count when they are at that station. Buy orders count when they reach it: placed there, or placed elsewhere with a range that covers it. A side with no such orders is empty, never filled from elsewhere.\n\nA book has a tail nobody trades against: bids of 0.01 ISK, asks at a thousand times the price. Only orders within price_band_pct of the best price of their side are counted, in the volumes and in the walk; beyond_band says how many units lie outside and at what price they start.\n\nThe best price may cover only a few units. Pass quantity to learn what a real amount costs: buy_now walks the sell orders, sell_now walks the buy orders. What the band does not cover is the shortfall. Fees are not included.\n\nPLEX trades on one market for all regions: hub, region and whole_region do not apply to it.\n\nReturns: priced_at, best_sell, best_buy, spread_pct, volumes, price_band_pct, beyond_band, ccp_average_price, packaged_volume_m3; with quantity also buy_now and sell_now.",
 	}), sessionTool(eveMarketPrice))
 	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_market_orders",
@@ -67,6 +68,10 @@ func eveMarketPrice(ctx context.Context, a *session.Session, in marketPriceIn) (
 	}
 	if in.Quantity != nil && *in.Quantity < 1 {
 		return nil, ValidationError{Field: fQuantity, Invariant: "must be at least 1"}
+	}
+	bandPct, err := priceBandOf(in)
+	if err != nil {
+		return nil, err
 	}
 	match, err := resolveNamed(ctx, a, in.Item, []string{catInventoryTypes})
 	if err != nil {
@@ -90,7 +95,10 @@ func eveMarketPrice(ctx context.Context, a *session.Session, in marketPriceIn) (
 	if err != nil {
 		return nil, err
 	}
-	out, err := marketQuoteView(ctx, a, quoteView{match: match, book: book, counted: counted, place: place, item: in.Item, quantity: in.Quantity})
+	out, err := marketQuoteView(ctx, a, quoteView{
+		match: match, book: book, counted: counted, place: place, item: in.Item, quantity: in.Quantity,
+		bandPct: bandPct, sells: cutAtBand(counted.sells, bandPct), buys: cutAtBand(counted.buys, bandPct),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -102,6 +110,18 @@ func eveMarketPrice(ctx context.Context, a *session.Session, in marketPriceIn) (
 	}
 
 	return out, nil
+}
+
+// priceBandOf is the band a call asks for: price_band_pct, or the default when it is not given.
+func priceBandOf(in marketPriceIn) (int, error) {
+	if in.PriceBandPct == nil {
+		return defaultPriceBandPct, nil
+	}
+	if *in.PriceBandPct < 0 || *in.PriceBandPct > maxPriceBandPct {
+		return 0, ValidationError{Field: fPriceBandPct, Invariant: "must be between 0 and 100"}
+	}
+
+	return *in.PriceBandPct, nil
 }
 
 func resolveNamed(ctx context.Context, a *session.Session, name string, only []string) (esi.NameResolution, error) {
@@ -214,6 +234,9 @@ type quoteView struct {
 	place    marketPlaceResult
 	item     string
 	quantity *int
+	bandPct  int
+	// The counted orders of each side, cut at bandPct.
+	sells, buys bookSide
 }
 
 func marketQuoteView(ctx context.Context, a *session.Session, in quoteView) (map[string]any, error) {
@@ -232,16 +255,17 @@ func marketQuoteView(ctx context.Context, a *session.Session, in quoteView) (map
 		fItem: in.match.Chosen.Name, "priced_at": in.place.pricedAt(),
 		"best_sell": isk(bestSell), "best_sell_isk": bestSell,
 		"best_buy": isk(bestBuy), "best_buy_isk": bestBuy,
-		"spread_pct": marketSpread(bestSell, bestBuy), "sell_volume_available": volumeOf(in.counted.sells),
-		"buy_volume_wanted": volumeOf(in.counted.buys), "ccp_average_price": isk(average),
+		"spread_pct": marketSpread(bestSell, bestBuy), "sell_volume_available": volumeOf(in.sells.inBand),
+		"buy_volume_wanted": volumeOf(in.buys.inBand), fPriceBandPct: in.bandPct,
+		"beyond_band": beyondBandView(in.sells, in.buys), "ccp_average_price": isk(average),
 		"packaged_volume_m3": vol, fDataAge: in.book.DataAge,
 	})
 	var depth *marketDepth
 	if in.quantity != nil {
 		depth = &marketDepth{
 			quantity: *in.quantity,
-			buyNow:   walkOrders(in.counted.sells, *in.quantity),
-			sellNow:  walkOrders(in.counted.buys, *in.quantity),
+			buyNow:   walkOrders(in.sells.inBand, *in.quantity),
+			sellNow:  walkOrders(in.buys.inBand, *in.quantity),
 		}
 		withStations := in.place.hub == nil && !in.place.global
 		out["buy_now"] = depthSideView(depth.buyNow, depth.quantity, withStations)
