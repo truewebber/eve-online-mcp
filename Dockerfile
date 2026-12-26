@@ -4,8 +4,6 @@ WORKDIR /src
 
 COPY . .
 
-# No `go mod download`: it also fetches the linter and the other tools of
-# go.mod, seven times what the binary needs.
 RUN CGO_ENABLED=0 go build -o /eve-mcp ./cmd/eve-mcp
 
 FROM gcr.io/distroless/static-debian13:nonroot
