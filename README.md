@@ -14,11 +14,94 @@
   No developer application. No API keys. No local bridge.
 </p>
 
+eve-mcp is a remote MCP server for EVE Online. Once you sign in, the chat *is* that character: it reads the wallet, assets, skills, market, industry and mail, and it can request the few in-game actions the official API allows, each one only after you say yes.
+
 ```
 https://eve-mcp.twb.one/mcp
 ```
 
-That is the whole onboarding. Cursor, Claude, or any other MCP client that speaks remote HTTP plus OAuth opens a browser, you pick a character on the familiar EVE login page, and the chat *is* that character.
+---
+
+## Install
+
+Status page of the public instance: [eve-mcp.twb.one](https://eve-mcp.twb.one). It is listed in the [official MCP Registry](https://registry.modelcontextprotocol.io) as `one.twb.eve-mcp/eve-online`, so clients and directories that read the registry can find it by name.
+
+Where a client has an install link, the link opens the client with the address filled in. You confirm, then sign in with EVE.
+
+### Any client
+
+The server is a remote MCP endpoint: Streamable HTTP, OAuth with dynamic client registration. Add `https://eve-mcp.twb.one/mcp` as a remote (HTTP) server. Unauthenticated `/mcp` answers `401` plus `WWW-Authenticate` pointing at the metadata documents. The client registers, the browser opens the EVE login, you pick a character. Done.
+
+A desktop or CLI client signs in through a localhost callback and needs nothing else. A hosted client must have its callback on the instance's list: see [Which agents can use this](#which-agents-can-use-this).
+
+### Claude and Claude Code
+
+**[Add to Claude](https://claude.ai/customize/connectors?connectorName=EVE+Online&connectorUrl=https%3A%2F%2Feve-mcp.twb.one%2Fmcp&modal=add-custom-connector)** opens claude.ai on "Add custom connector" with the name and the address filled in.
+
+By hand, in claude.ai or Claude Desktop: Settings → Connectors → Add custom connector → `https://eve-mcp.twb.one/mcp`.
+
+Claude Code:
+
+```bash
+claude mcp add --transport http eve https://eve-mcp.twb.one/mcp
+```
+
+### Cursor and Grok Build
+
+**[Add to Cursor](https://cursor.com/install-mcp?config=eyJ1cmwiOiJodHRwczovL2V2ZS1tY3AudHdiLm9uZS9tY3AifQ%3D%3D&name=eve)**
+
+By hand: Settings → MCP → add a remote server, or put this in `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "eve": {
+      "url": "https://eve-mcp.twb.one/mcp"
+    }
+  }
+}
+```
+
+Cursor then shows **Authentication required**: the browser goes to EVE, you pick a character.
+
+Grok Build in the terminal:
+
+```bash
+grok mcp add --transport http eve https://eve-mcp.twb.one/mcp
+```
+
+### ChatGPT and Codex
+
+ChatGPT has no install link, so this is not one click. Open [chatgpt.com/plugins](https://chatgpt.com/plugins), press the plus button, choose **Add custom MCP server** and paste `https://eve-mcp.twb.one/mcp`. OpenAI documents this for Business, Enterprise and Edu workspaces.
+
+Codex CLI, the ChatGPT desktop app and the Codex IDE extension share one configuration. Add the server, then sign in:
+
+```bash
+codex mcp add eve --url https://eve-mcp.twb.one/mcp
+```
+
+```bash
+codex mcp login eve
+```
+
+### VS Code
+
+**[Add to VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522eve%2522%252C%2522type%2522%253A%2522http%2522%252C%2522url%2522%253A%2522https%253A%252F%252Feve-mcp.twb.one%252Fmcp%2522%257D)**
+
+By hand: Command Palette → **MCP: Add Server** → HTTP → `https://eve-mcp.twb.one/mcp`.
+
+### LM Studio
+
+**[Add to LM Studio](https://lmstudio.ai/install-mcp?config=eyJ1cmwiOiJodHRwczovL2V2ZS1tY3AudHdiLm9uZS9tY3AifQ%3D%3D&name=eve)**
+
+By hand: the **Program** tab → Install → **Edit mcp.json**, then the same entry as for Cursor.
+
+### A second character
+
+
+A second character is a second server entry — same URL, different name, its own sign-in. Two entries sit side by side in the same chat. There is no "switch character" and no `character` parameter on any tool.
+
+Revoke from the chat with `eve_auth_logout`, or on [EVE authorized apps](https://developers.eveonline.com/authorized-apps). Either way the connection dies and the next call asks you to sign in again.
 
 ---
 
@@ -102,52 +185,6 @@ Any other cloud agent or web UI is refused at registration until its exact redir
 - Clients that do not do OAuth — a homemade bearer is not a session.
 
 Players never register an EVE application. The instance owns one; login is always CCP's page.
-
----
-
-## Use the public instance
-
-Endpoint: [`https://eve-mcp.twb.one/mcp`](https://eve-mcp.twb.one/mcp)
-
-Status page: [eve-mcp.twb.one](https://eve-mcp.twb.one)
-
-Listed in the [official MCP Registry](https://registry.modelcontextprotocol.io) as `one.twb.eve-mcp/eve-online`, so clients and directories that read the registry can find it by name.
-
-### Cursor
-
-Settings → MCP → add a remote server, or put this in `~/.cursor/mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "eve": {
-      "url": "https://eve-mcp.twb.one/mcp"
-    }
-  }
-}
-```
-
-The first call returns `401`. Cursor shows **Authentication required**, the browser goes to EVE, you pick a character. Done.
-
-### Claude Code
-
-```bash
-claude mcp add --transport http eve https://eve-mcp.twb.one/mcp
-```
-
-### Claude.ai / Claude Desktop
-
-Settings → Connectors → add a custom connector → `https://eve-mcp.twb.one/mcp`.
-
-### Another HTTP client
-
-Point it at the same URL. Unauthenticated `/mcp` answers `401` plus `WWW-Authenticate` pointing at the metadata documents. The client registers, the browser hits EVE, you are in.
-
-### Alts
-
-A second character is a second server entry — same URL, different name, its own sign-in. Two entries sit side by side in the same chat. There is no "switch character" and no `character` parameter on any tool.
-
-Revoke from the chat with `eve_auth_logout`, or on [EVE authorized apps](https://developers.eveonline.com/authorized-apps). Either way the connection dies and the next call asks you to sign in again.
 
 ---
 

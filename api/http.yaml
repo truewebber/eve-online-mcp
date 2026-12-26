@@ -49,9 +49,10 @@ paths:
       operationId: getIndex
       summary: Human status page
       description: |
-        How to connect. No character data, no counts — it is
-        world-readable. The EVE SSO callback URL is operator
-        configuration, not shown here.
+        How to connect, with install links that open Claude, Cursor,
+        VS Code and LM Studio with this instance's endpoint filled in.
+        No character data, no counts — it is world-readable. The EVE
+        SSO callback URL is operator configuration, not shown here.
       tags: [pages]
       responses:
         "200":
