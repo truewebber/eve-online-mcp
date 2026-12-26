@@ -398,6 +398,13 @@ Tool contract (enforced by the catalogue check in `tests/`):
   is a lint failure: the model reads it as prose.
 - List tools: small default `limit` + `response_format:
   "concise"|"detailed"`, concise default.
+- **Every tool carries a `title` and `annotations`** with
+  `readOnlyHint`, `destructiveHint` and `openWorldHint` always present
+  as booleans; the values and the rules behind them are in TOOLS.md.
+  They are hints: a client may use them to decide when to ask the
+  player, and MCP tells clients not to trust them from an unknown
+  server. Nothing in this server depends on them — the confirm cycle
+  (§4.1) runs for every mutation whatever a client does with the hints.
 - **Every enumerated parameter is validated against its list**, and an
   unknown value is an error naming the accepted ones. Falling through to
   a default branch is forbidden: `eve_ui_open_window` with an

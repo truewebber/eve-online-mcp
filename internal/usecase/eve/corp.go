@@ -160,54 +160,66 @@ type corpMembersIn struct {
 }
 
 func registerCorp(s *mcp.Server) {
-	addTool(s, &mcp.Tool{
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_corp_overview",
+		Title:       "Corporation overview",
 		Description: "The corporation this character is in: ticker, wallets, roles, what you can read.\n\nThe right first call before any other eve_corp_* tool. Location-specific roles do not unlock ESI.\n\nReturns: corporation, ticker, alliance, member_count, ceo, tax_pct, roles, wallets[], available_tools[].",
-	}, sessionTool(eveCorpOverview))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveCorpOverview))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_corp_assets_list",
+		Title:       "Corporation assets",
 		Description: "Corporation assets grouped by station or structure, with an ISK estimate. Needs the Director role. Large corps are truncated after 80 ESI pages.",
-	}, sessionTool(eveCorpAssetsList))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveCorpAssetsList))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_corp_assets_find",
+		Title:       "Find corporation assets",
 		Description: "Locate a specific item across every corp hangar, container and ship hold. Needs the Director role. Same search as eve_assets_find, but against the shared hangar — personal assets stay on that tool.",
-	}, sessionTool(eveCorpAssetsFind))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveCorpAssetsFind))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_corp_blueprints",
+		Title:       "Corporation blueprints",
 		Description: "Corporation blueprints with material/time efficiency and remaining runs. Needs the Director role. Personal BPOs stay on eve_assets_blueprints.",
-	}, sessionTool(eveCorpBlueprints))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveCorpBlueprints))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_corp_wallet",
+		Title:       "Corporation wallet",
 		Description: "Corporation ISK: the seven wallet divisions, plus journal and market trades. Needs Accountant or Junior_Accountant. Personal wallet stays on eve_wallet_history.",
-	}, sessionTool(eveCorpWallet))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveCorpWallet))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_corp_industry_jobs",
+		Title:       "Corporation industry jobs",
 		Description: "Corporation manufacturing, research, invention and reaction jobs. Needs Factory_Manager. Each row names the installer. Personal jobs stay on eve_industry_jobs.",
-	}, sessionTool(eveCorpIndustryJobs))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveCorpIndustryJobs))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_corp_mining",
+		Title:       "Corporation mining",
 		Description: "Corporation moon-mining ledger and extraction timers. Accountant unlocks the observer ledger; Station_Manager unlocks extraction timers.",
-	}, sessionTool(eveCorpMining))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveCorpMining))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_corp_orders",
+		Title:       "Corporation orders",
 		Description: "The corporation's open buy and sell orders. Needs Accountant or Trader. Personal market orders stay on eve_market_orders.",
-	}, sessionTool(eveCorpOrders))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveCorpOrders))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_corp_contracts",
+		Title:       "Corporation contracts",
 		Description: "Contracts issued by or assigned to the corporation. Any member with the corporation-contracts scope can read them. Use outstanding_only to hide finished ones.",
-	}, sessionTool(eveCorpContracts))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveCorpContracts))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_corp_killmails",
+		Title:       "Corporation killmails",
 		Description: "Recent kills and losses involving this corporation. Needs the Director role. Personal killmails stay on eve_social_killmails.",
-	}, sessionTool(eveCorpKillmails))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveCorpKillmails))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_corp_structures",
+		Title:       "Corporation structures",
 		Description: "Upwell structures this corporation owns: fuel, state and services. Needs Station_Manager. fuel_expires_in is the one to watch.",
-	}, sessionTool(eveCorpStructures))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveCorpStructures))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_corp_members",
+		Title:       "Corporation members",
 		Description: "Current corporation members, alphabetically. Any member can read the roster. detailed adds ESI roles when this character is a Director.",
-	}, sessionTool(eveCorpMembers))
+	}), sessionTool(eveCorpMembers))
 }
 
 func eveCorpOverview(ctx context.Context, a *session.Session, _ empty) (any, error) {

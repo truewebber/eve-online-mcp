@@ -22,10 +22,11 @@ type walletHistIn struct {
 }
 
 func registerWallet(s *mcp.Server) {
-	addTool(s, &mcp.Tool{
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_wallet_history",
+		Title:       "Wallet history",
 		Description: "Where the ISK went: journal entries and market trades, with totals by category.\n\nThe current balance is not here — eve_character_overview already carries it. ESI keeps roughly the last 30 days. The by_category summary is computed over the whole window, not just the returned rows.\n\nReturns: period, totals, by_category[], and journal[] / transactions[] depending on kind.",
-	}, sessionTool(walletHistory))
+	}), sessionTool(walletHistory))
 }
 
 func walletHistory(ctx context.Context, a *session.Session, in walletHistIn) (any, error) {

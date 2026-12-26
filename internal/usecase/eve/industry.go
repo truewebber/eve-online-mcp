@@ -28,18 +28,21 @@ type industryMiningIn struct {
 }
 
 func registerIndustry(s *mcp.Server) {
-	addTool(s, &mcp.Tool{
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_industry_jobs",
+		Title:       "Industry jobs",
 		Description: "Manufacturing, research, invention and reaction jobs with time remaining.\n\nJobs whose end time has passed show ready: true — they are finished but still need collecting in game.\n\nReturns: active_jobs, ready_to_deliver, jobs[] sorted by end time.",
-	}, sessionTool(eveIndustryJobs))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveIndustryJobs))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_industry_planets",
+		Title:       "Planetary colonies",
 		Description: "Planetary interaction colonies: where they are and whether they have stalled.\n\nPass detail=true to get extractor_expires_in per colony — anything reading \"expired\" is currently earning nothing.\n\nReturns: colony_count, colonies[].",
-	}, sessionTool(eveIndustryPlanets))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveIndustryPlanets))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_industry_mining",
+		Title:       "Mining ledger",
 		Description: "Mining ledger for the last ~30 days, aggregated by ore type and valued.\n\nValues use CCP's global average price. Returns: total_estimated_value, top_systems[], ores[] sorted by volume.",
-	}, sessionTool(eveIndustryMining))
+	}), sessionTool(eveIndustryMining))
 }
 
 func eveIndustryJobs(ctx context.Context, a *session.Session, in industryJobsIn) (any, error) {

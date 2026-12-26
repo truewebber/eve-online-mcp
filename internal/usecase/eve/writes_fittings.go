@@ -39,14 +39,16 @@ type fittingResolved struct {
 }
 
 func registerWriteFittings(s *mcp.Server) {
-	addTool(s, &mcp.Tool{
+	addTool(s, changing(&mcp.Tool{
 		Name:        write.ToolFittingSave,
+		Title:       "Save fitting",
 		Description: "Save a ship fitting to the character's in-game fitting list.\n\nDoes not buy, move or fit anything — it stores a template. Unknown module names are rejected before anything is saved.",
-	}, sessionTool(eveFittingSave))
-	addTool(s, &mcp.Tool{
+	}, effect{Destructive: false, OpenWorld: false}), sessionTool(eveFittingSave))
+	addTool(s, changing(&mcp.Tool{
 		Name:        write.ToolFittingDelete,
+		Title:       "Delete fitting",
 		Description: "Delete a saved fitting. Permanent — there is no undo in game. The preview names the fitting so the user can confirm before the token is spent.",
-	}, sessionTool(eveFittingDelete))
+	}, effect{Destructive: true, OpenWorld: false}), sessionTool(eveFittingDelete))
 }
 
 func eveFittingSave(ctx context.Context, a *session.Session, in fittingSaveIn) (any, error) {

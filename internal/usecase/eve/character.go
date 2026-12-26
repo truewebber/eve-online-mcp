@@ -26,22 +26,26 @@ type characterStandingsIn struct {
 }
 
 func registerCharacter(s *mcp.Server) {
-	addTool(s, &mcp.Tool{
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_character_skills",
+		Title:       "Skills",
 		Description: "Trained skills with levels and skill points.\n\nPrefer `search` over dumping everything: to answer \"can I fly a Drake\" you want the handful of relevant skills, not all 118.\n\nOne subtlety worth surfacing to the user: `active_level` can be lower than `level`. That means the account is on an Alpha (free) clone. The result also carries `subscription` (`alpha` or `omega`) from that same signal.\n\nReturns: total_sp, unallocated_sp, skills_known, at_level_5, subscription, skills[].",
-	}, sessionTool(eveCharacterSkills))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveCharacterSkills))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_character_skill_queue",
+		Title:       "Skill queue",
 		Description: "The training queue: what is training now, what follows, and when it runs dry.\n\nAn empty queue means the character is accruing nothing — always worth telling the user.\n\nAlso carries `subscription` (`alpha` or `omega`), inferred from skill caps. Alpha does not train while offline; Omega does.\n\nReturns: queued_skills, training_now, queue_empty_in, queue_ends, subscription, queue[].",
-	}, sessionTool(eveCharacterSkillQueue))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveCharacterSkillQueue))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_character_clones",
+		Title:       "Clones and implants",
 		Description: "Jump clones with their locations and implants, plus the active clone's implants.\n\nUseful for \"where can I jump to\" and \"what implants would I lose if I died right now\".\n\nReturns: home_station, last_clone_jump, active_implants[], jump_clones[].",
-	}, sessionTool(eveCharacterClones))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveCharacterClones))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_character_standings",
+		Title:       "Standings and loyalty points",
 		Description: "NPC faction and corporation standings, plus loyalty point balances.\n\nStandings run -10 to +10 and gate agent access, broker fees and whether a faction's navy shoots you.\n\nReturns: loyalty_points[], standings[] sorted best-first.",
-	}, sessionTool(eveCharacterStandings))
+	}), sessionTool(eveCharacterStandings))
 }
 
 func eveCharacterSkills(ctx context.Context, a *session.Session, in characterSkillsIn) (any, error) {

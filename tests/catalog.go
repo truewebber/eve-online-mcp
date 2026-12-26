@@ -42,8 +42,15 @@ const (
 	fieldBounds        = "bounds"
 	fieldPagination    = "pagination"
 	fieldItems         = "items"
+	fieldTitle         = "title"
+	fieldAnnotations   = "annotations"
+	hintReadOnly       = "readOnlyHint"
+	hintDestructive    = "destructiveHint"
+	hintOpenWorld      = "openWorldHint"
 	notInCatalog       = "## Not in this catalog"
 	serverInstructions = "## Server instructions"
+	titlePrefix        = "*Title:"
+	boolTrue           = "true"
 	methodGET          = "GET"
 	methodPOST         = "POST"
 	methodPUT          = "PUT"
@@ -63,8 +70,10 @@ var (
 	errBadBounds      = errors.New("tests: bounds cell is not a range, a minimum, or an em dash")
 	errBadESIMethod   = errors.New("tests: ESI.md row is not GET, POST, PUT or DELETE")
 	errNoInstructions = errors.New("tests: Server instructions fence is missing")
+	errBadAnnotations = errors.New("tests: Title line is not a title and three hints, each true or false")
 	reToolHeading     = regexp.MustCompile("^### `([a-z0-9_]+)`\\s*$")
 	reBareEveHeading  = regexp.MustCompile(`^### eve_`)
+	reToolAnnotations = regexp.MustCompile(`^\*Title: (.+)\. Annotations: readOnlyHint=(true|false), destructiveHint=(true|false), openWorldHint=(true|false)\.\*$`)
 	reTickName        = regexp.MustCompile("`([a-z0-9_]+)`")
 	reTickParam       = regexp.MustCompile("`([a-z0-9_]+)`\\s*\\(`([a-z0-9_]+)`\\)")
 	reESICell         = regexp.MustCompile("`([A-Z]+) ([^`]+)`")
@@ -81,8 +90,17 @@ type catalog struct {
 
 type toolSpec struct {
 	Name        string
+	Title       string
+	Hints       *toolHints
 	Description string
 	Params      map[string]paramSpec
+}
+
+// toolHints is the Annotations part of a tool's Title line; a tool entry without that line has none.
+type toolHints struct {
+	ReadOnly    bool
+	Destructive bool
+	OpenWorld   bool
 }
 
 type paramSpec struct {
@@ -315,8 +333,46 @@ func diffTool(want toolSpec, live map[string]any, paging pageClass) []finding {
 		out = append(out, finding{Tool: want.Name, Field: name, Doc: sideAbsent, Got: schemaTypeOf(jMap(props[name]))})
 	}
 	out = append(out, diffPaging(want.Name, paging, props)...)
+	out = append(out, diffAnnotations(want, live)...)
 
 	return out
+}
+
+func diffAnnotations(want toolSpec, live map[string]any) []finding {
+	var out []finding
+	annotations := jMap(live[fieldAnnotations])
+	wantTitle := emptyAsAbsent(want.Title)
+	if got := emptyAsAbsent(jStr(live[fieldTitle])); got != wantTitle {
+		out = append(out, finding{Tool: want.Name, Field: fieldTitle, Doc: wantTitle, Got: got})
+	}
+	if got := emptyAsAbsent(jStr(annotations[fieldTitle])); got != wantTitle {
+		out = append(out, finding{Tool: want.Name, Field: fieldAnnotations + "." + fieldTitle, Doc: wantTitle, Got: got})
+	}
+	for _, hint := range []string{hintReadOnly, hintDestructive, hintOpenWorld} {
+		doc, got := docHint(want.Hints, hint), sideAbsent
+		if value, ok := annotations[hint].(bool); ok {
+			got = strconv.FormatBool(value)
+		}
+		if got != doc {
+			out = append(out, finding{Tool: want.Name, Field: hint, Doc: doc, Got: got})
+		}
+	}
+
+	return out
+}
+
+func docHint(hints *toolHints, name string) string {
+	if hints == nil {
+		return sideAbsent
+	}
+	switch name {
+	case hintReadOnly:
+		return strconv.FormatBool(hints.ReadOnly)
+	case hintDestructive:
+		return strconv.FormatBool(hints.Destructive)
+	default:
+		return strconv.FormatBool(hints.OpenWorld)
+	}
 }
 
 type paramCmp struct {
@@ -403,6 +459,17 @@ func parseDocTool(lines []string, start int, shared map[string]string) (docScan[
 			break
 		}
 		if docToolSkipSource(line) {
+			i++
+
+			continue
+		}
+		if strings.HasPrefix(line, titlePrefix) {
+			m := reToolAnnotations.FindStringSubmatch(line)
+			if m == nil {
+				return docScan[toolSpec]{}, fmt.Errorf("%s: %w: %s", spec.Name, errBadAnnotations, line)
+			}
+			spec.Title = m[1]
+			spec.Hints = &toolHints{ReadOnly: m[2] == boolTrue, Destructive: m[3] == boolTrue, OpenWorld: m[4] == boolTrue}
 			i++
 
 			continue
