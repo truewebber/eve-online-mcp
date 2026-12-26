@@ -3,6 +3,7 @@ package eve
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -26,6 +27,7 @@ type marketPriceIn struct {
 	Hub         string `json:"hub,omitempty"          jsonschema:"Trade hub to price at: 'jita', 'amarr', 'dodixie', 'rens' or 'hek'. Empty means the hub of the given region, or Jita when no region is given."`
 	Region      string `json:"region,omitempty"       jsonschema:"Exact region name. A region with one of the five trade hubs is priced at that hub; any other region is priced whole."`
 	WholeRegion *bool  `json:"whole_region,omitempty" jsonschema:"Price across every station in the region instead of just the main hub."`
+	Quantity    *int   `json:"quantity,omitempty"     jsonschema:"Units to buy or sell right now. Adds buy_now and sell_now: what that many units cost or bring when the orders are taken one by one, best price first."`
 	HistoryDays int    `json:"history_days,omitempty" jsonschema:"Summarise this many days of daily price history. 0 skips it."`
 }
 
@@ -45,7 +47,7 @@ func registerMarket(s *mcp.Server) {
 	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_market_price",
 		Title:       "Market price",
-		Description: "Live best buy and sell price for an item, from real orders on the market.\n\nUse this — not the average price in asset or mining results — whenever the answer involves actually buying or selling something. best_sell is what you would pay to buy right now; best_buy is what you would get selling instantly.\n\nThe quote is for one trade hub station: Jita 4-4 unless hub or region says otherwise. priced_at names the place that was priced. A side with no orders at the hub is empty, never filled from elsewhere.\n\nPLEX trades on one market for all regions: hub, region and whole_region do not apply to it.\n\nReturns: priced_at, best_sell, best_buy, spread_pct, volumes, ccp_average_price, packaged_volume_m3.",
+		Description: "Live best buy and sell price for an item, from real orders on the market.\n\nUse this — not the average price in asset or mining results — whenever the answer involves actually buying or selling something. best_sell is what you would pay to buy right now; best_buy is what you would get selling instantly.\n\nThe quote is for one trade hub station: Jita 4-4 unless hub or region says otherwise. priced_at names the place that was priced. Sell orders count when they are at that station. Buy orders count when they reach it: placed there, or placed elsewhere with a range that covers it. A side with no such orders is empty, never filled from elsewhere.\n\nThe best price may cover only a few units. Pass quantity to learn what a real amount costs: buy_now walks the sell orders, sell_now walks the buy orders. Fees are not included.\n\nPLEX trades on one market for all regions: hub, region and whole_region do not apply to it.\n\nReturns: priced_at, best_sell, best_buy, spread_pct, volumes, ccp_average_price, packaged_volume_m3; with quantity also buy_now and sell_now.",
 	}), sessionTool(eveMarketPrice))
 	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_market_orders",
@@ -63,6 +65,9 @@ func eveMarketPrice(ctx context.Context, a *session.Session, in marketPriceIn) (
 	if strings.TrimSpace(in.Item) == "" {
 		return nil, ValidationError{Field: "item", Invariant: invariantRequired}
 	}
+	if in.Quantity != nil && *in.Quantity < 1 {
+		return nil, ValidationError{Field: fQuantity, Invariant: "must be at least 1"}
+	}
 	match, err := resolveNamed(ctx, a, in.Item, []string{catInventoryTypes})
 	if err != nil {
 		return nil, err
@@ -77,11 +82,15 @@ func eveMarketPrice(ctx context.Context, a *session.Session, in marketPriceIn) (
 	if len(place.names) > 0 {
 		return nil, UnresolvedError{Names: place.names}
 	}
-	quotes, err := a.Resolver.HubQuotes(ctx, match.Chosen.ID, place.regionID, place.station)
+	book, err := a.Resolver.OrderBook(ctx, match.Chosen.ID, place.regionID)
 	if err != nil {
 		return nil, wrap("eveMarketPrice", err)
 	}
-	out, err := marketQuoteView(ctx, a, quoteView{match: match, quotes: quotes, place: place, item: in.Item})
+	counted, err := countedOrders(ctx, a, book.Orders, place.hub)
+	if err != nil {
+		return nil, err
+	}
+	out, err := marketQuoteView(ctx, a, quoteView{match: match, book: book, counted: counted, place: place, item: in.Item, quantity: in.Quantity})
 	if err != nil {
 		return nil, err
 	}
@@ -105,9 +114,10 @@ func resolveNamed(ctx context.Context, a *session.Session, name string, only []s
 }
 
 type marketPlaceResult struct {
-	regionID     int
-	regionName   string
-	station      *int
+	regionID   int
+	regionName string
+	// hub is nil when the whole region or the PLEX market is priced.
+	hub          *tradeHub
 	stationName  string
 	names        []string
 	global       bool
@@ -120,7 +130,7 @@ func (p marketPlaceResult) pricedAt() string {
 	switch {
 	case p.global:
 		return plexMarketName
-	case p.station != nil:
+	case p.hub != nil:
 		return p.stationName
 	default:
 		return "all of " + p.regionName
@@ -147,7 +157,7 @@ func marketPlace(ctx context.Context, a *session.Session, in marketPriceIn, type
 
 		return out, nil
 	}
-	out.station = &priced.StationID
+	out.hub = priced
 	if out.stationName, err = a.Resolver.Name(ctx, priced.StationID, nil); err != nil {
 		return marketPlaceResult{}, wrap("marketPlace", err)
 	}
@@ -198,10 +208,12 @@ func pricedRegion(ctx context.Context, a *session.Session, region string, asked 
 }
 
 type quoteView struct {
-	match  esi.NameResolution
-	quotes map[string]any
-	place  marketPlaceResult
-	item   string
+	match    esi.NameResolution
+	book     esi.OrderBook
+	counted  countedBook
+	place    marketPlaceResult
+	item     string
+	quantity *int
 }
 
 func marketQuoteView(ctx context.Context, a *session.Session, in quoteView) (map[string]any, error) {
@@ -215,15 +227,27 @@ func marketQuoteView(ctx context.Context, a *session.Session, in quoteView) (map
 	if vol == nil {
 		vol = info["volume"]
 	}
+	bestSell, bestBuy := bestPrice(in.counted.sells), bestPrice(in.counted.buys)
 	out := compact(map[string]any{
 		fItem: in.match.Chosen.Name, "priced_at": in.place.pricedAt(),
-		"best_sell": isk(in.quotes["best_sell"]), "best_sell_isk": in.quotes["best_sell"],
-		"best_buy": isk(in.quotes["best_buy"]), "best_buy_isk": in.quotes["best_buy"],
-		"spread_pct": marketSpread(in.quotes), "sell_volume_available": in.quotes["sell_volume"],
-		"buy_volume_wanted": in.quotes["buy_volume"], "ccp_average_price": isk(average),
-		"packaged_volume_m3": vol, fDataAge: in.quotes[fDataAge],
+		"best_sell": isk(bestSell), "best_sell_isk": bestSell,
+		"best_buy": isk(bestBuy), "best_buy_isk": bestBuy,
+		"spread_pct": marketSpread(bestSell, bestBuy), "sell_volume_available": volumeOf(in.counted.sells),
+		"buy_volume_wanted": volumeOf(in.counted.buys), "ccp_average_price": isk(average),
+		"packaged_volume_m3": vol, fDataAge: in.book.DataAge,
 	})
-	if note := marketNote(in); note != "" {
+	var depth *marketDepth
+	if in.quantity != nil {
+		depth = &marketDepth{
+			quantity: *in.quantity,
+			buyNow:   walkOrders(in.counted.sells, *in.quantity),
+			sellNow:  walkOrders(in.counted.buys, *in.quantity),
+		}
+		withStations := in.place.hub == nil && !in.place.global
+		out["buy_now"] = depthSideView(depth.buyNow, depth.quantity, withStations)
+		out["sell_now"] = depthSideView(depth.sellNow, depth.quantity, withStations)
+	}
+	if note := marketNote(in, depth); note != "" {
 		out[fNote] = note
 	}
 	if in.match.Ambiguous() {
@@ -237,53 +261,60 @@ func marketQuoteView(ctx context.Context, a *session.Session, in quoteView) (map
 	return out, nil
 }
 
-func marketNote(in quoteView) string {
-	if !in.place.global {
-		return marketGapNote(in)
+// marketNote says what the numbers alone do not: a side with no orders, a quantity the orders
+// cannot fill, and orders that were not looked at. With no quantity asked, depth is nil.
+func marketNote(in quoteView, depth *marketDepth) string {
+	var parts []string
+	if in.place.global {
+		parts = append(parts, "PLEX trades on one market for all regions.")
+		if in.place.placeIgnored {
+			parts = append(parts, "hub, region and whole_region are ignored for PLEX.")
+		}
 	}
-	note := "PLEX trades on one market for all regions."
-	if in.place.placeIgnored {
-		note += " hub, region and whole_region are ignored for PLEX."
+	if in.place.noHub {
+		parts = append(parts, in.place.regionName+" has no known trade hub, so the whole region is priced.")
+	}
+	gap, thin := marketGapNote(in), thinBookNote(in, depth)
+	parts = append(parts, gap, thin)
+	if in.place.hub != nil && gap+thin != "" {
+		parts = append(parts, "Try whole_region=true to price across all of "+in.place.regionName+".")
+	}
+	if in.counted.unmeasured > 0 {
+		parts = append(parts, fmt.Sprintf("%d buy orders were left out: one call measures the way to the hub from at most %d systems.", in.counted.unmeasured, maxMeasuredSystems))
+	}
+	if in.book.Incomplete {
+		parts = append(parts, "ESI has more pages of orders than were read, so the quote may be incomplete.")
 	}
 
-	return note
+	return strings.Join(slices.DeleteFunc(parts, func(part string) bool { return part == "" }), " ")
 }
 
-// marketGapNote says which side has no orders. At a hub it points at the region, where
-// the item may still trade; across a region there is nothing wider to point at.
+// marketGapNote says which side has no orders. Across a region it speaks only when both are missing.
 func marketGapNote(in quoteView) string {
-	noSell, noBuy := in.quotes["best_sell"] == nil, in.quotes["best_buy"] == nil
-	if in.place.station == nil {
-		var parts []string
-		if in.place.noHub {
-			parts = append(parts, in.place.regionName+" has no known trade hub, so the whole region is priced.")
-		}
-		if noSell && noBuy {
-			parts = append(parts, "No orders in "+in.place.regionName+". Try a different region — not everything is traded outside the main hubs.")
-		}
-
-		return strings.Join(parts, " ")
-	}
-	var missing string
+	noSell, noBuy := len(in.counted.sells) == 0, len(in.counted.buys) == 0
 	switch {
+	case in.place.global:
+		return ""
+	case in.place.hub == nil && noSell && noBuy:
+		return "No orders in " + in.place.regionName + ". Try a different region — not everything is traded outside the main hubs."
+	case in.place.hub == nil:
+		return ""
 	case noSell && noBuy:
-		missing = "orders"
+		return "No sell orders at " + in.place.stationName + " and no buy orders reach it."
 	case noSell:
-		missing = "sell orders"
+		return "No sell orders at " + in.place.stationName + "."
 	case noBuy:
-		missing = "buy orders"
+		return "No buy orders reach " + in.place.stationName + "."
 	default:
 		return ""
 	}
-
-	return "No " + missing + " at " + in.place.stationName + ". Try whole_region=true to price across all of " + in.place.regionName + "."
 }
 
-func marketSpread(quotes map[string]any) any {
-	if quotes["best_sell"] == nil || quotes["best_buy"] == nil {
+func marketSpread(bestSell, bestBuy any) any {
+	if bestSell == nil || bestBuy == nil {
 		return nil
 	}
-	bs, bb := j.Float(quotes["best_sell"]), j.Float(quotes["best_buy"])
+	bs, bb := j.Float(bestSell), j.Float(bestBuy)
 	if bs == 0 {
 		return nil
 	}

@@ -2,6 +2,7 @@ package esitest
 
 import (
 	"fmt"
+	"maps"
 	nhttp "net/http"
 )
 
@@ -11,6 +12,8 @@ type Scripted struct {
 	Inner nhttp.RoundTripper
 	// Answer returns the JSON body ESI would send, and false for a request it does not play.
 	Answer func(req *nhttp.Request) (any, bool)
+	// Headers are sent with every scripted answer, on top of the usual ones.
+	Headers map[string]string
 }
 
 func (s *Scripted) RoundTrip(req *nhttp.Request) (*nhttp.Response, error) {
@@ -25,6 +28,7 @@ func (s *Scripted) RoundTrip(req *nhttp.Request) (*nhttp.Response, error) {
 	}
 	fixture := generic(req)
 	fixture.Body = mustJSON(body)
+	maps.Copy(fixture.Headers, s.Headers)
 
 	return fixture.Response(), nil
 }

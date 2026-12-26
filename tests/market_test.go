@@ -12,6 +12,7 @@ import (
 const (
 	unsoldAtJita = "Shield Boost Amplifier I Blueprint"
 	argItem      = "item"
+	toolMarket   = "eve_market_price"
 )
 
 // The recorded book for this blueprint has 39 sell orders in The Forge and none at Jita 4-4.
@@ -23,7 +24,7 @@ func TestMarketPriceUnsoldAtJitaLeadsToTheRegion(t *testing.T) {
 		t.Fatalf("a region price under the Jita label: %+v", hub)
 	}
 	note := j.Str(hub["note"])
-	if !strings.Contains(note, "No orders at "+jita44Full) || !strings.Contains(note, "whole_region=true") {
+	if !strings.Contains(note, "No sell orders at "+jita44Full+" and no buy orders reach it") || !strings.Contains(note, "whole_region=true") {
 		t.Fatalf("note %q", note)
 	}
 	region := marketPrice(t, e, map[string]any{argItem: unsoldAtJita, "whole_region": true})
@@ -55,7 +56,7 @@ func TestMarketPricePLEXIsOneMarketWhateverRegionIsAsked(t *testing.T) {
 
 func marketPrice(t *testing.T, e *env, args map[string]any) map[string]any {
 	t.Helper()
-	res, err := e.client.CallTool(t.Context(), &mcp.CallToolParams{Name: "eve_market_price", Arguments: args})
+	res, err := e.client.CallTool(t.Context(), &mcp.CallToolParams{Name: toolMarket, Arguments: args})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -85,7 +85,7 @@ func patchBounds(schema *jsonschema.Schema) {
 			prop.Minimum = new(0.0)
 		case fStanding:
 			prop.Minimum, prop.Maximum = new(argStandingMin), new(argStandingMax)
-		case fFromEvent, fEventID, fMailID, fFittingID, fPage, fLastMailID:
+		case fFromEvent, fEventID, fMailID, fFittingID, fPage, fLastMailID, fQuantity:
 			prop.Minimum = new(1.0)
 		case fOffset:
 			prop.Minimum = new(0.0)

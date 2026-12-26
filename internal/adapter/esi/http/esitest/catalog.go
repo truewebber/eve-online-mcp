@@ -13,6 +13,12 @@ const (
 	FixtureStructureID = 1_030_000_000_001
 	JitaSystem         = 30000142
 	AmarrSystem        = 30002187
+	DodixieSystem      = 30002659
+	RensSystem         = 30002510
+	HekSystem          = 30002053
+	PerimeterSystem    = 30000144 // one jump from Jita
+	UrlenSystem        = 30000139 // two jumps from Jita, through Perimeter
+	TheraSystem        = 31000005 // wormhole space: no gate leads anywhere
 	TritaniumType      = 34
 	ForgeRegion        = 10000002
 	DomainRegion       = 10000043
@@ -72,7 +78,7 @@ func Catalog() []Spec {
 	assets := Path("characters", id(FixtureCharacterID), "assets")
 	mail := Path("characters", id(FixtureCharacterID), "mail")
 
-	return []Spec{
+	specs := []Spec{
 		{Method: nhttp.MethodGet, Path: "/status"},
 		{Method: nhttp.MethodGet, Path: Path("characters", id(PublicCharacterID))},
 		{Method: nhttp.MethodGet, Path: wallet, Auth: true},
@@ -111,6 +117,42 @@ func Catalog() []Spec {
 		orderBook(PLEXRegion, PLEXType),
 		priceHistory(ForgeRegion, TritaniumType),
 		priceHistory(PLEXRegion, PLEXType),
+		gateRoute(UrlenSystem, JitaSystem),
+		gateRoute(TheraSystem, JitaSystem),
+	}
+	for _, bids := range BidSystems() {
+		for _, system := range bids.Systems {
+			specs = append(specs, gateRoute(system, bids.HubSystem))
+		}
+	}
+
+	return specs
+}
+
+// HubBids names the systems away from a hub whose buy orders in the recorded books
+// have a range in jumps: whether such an order reaches the hub depends on the gate route.
+type HubBids struct {
+	HubSystem int
+	Systems   []int
+}
+
+func BidSystems() []HubBids {
+	return []HubBids{
+		{HubSystem: JitaSystem, Systems: []int{PerimeterSystem, 30000135, 30000150, 30000162, 30000165}},
+		{HubSystem: AmarrSystem, Systems: []int{30002211, 30002252, 30002282, 30003491}},
+		{HubSystem: DodixieSystem, Systems: []int{30002639, 30002660, 30002661, 30002705, 30002710, 30002732, 30002734}},
+		{HubSystem: RensSystem, Systems: []int{30002526, 30002528, 30002537}},
+		{HubSystem: HekSystem, Systems: []int{30002069, 30002098, 30003390, 30003453}},
+	}
+}
+
+// gateRoute is the shortest route between two systems. Gates do not move, so it is recorded once.
+func gateRoute(origin, destination int) Spec {
+	return Spec{
+		Method:   nhttp.MethodPost,
+		Path:     Path("route", id(origin), id(destination)),
+		Body:     map[string]any{"preference": "Shorter"},
+		Snapshot: true,
 	}
 }
 
