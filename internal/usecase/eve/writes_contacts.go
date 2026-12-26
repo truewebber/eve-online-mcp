@@ -39,14 +39,16 @@ type contactApplyResult struct {
 }
 
 func registerContacts(s *mcp.Server) {
-	addTool(s, &mcp.Tool{
+	addTool(s, changing(&mcp.Tool{
 		Name:        write.ToolContactsSet,
+		Title:       "Set contacts",
 		Description: "Add or update contacts with a standing.\n\nA negative standing colours that player red in the overview. Treat it as a visible social act.",
-	}, sessionTool(eveContactsSet))
-	addTool(s, &mcp.Tool{
+	}, effect{Destructive: true, OpenWorld: false}), sessionTool(eveContactsSet))
+	addTool(s, changing(&mcp.Tool{
 		Name:        write.ToolContactsDelete,
+		Title:       "Delete contacts",
 		Description: "Remove contacts from this character's contact list.\n\nDeleting a contact also clears any standing set on them. That is a visible social change, so confirm the names before the second call. It does not block or report anyone.",
-	}, sessionTool(eveContactsDelete))
+	}, effect{Destructive: true, OpenWorld: false}), sessionTool(eveContactsDelete))
 }
 
 func eveContactsSet(ctx context.Context, a *session.Session, in contactsSetIn) (any, error) {

@@ -45,18 +45,21 @@ type marketContractsIn struct {
 }
 
 func registerMarket(s *mcp.Server) {
-	addTool(s, &mcp.Tool{
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_market_price",
+		Title:       "Market price",
 		Description: "Live best buy and sell price for an item, from real orders on the market.\n\nUse this — not the average price in asset or mining results — whenever the answer involves actually buying or selling something. best_sell is what you would pay to buy right now; best_buy is what you would get selling instantly.\n\nPLEX trades on one market for all regions: region and whole_region do not apply to it.\n\nReturns: best_sell, best_buy, spread_pct, volumes, ccp_average_price, packaged_volume_m3.",
-	}, sessionTool(eveMarketPrice))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveMarketPrice))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_market_orders",
+		Title:       "Market orders",
 		Description: "The character's own open buy and sell orders, with fill progress and expiry.\n\nReturns: open_orders, sell_side_value, buy_escrow_locked, orders[].",
-	}, sessionTool(eveMarketOrders))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveMarketOrders))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_market_contracts",
+		Title:       "Contracts",
 		Description: "Contracts the character issued or was assigned, newest first within the page.\n\nCourier contracts are the ones with a collateral and a reward. Returns: total, outstanding, contracts[], page, total_pages.",
-	}, sessionTool(eveMarketContracts))
+	}), sessionTool(eveMarketContracts))
 }
 
 func eveMarketPrice(ctx context.Context, a *session.Session, in marketPriceIn) (any, error) {

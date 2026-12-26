@@ -329,6 +329,36 @@ func TestCatalogParserDiffInstructions(t *testing.T) {
 	}
 }
 
+func TestCatalogParserBrokenAnnotations(t *testing.T) {
+	t.Parallel()
+	_, err := parseTOOLS("### `eve_demo`\n\n*Title: Demo. Annotations: readOnlyHint=yes, destructiveHint=false, openWorldHint=false.*\n\nText.\n\n_No parameters._\n")
+	if !errors.Is(err, errBadAnnotations) {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestCatalogParserDiffReportsAToolTheDocumentGivesNoTitleOrHints(t *testing.T) {
+	t.Parallel()
+	const demo = "eve_demo"
+	doc, err := parseTOOLS("### `" + demo + "`\n\nText.\n\n_No parameters._\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	live := []map[string]any{{
+		fieldName: demo, fieldDescription: "Text.", fieldTitle: "Demo",
+		fieldAnnotations: map[string]any{fieldTitle: "Demo", hintReadOnly: true, hintDestructive: false, hintOpenWorld: false},
+	}}
+	got := diffTools(doc, live)
+	for _, field := range []string{fieldTitle, fieldAnnotations + "." + fieldTitle, hintReadOnly, hintDestructive, hintOpenWorld} {
+		if !hasFinding(got, demo, field) {
+			t.Fatalf("no finding for %s in %v", field, got)
+		}
+	}
+	if len(got) != 5 {
+		t.Fatalf("%v", got)
+	}
+}
+
 func readTestdata(t *testing.T, name string) string {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("testdata", name))

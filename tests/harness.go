@@ -6,7 +6,9 @@ import (
 	nhttp "net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -54,6 +56,34 @@ type env struct {
 	server *httptest.Server
 	client *mcp.ClientSession
 	token  string
+	sent   *sentLog
+}
+
+// sentLog records every request the server sends out: to ESI and to EVE SSO.
+type sentLog struct {
+	inner nhttp.RoundTripper
+	mu    sync.Mutex
+	calls []sentRequest
+}
+
+type sentRequest struct {
+	Method string
+	Path   string
+}
+
+func (l *sentLog) RoundTrip(req *nhttp.Request) (*nhttp.Response, error) {
+	l.mu.Lock()
+	l.calls = append(l.calls, sentRequest{Method: req.Method, Path: req.URL.Path})
+	l.mu.Unlock()
+
+	return l.inner.RoundTrip(req) //nolint:wrapcheck // a pass-through; the caller sees the transport's own error.
+}
+
+func (l *sentLog) requests() []sentRequest {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return slices.Clone(l.calls)
 }
 
 func openEnv(t *testing.T) *env {
@@ -64,7 +94,8 @@ func openEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	httpClient := &nhttp.Client{Transport: &esitest.Fallback{Inner: tr}}
+	sent := &sentLog{inner: &esitest.Fallback{Inner: tr}}
+	httpClient := &nhttp.Client{Transport: sent}
 	hs := httptest.NewUnstartedServer(nhttp.NotFoundHandler())
 	baseURL := url.URL{Scheme: "http", Host: hs.Listener.Addr().String()}
 	host := oauth.Host{
@@ -83,7 +114,7 @@ func openEnv(t *testing.T) *env {
 	t.Cleanup(hs.Close)
 	sess := connect(t, hs.URL+"/mcp", token)
 
-	return &env{server: hs, client: sess, token: token}
+	return &env{server: hs, client: sess, token: token, sent: sent}
 }
 
 func openThrowaway(t *testing.T, logger log.Logger) *postgres.DB {

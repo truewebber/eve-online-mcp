@@ -41,18 +41,21 @@ type assetBucket struct {
 }
 
 func registerAssets(s *mcp.Server) {
-	addTool(s, &mcp.Tool{
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_assets_list",
+		Title:       "Assets",
 		Description: "Assets grouped by the station or structure they sit in, with an ISK estimate.\n\nItems nested inside containers and ship holds are rolled up into the station that ultimately holds them. Valuation uses CCP's global average price per type, not a hub quote. ESI caches assets for a full hour.\n\nReturns: total_estimated_value, total_locations, locations[] sorted by value.",
-	}, sessionTool(eveAssetsList))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveAssetsList))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_assets_find",
+		Title:       "Find assets",
 		Description: "Locate a specific item across every hangar, container and ship hold.\n\nAnswers \"where did I leave my Orca\" or \"do I still have any Tritanium\". Searches personal assets only. Corporation hangars are eve_corp_assets_find.\n\nReturns: total_units, total_stacks, matches[].",
-	}, sessionTool(eveAssetsFind))
-	addTool(s, &mcp.Tool{
+	}), sessionTool(eveAssetsFind))
+	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_assets_blueprints",
+		Title:       "Blueprints",
 		Description: "Blueprints with material/time efficiency and remaining runs.\n\nOriginals (BPO) can be used forever and report runs_left absent; copies (BPC) are consumed. Material efficiency (0-10) cuts input materials; time efficiency (0-20) cuts job duration.\n\nReturns: originals, copies, blueprints[] — the counts describe the page\nyou asked for.",
-	}, sessionTool(eveAssetsBlueprints))
+	}), sessionTool(eveAssetsBlueprints))
 }
 
 func eveAssetsList(ctx context.Context, a *session.Session, in assetsListIn) (any, error) {

@@ -17,10 +17,11 @@ type calendarRespondIn struct {
 }
 
 func registerCalendar(s *mcp.Server) {
-	addTool(s, &mcp.Tool{
+	addTool(s, changing(&mcp.Tool{
 		Name:        write.ToolCalendarRespond,
+		Title:       "Respond to calendar event",
 		Description: "Respond to a calendar event invitation on this character.\n\nThe organiser and other invitees see accepted, declined or tentative in-game. This only RSVPs; it does not create, edit or delete events. Confirm before sending an answer the player will have to live with.",
-	}, sessionTool(eveCalendarRespond))
+	}, effect{Destructive: true, OpenWorld: false}), sessionTool(eveCalendarRespond))
 }
 
 func eveCalendarRespond(ctx context.Context, a *session.Session, in calendarRespondIn) (any, error) {
