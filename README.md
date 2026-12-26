@@ -124,6 +124,7 @@ It will not fly, shoot, trade or click. ESI does not expose that, and we would n
 | *How am I doing?* | Corp, ISK, location, ship and what is training — one short paragraph. |
 | *Where are my Vexors?* | Assets grouped by station, with a rough hangar value. |
 | *What's Tritanium in Jita?* | Live hub quotes, not the global average. |
+| *What do 500 Drakes cost in Jita right now?* | Walks the order book: the total, the average price and how many the hub can really fill. |
 | *Which job finishes tonight?* | Manufacturing, research, PI and the mining ledger. |
 | *Safest route to Amarr?* | Shortest or safest path, with dangerous systems called out. |
 | *Set a route to Amarr.* | After you say yes, puts that waypoint on the autopilot in the client you are logged into. The ship stays put. |

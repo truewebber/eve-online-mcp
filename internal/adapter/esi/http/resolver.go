@@ -2,7 +2,9 @@ package http
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	nhttp "net/http"
 	"sort"
 	"strings"
 	"sync"
@@ -258,7 +260,8 @@ func (r *Resolver) ReferencePrice(ctx context.Context, typeID int) float64 {
 	return entry["adjusted"]
 }
 
-func (r *Resolver) HubQuotes(ctx context.Context, typeID, regionID int, stationID *int) (map[string]any, error) {
+// OrderBook reads the orders of one item in one region, up to hubOrderPages pages.
+func (r *Resolver) OrderBook(ctx context.Context, typeID, regionID int) (esi.OrderBook, error) {
 	result, err := r.esi.GetAllPages(
 		ctx,
 		esi.Path("markets", esi.ID(regionID), "orders"),
@@ -267,56 +270,48 @@ func (r *Resolver) HubQuotes(ctx context.Context, typeID, regionID int, stationI
 		hubOrderPages,
 	)
 	if err != nil {
-		return nil, wrap("HubQuotes", err)
+		return esi.OrderBook{}, wrap("OrderBook", err)
 	}
-	orders := j.Maps(result.Data)
-	if stationID != nil {
-		orders = ordersAt(orders, *stationID)
-	}
-	var buys, sells []float64
-	var sellVol, buyVol float64
-	for _, o := range orders {
-		price := j.Float(o["price"])
-		vol := j.Float(o["volume_remain"])
-		if j.Bool(o["is_buy_order"]) {
-			buys = append(buys, price)
-			buyVol += vol
-		} else {
-			sells = append(sells, price)
-			sellVol += vol
-		}
-	}
-	sort.Float64s(sells)
-	sort.Sort(sort.Reverse(sort.Float64Slice(buys)))
-	out := map[string]any{
-		"type_id": typeID, "region_id": regionID,
-		"best_sell": nil, "best_buy": nil,
-		"sell_order_count": len(sells), "buy_order_count": len(buys),
-		"sell_volume": sellVol, "buy_volume": buyVol,
-		"data_age": result.StaleNote(),
-	}
-	if stationID != nil {
-		out["station_id"] = *stationID
-	}
-	if len(sells) > 0 {
-		out["best_sell"] = sells[0]
-	}
-	if len(buys) > 0 {
-		out["best_buy"] = buys[0]
+	listed := j.Maps(result.Data)
+	orders := make([]esi.MarketOrder, 0, len(listed))
+	for _, o := range listed {
+		orders = append(orders, esi.MarketOrder{
+			Buy: j.Bool(o["is_buy_order"]), Price: j.Float(o["price"]),
+			VolumeRemain: j.Int(o["volume_remain"]), MinVolume: j.Int(o["min_volume"]),
+			LocationID: j.Int(o["location_id"]), SystemID: j.Int(o["system_id"]), Range: j.Str(o["range"]),
+		})
 	}
 
-	return out, nil
+	return esi.OrderBook{Orders: orders, Incomplete: result.Truncated, DataAge: result.StaleNote()}, nil
 }
 
-func ordersAt(orders []map[string]any, stationID int) []map[string]any {
-	var at []map[string]any
-	for _, o := range orders {
-		if j.Int(o["location_id"]) == stationID {
-			at = append(at, o)
-		}
-	}
+// gateJumps is a cached answer of Jumps.
+type gateJumps struct {
+	jumps     int
+	connected bool
+}
 
-	return at
+// Jumps counts the gate jumps of the shortest route between two systems; the bool is false when no route exists.
+// Gates do not move, so an answer is kept like other static data.
+func (r *Resolver) Jumps(ctx context.Context, origin, destination int) (int, bool, error) {
+	key := fmt.Sprintf("jumps:%d:%d", origin, destination)
+	if cached, ok := r.blob(key, staticBlobAge).(gateJumps); ok {
+		return cached.jumps, cached.connected, nil
+	}
+	route, err := r.esi.Post(ctx, esi.Path("route", esi.ID(origin), esi.ID(destination)), nil, nil, map[string]any{"preference": "Shorter"})
+	if failed, ok := errors.AsType[esi.Error](err); ok && failed.Status == nhttp.StatusNotFound {
+		route, err = nil, nil
+	}
+	if err != nil {
+		return 0, false, wrap("Jumps", err)
+	}
+	answer := gateJumps{jumps: 0, connected: false}
+	if systems := len(j.Slice(j.Map(route)["route"])); systems > 0 {
+		answer = gateJumps{jumps: systems - 1, connected: true}
+	}
+	r.putBlob(key, answer)
+
+	return answer.jumps, answer.connected, nil
 }
 
 func uniquePositive(ids []int) map[int]struct{} {

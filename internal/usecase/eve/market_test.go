@@ -12,19 +12,25 @@ const (
 	pricedAtJita  = "Jita IV - Moon 4 - Caldari Navy Assembly Plant"
 	pricedAtForge = "all of The Forge"
 	pricedAtPLEX  = "the global PLEX market"
+	noSellAtJita  = "No sell orders at " + pricedAtJita
+	noBidReaches  = "no buy orders reach it"
 	noPrice       = "—"
 	adviceWiden   = "whole_region=true"
 	plexOneMarket = "one market for all regions"
 	plexIgnored   = "ignored for PLEX"
 	itemPLEX      = "PLEX"
 	itemTritanium = "Tritanium"
+	itemSkillbook = "Spaceship Command"
+	itemThanatos  = "Thanatos"
+	itemCapsule   = "Capsule"
 	regionDomain  = "Domain"
 	monthOfDays   = 30
 )
 
 // What a player asks and what the recorded order books (esitest.Catalog, the Snapshot
 // specs) say the answer is. Every number here was read from those recordings,
-// not computed by the code under test.
+// not computed by the code under test. At a hub the sell side is the orders at the
+// station; the buy side is the orders that reach it, by the recorded gate routes.
 type marketQuestion struct {
 	name        string
 	item        string
@@ -43,13 +49,14 @@ type marketQuestion struct {
 func marketQuestions() []marketQuestion {
 	return []marketQuestion{
 		{
-			// A Perimeter structure bids 46.40M; the station's best bid is 46.38M.
-			name: "a liquid ship at Jita: the structure next door does not set the price",
+			// A Perimeter structure bids 46.40M with range 1, one jump from Jita: a seller at
+			// Jita 4-4 can take it. The station's own best bid is 46.38M.
+			name: "a liquid ship at Jita: the bid of the structure next door reaches the station",
 			item: "Drake", pricedAt: pricedAtJita,
-			sell: 48_200_000, buy: 46_380_000, sellVolume: 396, buyVolume: 79, spread: 3.78,
+			sell: 48_200_000, buy: 46_400_000, sellVolume: 396, buyVolume: 105, spread: 3.73,
 		},
 		{
-			name: "the same ship across the region: the structure's bid counts",
+			name: "the same ship across the region: one more seller, the same bids",
 			item: "Drake", wholeRegion: true, pricedAt: pricedAtForge,
 			sell: 48_200_000, buy: 46_400_000, sellVolume: 403, buyVolume: 105, spread: 3.73,
 		},
@@ -57,13 +64,13 @@ func marketQuestions() []marketQuestion {
 			// 2.21 is asked at another station in the region; at Jita 4-4 the cheapest is 3.92.
 			name: "a mineral at Jita: a cheaper order elsewhere is not the Jita price",
 			item: itemTritanium, pricedAt: pricedAtJita,
-			sell: 3.92, buy: 3.77, sellVolume: 13_424_534_461, buyVolume: 6_662_339_513, spread: 3.83,
+			sell: 3.92, buy: 3.77, sellVolume: 13_424_534_461, buyVolume: 10_513_795_498, spread: 3.83,
 		},
 		{
 			// The bug: 39 sell orders elsewhere in the region used to be shown as the Jita price.
 			name: "a blueprint nobody sells at Jita: no price, and a way forward",
 			item: "Shield Boost Amplifier I Blueprint", pricedAt: pricedAtJita,
-			note: []string{"No orders at " + pricedAtJita, adviceWiden},
+			note: []string{noSellAtJita, noBidReaches, adviceWiden},
 		},
 		{
 			name: "the same blueprint after following the advice",
@@ -71,38 +78,39 @@ func marketQuestions() []marketQuestion {
 			sell: 3_500_000, sellVolume: 70,
 		},
 		{
-			// One sell order at the station; the only buy order sits in a Perimeter structure.
-			name: "a skillbook sold at Jita and bought only elsewhere",
-			item: "Spaceship Command", pricedAt: pricedAtJita,
-			sell: 29_400, sellVolume: 48,
-			note: []string{"No buy orders at " + pricedAtJita, adviceWiden},
+			// One sell order at the station; the only buy order sits in a Perimeter structure
+			// with range 20, so it reaches Jita 4-4.
+			name: "a skillbook sold at Jita and bought from next door",
+			item: itemSkillbook, pricedAt: pricedAtJita,
+			sell: 29_400, buy: 100, sellVolume: 48, buyVolume: 9983, spread: 99.66,
 		},
 		{
 			name: "the same skillbook across the region",
-			item: "Spaceship Command", wholeRegion: true, pricedAt: pricedAtForge,
+			item: itemSkillbook, wholeRegion: true, pricedAt: pricedAtForge,
 			sell: 19_700, buy: 100, sellVolume: 8818, buyVolume: 9983, spread: 99.49,
 		},
 		{
-			// Bids stand at Jita 4-4, the hulls are sold elsewhere in the region.
-			// Without the note a 146M bid reads as the price of a 2.4B ship.
+			// Bids reach Jita 4-4, the hulls are sold elsewhere in the region. The best bid, 165M,
+			// is from Perimeter with range 40; one more reaches from ten jumps away. The station
+			// itself bids 146M. Without the note a bid reads as the price of a 2.4B ship.
 			name: "a capital ship bought at Jita and sold only elsewhere",
-			item: "Thanatos", pricedAt: pricedAtJita,
-			buy: 146_000_000, buyVolume: 3,
-			note: []string{"No sell orders at " + pricedAtJita, adviceWiden},
+			item: itemThanatos, pricedAt: pricedAtJita,
+			buy: 165_000_000, buyVolume: 5,
+			note: []string{noSellAtJita, adviceWiden}, noteLacks: noBidReaches,
 		},
 		{
 			name: "the same capital across the region",
-			item: "Thanatos", wholeRegion: true, pricedAt: pricedAtForge,
+			item: itemThanatos, wholeRegion: true, pricedAt: pricedAtForge,
 			sell: 2_365_000_000, buy: 165_000_000, sellVolume: 12, buyVolume: 5, spread: 93.02,
 		},
 		{
 			name: "an item that is never on the market, asked at Jita",
-			item: "Capsule", pricedAt: pricedAtJita,
-			note: []string{"No orders at " + pricedAtJita, adviceWiden},
+			item: itemCapsule, pricedAt: pricedAtJita,
+			note: []string{noSellAtJita, noBidReaches, adviceWiden},
 		},
 		{
 			name: "the same item across the region: nothing wider is left to suggest",
-			item: "Capsule", wholeRegion: true, pricedAt: pricedAtForge,
+			item: itemCapsule, wholeRegion: true, pricedAt: pricedAtForge,
 			note: []string{"No orders in The Forge"}, noteLacks: adviceWiden,
 		},
 	}

@@ -239,7 +239,7 @@ func TestMarketPriceAtAHubThroughTheServer(t *testing.T) {
 		{args: map[string]any{argItem: tritanium, argHub: "perimeter"}, says: "hub must be one of jita, amarr, dodixie, rens, hek"},
 		{args: map[string]any{argItem: tritanium, argHub: "amarr", argRegion: "The Forge"}, says: "hub contradicts region: Amarr 8 is not in The Forge"},
 	} {
-		res, err := e.client.CallTool(t.Context(), &mcp.CallToolParams{Name: "eve_market_price", Arguments: refused.args})
+		res, err := e.client.CallTool(t.Context(), &mcp.CallToolParams{Name: toolMarket, Arguments: refused.args})
 		if err != nil {
 			t.Fatal(err)
 		}

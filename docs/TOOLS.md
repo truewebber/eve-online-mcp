@@ -48,6 +48,46 @@ Every entry below inherits these; they are not repeated per tool.
   | given | another region | any | refused: hub contradicts region |
   | any | any | true | the whole region of the hub or of `region` |
 
+  At a hub the two sides of the book are picked differently. A sell
+  order counts when its `location_id` is the hub station: the buyer has
+  to be there. A buy order counts when it reaches the station:
+
+  | Order `range` | Reaches the hub when |
+  |---|---|
+  | any | its `location_id` is the hub station |
+  | `region` | always |
+  | `solarsystem` | its `system_id` is the hub's system |
+  | a number of jumps | its `system_id` is the hub's system, or the shortest gate route from there to the hub's system is at most that many jumps |
+  | `station` | only by the first row |
+
+  `best_buy` and `buy_volume_wanted` follow this rule with or without
+  `quantity`. A jump count is the `Shorter` route of ESI, looked up once
+  per pair of systems and kept. One call measures the way from at most
+  25 systems, highest bids first; the note says how many buy orders
+  were left out. No route means the order does not reach. With
+  `whole_region`, and for PLEX, every order counts.
+
+  With `quantity`, `buy_now` takes the sell orders that count, cheapest
+  first, and `sell_now` takes the buy orders that count, highest first,
+  until the quantity is filled. A buy order whose `min_volume` is above
+  what is left is passed over. Each side holds:
+
+  | Field | Meaning |
+  |---|---|
+  | `filled` | units covered |
+  | `shortfall` | units not covered; present only when above 0 |
+  | `total_isk` | cost (`buy_now`) or proceeds (`sell_now`) of the filled units, a number; fees are not included |
+  | `total` | the same as readable text |
+  | `average_price` | `total_isk / filled`, 2 decimals; absent when nothing was filled |
+  | `worst_price` | price of the last order taken; absent when nothing was filled |
+  | `orders_used` | number of orders taken |
+  | `stations_used` | distinct places among them; only when a whole region is walked |
+
+  When the orders of a side do not cover the quantity, the note says how
+  much they cover; at a hub it points at `whole_region`. The book is
+  read up to 10 pages; when ESI has more, the note says the quote may
+  be incomplete.
+
   The short name and the station's current full name, trimmed and in any
   case, mean the station in `eve_ui_set_waypoint` `destination`,
   `eve_ui_open_window` `target` (window `info`; the preview's
@@ -506,11 +546,13 @@ Live best buy and sell price for an item, from real orders on the market.
 
 Use this — not the average price in asset or mining results — whenever the answer involves actually buying or selling something. best_sell is what you would pay to buy right now; best_buy is what you would get selling instantly.
 
-The quote is for one trade hub station: Jita 4-4 unless hub or region says otherwise. priced_at names the place that was priced. A side with no orders at the hub is empty, never filled from elsewhere.
+The quote is for one trade hub station: Jita 4-4 unless hub or region says otherwise. priced_at names the place that was priced. Sell orders count when they are at that station. Buy orders count when they reach it: placed there, or placed elsewhere with a range that covers it. A side with no such orders is empty, never filled from elsewhere.
+
+The best price may cover only a few units. Pass quantity to learn what a real amount costs: buy_now walks the sell orders, sell_now walks the buy orders. Fees are not included.
 
 PLEX trades on one market for all regions: hub, region and whole_region do not apply to it.
 
-Returns: priced_at, best_sell, best_buy, spread_pct, volumes, ccp_average_price, packaged_volume_m3.
+Returns: priced_at, best_sell, best_buy, spread_pct, volumes, ccp_average_price, packaged_volume_m3; with quantity also buy_now and sell_now.
 
 | Parameter | Type | Required | Bounds | Description |
 |---|---|---|---|---|
@@ -518,6 +560,7 @@ Returns: priced_at, best_sell, best_buy, spread_pct, volumes, ccp_average_price,
 | `hub` | string | no | — | Trade hub to price at: 'jita', 'amarr', 'dodixie', 'rens' or 'hek'. Empty means the hub of the given region, or Jita when no region is given. |
 | `region` | string | no | — | Exact region name. A region with one of the five trade hubs is priced at that hub; any other region is priced whole. |
 | `whole_region` | bool | no | — | Price across every station in the region instead of just the main hub. |
+| `quantity` | int | no | ≥ 1 | Units to buy or sell right now. Adds buy_now and sell_now: what that many units cost or bring when the orders are taken one by one, best price first. |
 | `history_days` | int | no | 0–365 | Summarise this many days of daily price history. 0 skips it. |
 
 ### `eve_market_orders`

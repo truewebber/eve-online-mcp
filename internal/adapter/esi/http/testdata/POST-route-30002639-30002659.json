@@ -1,0 +1,29 @@
+{
+  "method": "POST",
+  "path": "/route/30002639/30002659",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Content-Language": "en",
+    "Content-Type": "application/json",
+    "Date": "Sat, 26 Dec 2026 21:12:25 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2025-09-30",
+    "X-Ratelimit-Group": "routes",
+    "X-Ratelimit-Limit": "3600/15m",
+    "X-Ratelimit-Remaining": "3510",
+    "X-Ratelimit-Used": "2"
+  },
+  "body": {
+    "route": [
+      30002639,
+      30003034,
+      30003032,
+      30002659
+    ]
+  }
+}

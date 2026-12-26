@@ -19,6 +19,11 @@ const (
 	stationDodixie920  = 60011866
 	stationRens68      = 60004588
 	stationHek812      = 60005686
+	systemJita         = 30000142
+	systemAmarr        = 30002187
+	systemDodixie      = 30002659
+	systemRens         = 30002510
+	systemHek          = 30002053
 	regionTheForge     = 10000002
 	regionDomainID     = 10000043
 	regionSinqLaisonID = 10000032
@@ -31,17 +36,18 @@ type tradeHub struct {
 	Key       string // the value of the hub parameter
 	ShortName string
 	StationID int
+	SystemID  int
 	RegionID  int
 }
 
 // tradeHubs holds ids and short names only: station and region names are read from ESI, because CCP renames them.
 func tradeHubs() []tradeHub {
 	return []tradeHub{
-		{Key: hubJita, ShortName: "Jita 4-4", StationID: stationJita44, RegionID: regionTheForge},
-		{Key: "amarr", ShortName: "Amarr 8", StationID: stationAmarr8, RegionID: regionDomainID},
-		{Key: "dodixie", ShortName: "Dodixie 9-20", StationID: stationDodixie920, RegionID: regionSinqLaisonID},
-		{Key: "rens", ShortName: "Rens 6-8", StationID: stationRens68, RegionID: regionHeimatarID},
-		{Key: "hek", ShortName: "Hek 8-12", StationID: stationHek812, RegionID: regionMetropolisID},
+		{Key: hubJita, ShortName: "Jita 4-4", StationID: stationJita44, SystemID: systemJita, RegionID: regionTheForge},
+		{Key: "amarr", ShortName: "Amarr 8", StationID: stationAmarr8, SystemID: systemAmarr, RegionID: regionDomainID},
+		{Key: "dodixie", ShortName: "Dodixie 9-20", StationID: stationDodixie920, SystemID: systemDodixie, RegionID: regionSinqLaisonID},
+		{Key: "rens", ShortName: "Rens 6-8", StationID: stationRens68, SystemID: systemRens, RegionID: regionHeimatarID},
+		{Key: "hek", ShortName: "Hek 8-12", StationID: stationHek812, SystemID: systemHek, RegionID: regionMetropolisID},
 	}
 }
 

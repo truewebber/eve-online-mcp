@@ -570,9 +570,15 @@ the model a reason not to try the other twelve tools one by one.
   Heimatar), Hek 8-12 (`60005686`, Metropolis). The default is Jita;
   `hub` or a `region` that has a hub picks another; a region without
   one, and `whole_region`, are priced whole (TOOLS.md, Conventions).
-  A hub quote holds only orders at that station: when the hub has none
-  for a side, that side is empty, never filled from the region, and
-  the answer carries a note that points at `whole_region`.
+  A hub quote holds the sell orders at that station and the buy orders
+  that reach it: placed there, or placed elsewhere with a `range` that
+  covers the station. A range in jumps is measured by `POST /route`
+  with preference `Shorter`; the count is kept with other static data,
+  and one call measures the way from at most 25 systems. When the hub
+  has no orders for a side, that side is empty, never filled from the
+  region, and the answer carries a note that points at `whole_region`.
+  With `quantity` the same orders are walked, best price first, into
+  `buy_now` and `sell_now` (TOOLS.md, Conventions).
   Station and region names shown come from ESI by id, never from code.
   PLEX (type `44992`) trades only in region `19000001`. Its orders and
   price history are always read there, with no hub filter; `hub`,
