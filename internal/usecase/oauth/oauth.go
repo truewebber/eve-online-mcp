@@ -129,8 +129,10 @@ func (h Host) root() url.URL {
 }
 
 type Options struct {
-	HMACKey           []byte
+	HMACKey []byte
+	// ExtraRedirects are accepted as whole strings; LoopbackRedirects adds any http callback on this machine.
 	ExtraRedirects    []string
+	LoopbackRedirects bool
 	TrustConnectingIP bool
 }
 
@@ -143,6 +145,7 @@ type Server struct {
 	login             sso.Client
 	hmacKey           []byte
 	extraRedirects    []string
+	loopbackRedirects bool
 	trustConnectingIP bool
 	sessions          sync.Map
 	logger            log.Logger
@@ -172,6 +175,7 @@ func Open(pub Host, runtime *session.Session, opts Options, logger log.Logger) (
 		login:             runtime.Opts.SSO,
 		hmacKey:           opts.HMACKey,
 		extraRedirects:    opts.ExtraRedirects,
+		loopbackRedirects: opts.LoopbackRedirects,
 		trustConnectingIP: opts.TrustConnectingIP,
 		logger:            logger,
 	}, nil
@@ -182,6 +186,8 @@ func (s *Server) Base() string { return s.pub.BaseURL() }
 func (s *Server) ExtraRedirects() []string {
 	return slices.Clone(s.extraRedirects)
 }
+
+func (s *Server) LoopbackRedirects() bool { return s.loopbackRedirects }
 
 func (s *Server) ResourceURL() string {
 	return s.pub.URL(strings.TrimPrefix(s.pub.MCPPath, "/"))
@@ -347,35 +353,25 @@ func (s *Server) clientName(ctx context.Context, clientID string) string {
 }
 
 func (s *Server) redirectAllowed(raw string) bool {
-	if redirectOK(raw) {
+	if slices.Contains(s.extraRedirects, raw) {
 		return true
 	}
 
-	return slices.Contains(s.extraRedirects, raw)
+	return s.loopbackRedirects && loopbackRedirect(raw)
 }
 
-func redirectOK(raw string) bool {
+func loopbackRedirect(raw string) bool {
 	u, err := url.Parse(raw)
-	if err != nil || u.Path == "" {
+	if err != nil || u.Scheme != schemeHTTP || u.Path == "" {
 		return false
 	}
 	host := strings.ToLower(u.Hostname())
-	switch {
-	case host == "localhost" || host == "127.0.0.1" || host == "::1":
-		return u.Scheme == schemeHTTP
-	case host == "www.cursor.com" && strings.HasPrefix(u.Path, "/agents/mcp/oauth/callback"):
-		return u.Scheme == schemeHTTPS
-	case host == "cursor.com" && strings.HasPrefix(u.Path, "/agents/mcp/oauth/callback"):
-		return u.Scheme == schemeHTTPS
-	case host == "claude.ai" && strings.HasPrefix(u.Path, "/api/mcp/auth_callback"):
-		return u.Scheme == schemeHTTPS
-	default:
-		if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
-			return u.Scheme == schemeHTTP
-		}
-
-		return false
+	if host == "localhost" {
+		return true
 	}
+	ip := net.ParseIP(host)
+
+	return ip != nil && ip.IsLoopback()
 }
 
 func pkceOK(challenge, verifier string) bool {

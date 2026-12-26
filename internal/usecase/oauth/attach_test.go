@@ -155,7 +155,7 @@ func testServerSSO(t *testing.T, db *postgres.DB, ssoClient sso.Client) *Server 
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := Open(testHost(), runtime, Options{HMACKey: []byte(testHMACKey)}, logger)
+	s, err := Open(testHost(), runtime, Options{HMACKey: []byte(testHMACKey), LoopbackRedirects: true}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}

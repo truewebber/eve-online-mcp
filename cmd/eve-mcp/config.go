@@ -47,13 +47,14 @@ type config struct {
 	ClientSecret string `env:"CLIENT_SECRET"`
 	Contact      string `env:"CONTACT"`
 
-	Listen         string `env:"LISTEN_HOST_PORT"`
-	InternalListen string `env:"INTERNAL_LISTEN_HOST_PORT"`
-	PublicURL      string `env:"PUBLIC_URL"`
-	RedirectsRaw   string `env:"EXTRA_REDIRECT_URIS"`
-	RegistryRaw    string `env:"MCP_REGISTRY_AUTH"`
-	DatabaseURL    string `env:"DATABASE_URL"`
-	HMACKey        string `env:"HMAC_KEY"`
+	Listen            string `env:"LISTEN_HOST_PORT"`
+	InternalListen    string `env:"INTERNAL_LISTEN_HOST_PORT"`
+	PublicURL         string `env:"PUBLIC_URL"`
+	RedirectsRaw      string `env:"EXTRA_REDIRECT_URIS"`
+	LoopbackRedirects bool   `env:"ALLOW_LOOPBACK_REDIRECTS"`
+	RegistryRaw       string `env:"MCP_REGISTRY_AUTH"`
+	DatabaseURL       string `env:"DATABASE_URL"`
+	HMACKey           string `env:"HMAC_KEY"`
 
 	// Derived, not env.
 	CallbackURL       string
