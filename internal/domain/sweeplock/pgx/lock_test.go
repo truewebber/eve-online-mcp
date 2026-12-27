@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-
 	"go.uber.org/mock/gomock"
 
 	"github.com/truewebber/eve-online-mcp/internal/mocks"

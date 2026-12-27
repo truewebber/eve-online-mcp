@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/truewebber/eve-online-mcp/internal/usecase/oauth"
-
 	mcpauth "github.com/modelcontextprotocol/go-sdk/auth"
+
+	"github.com/truewebber/eve-online-mcp/internal/usecase/oauth"
 )
 
 const claimSID = "sid"

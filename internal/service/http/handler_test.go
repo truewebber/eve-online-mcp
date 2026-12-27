@@ -10,17 +10,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
-
-	"go.uber.org/mock/gomock"
-
 	"github.com/truewebber/gopkg/log"
+	"go.uber.org/mock/gomock"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
 	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	"github.com/truewebber/eve-online-mcp/internal/domain/loginstate"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
+	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/oauth"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )

@@ -8,16 +8,14 @@ import (
 	"testing"
 
 	"github.com/truewebber/gopkg/log"
-
-	characterpgx "github.com/truewebber/eve-online-mcp/internal/domain/character/pgx"
-	confirmpgx "github.com/truewebber/eve-online-mcp/internal/domain/confirm/pgx"
-	mutationpgx "github.com/truewebber/eve-online-mcp/internal/domain/mutation/pgx"
-	sessionpgx "github.com/truewebber/eve-online-mcp/internal/domain/session/pgx"
-
 	"go.uber.org/mock/gomock"
 
 	"github.com/truewebber/eve-online-mcp/internal/domain/character"
+	characterpgx "github.com/truewebber/eve-online-mcp/internal/domain/character/pgx"
+	confirmpgx "github.com/truewebber/eve-online-mcp/internal/domain/confirm/pgx"
+	mutationpgx "github.com/truewebber/eve-online-mcp/internal/domain/mutation/pgx"
 	dbsession "github.com/truewebber/eve-online-mcp/internal/domain/session"
+	sessionpgx "github.com/truewebber/eve-online-mcp/internal/domain/session/pgx"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
 	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"

@@ -5,8 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/truewebber/eve-online-mcp/internal/domain/sweeplock"
-
 	"github.com/truewebber/gopkg/log"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
@@ -16,6 +14,7 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/domain/mutation"
 	"github.com/truewebber/eve-online-mcp/internal/domain/oauthclient"
 	"github.com/truewebber/eve-online-mcp/internal/domain/session"
+	"github.com/truewebber/eve-online-mcp/internal/domain/sweeplock"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/grant"
 )
 

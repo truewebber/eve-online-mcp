@@ -4,9 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/truewebber/gopkg/log"
-
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/truewebber/gopkg/log"
 )
 
 type DB struct {

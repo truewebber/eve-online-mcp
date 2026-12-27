@@ -7,11 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/truewebber/gopkg/log"
 
 	svcmcp "github.com/truewebber/eve-online-mcp/internal/service/mcp"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const (

@@ -7,10 +7,6 @@ import (
 	"os"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-
-	sweeplockpgx "github.com/truewebber/eve-online-mcp/internal/domain/sweeplock/pgx"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
-
 	"github.com/truewebber/gopkg/log"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
@@ -24,10 +20,12 @@ import (
 	mutationpgx "github.com/truewebber/eve-online-mcp/internal/domain/mutation/pgx"
 	oauthclientpgx "github.com/truewebber/eve-online-mcp/internal/domain/oauthclient/pgx"
 	sessionpgx "github.com/truewebber/eve-online-mcp/internal/domain/session/pgx"
+	sweeplockpgx "github.com/truewebber/eve-online-mcp/internal/domain/sweeplock/pgx"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/observe"
 	"github.com/truewebber/eve-online-mcp/internal/postgres"
 	httpsvc "github.com/truewebber/eve-online-mcp/internal/service/http"
+	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/oauth"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/sweep"

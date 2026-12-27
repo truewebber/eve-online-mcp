@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
-
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
 )
 
 const (

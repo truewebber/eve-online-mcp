@@ -4,8 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
-
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/truewebber/gopkg/log"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
@@ -13,8 +12,7 @@ import (
 	characterpgx "github.com/truewebber/eve-online-mcp/internal/domain/character/pgx"
 	sessionpgx "github.com/truewebber/eve-online-mcp/internal/domain/session/pgx"
 	"github.com/truewebber/eve-online-mcp/internal/postgres"
-
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
 )
 
 func pgxOptions(t *testing.T, pool *pgxpool.Pool, ssoC sso.Client, logger log.Logger) Options {

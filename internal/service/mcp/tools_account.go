@@ -1,9 +1,9 @@
 package mcp
 
 import (
-	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
-
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
 )
 
 func registerAccount(s *mcp.Server, tools *eve.Tools) {

@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/truewebber/eve-online-mcp/internal/domain/confirm"
-	"github.com/truewebber/eve-online-mcp/internal/postgres"
-
 	jackpgx "github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/truewebber/eve-online-mcp/internal/domain/confirm"
+	"github.com/truewebber/eve-online-mcp/internal/postgres"
 )
 
 const (

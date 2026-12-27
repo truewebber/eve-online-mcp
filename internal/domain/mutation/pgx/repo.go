@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/truewebber/eve-online-mcp/internal/domain/mutation"
 	"github.com/truewebber/eve-online-mcp/internal/postgres"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (

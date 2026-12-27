@@ -5,8 +5,6 @@ import (
 	"testing"
 	"time"
 
-	sweeplockpgx "github.com/truewebber/eve-online-mcp/internal/domain/sweeplock/pgx"
-
 	"go.uber.org/mock/gomock"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
@@ -20,6 +18,7 @@ import (
 	oauthclientpgx "github.com/truewebber/eve-online-mcp/internal/domain/oauthclient/pgx"
 	dbsession "github.com/truewebber/eve-online-mcp/internal/domain/session"
 	sessionpgx "github.com/truewebber/eve-online-mcp/internal/domain/session/pgx"
+	sweeplockpgx "github.com/truewebber/eve-online-mcp/internal/domain/sweeplock/pgx"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
 	"github.com/truewebber/eve-online-mcp/internal/postgres"
 	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"

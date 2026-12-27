@@ -3,10 +3,9 @@ package eve
 import (
 	"context"
 	"errors"
+	nhttp "net/http"
 	"testing"
 	"time"
-
-	nhttp "net/http"
 
 	"go.uber.org/mock/gomock"
 

@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/truewebber/eve-online-mcp/internal/domain/session"
-	"github.com/truewebber/eve-online-mcp/internal/postgres"
-
 	jackpgx "github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/truewebber/eve-online-mcp/internal/domain/session"
+	"github.com/truewebber/eve-online-mcp/internal/postgres"
 )
 
 type Repo struct {

@@ -7,10 +7,9 @@ import (
 
 	"go.uber.org/mock/gomock"
 
-	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
-
 	"github.com/truewebber/eve-online-mcp/internal/domain/loginstate"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
+	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
 )
 
 const ageStateSQL = `UPDATE login_states SET created_at = now() - interval '20 minutes' WHERE state = $1`

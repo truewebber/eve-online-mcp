@@ -14,11 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
-
-	"go.uber.org/mock/gomock"
-
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/truewebber/gopkg/log"
+	"go.uber.org/mock/gomock"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	esihttp "github.com/truewebber/eve-online-mcp/internal/adapter/esi/http"
@@ -40,10 +38,9 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/postgres"
 	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
 	httpsvc "github.com/truewebber/eve-online-mcp/internal/service/http"
+	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/oauth"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const (

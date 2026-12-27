@@ -4,10 +4,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
-
 	"github.com/truewebber/gopkg/log"
 
+	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/oauth"
 )
 

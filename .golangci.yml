@@ -164,6 +164,15 @@ linters:
           deny:
             - pkg: github.com/truewebber/eve-online-mcp/internal/domain/session
               desc: domains must not import each other; use interfaces only
+        domain-no-sweeplock:
+          list-mode: lax
+          files:
+            - "**/internal/domain/**/*.go"
+            - "!**/internal/domain/sweeplock/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/truewebber/eve-online-mcp/internal/domain/sweeplock
+              desc: domains must not import each other; use interfaces only
         adapter-no-domain:
           list-mode: lax
           files:
@@ -220,15 +229,20 @@ issues:
 formatters:
   enable:
     - gofmt
-    - goimports
+    - gci
   settings:
     gofmt:
       rewrite-rules:
         - pattern: 'interface{}'
           replacement: 'any'
-    goimports:
-      local-prefixes:
-        - github.com/truewebber/eve-online-mcp
+    # Three import groups, in this order: stdlib, other modules, this module.
+    # goimports sorts inside a group and leaves the groups as written; gci rebuilds them.
+    gci:
+      sections:
+        - standard
+        - default
+        - prefix(github.com/truewebber/eve-online-mcp)
+      custom-order: true
   exclusions:
     generated: lax
     warn-unused: true
