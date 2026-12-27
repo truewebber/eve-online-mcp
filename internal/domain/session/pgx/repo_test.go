@@ -29,7 +29,7 @@ func openRepo(t *testing.T) openedRepo {
 	logger := mocks.QuietLogger(gomock.NewController(t))
 	db := pgtest.Open(t, logger)
 
-	return openedRepo{repo: New(db.Pool()), characters: characterpgx.New(db.Pool()), db: db}
+	return openedRepo{repo: pgtest.Repo(t, New, db.Pool()), characters: pgtest.Repo(t, characterpgx.New, db.Pool()), db: db}
 }
 
 func seedCharacter(t *testing.T, chars character.Repository, id int64) {
@@ -372,5 +372,12 @@ func TestLockCharacterRequiresTx(t *testing.T) {
 	repo := opened.repo
 	if err := repo.LockCharacter(context.Background(), 1); !errors.Is(err, session.ErrNeedTx) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestNewRefusesNoPool(t *testing.T) {
+	t.Parallel()
+	if repo, err := New(nil); !errors.Is(err, errPoolRequired) || repo != nil {
+		t.Fatalf("repo %v err %v", repo, err)
 	}
 }

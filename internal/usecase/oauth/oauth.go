@@ -7,12 +7,8 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"html"
 	"net"
-	"net/http"
 	"net/url"
 	"slices"
 	"strings"
@@ -25,38 +21,22 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/domain/authcode"
 	"github.com/truewebber/eve-online-mcp/internal/domain/loginstate"
 	"github.com/truewebber/eve-online-mcp/internal/domain/oauthclient"
+	dbsession "github.com/truewebber/eve-online-mcp/internal/domain/session"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	mcpauth "github.com/modelcontextprotocol/go-sdk/auth"
-	"github.com/modelcontextprotocol/go-sdk/oauthex"
 )
 
 const (
-	accessTTL     = time.Hour
+	AccessTTL = time.Hour
+	JWTLeeway = 30 * time.Second
+	ScopeEVE  = "eve"
+
 	codeTTL       = 2 * time.Minute
-	scopeEve      = "eve"
 	hmacMinBytes  = 32
 	clientIDBytes = 16
 	authCodeBytes = 24
-	jwtLeeway     = 30 * time.Second
-
-	grantAuthCode     = "authorization_code"
-	grantRefresh      = "refresh_token"
-	paramClientID     = "client_id"
-	paramCode         = "code"
-	paramCodeVerifier = "code_verifier"
-	paramRedirectURI  = "redirect_uri"
-	paramGrantType    = "grant_type"
-	paramState        = "state"
-	paramError        = "error"
-	paramIssuer       = "iss"
-	codeAccessDenied  = "access_denied"
-	codeServerError   = "server_error"
-	codeUnavailable   = "temporarily_unavailable"
-	typRefresh        = "refresh"
-	schemeHTTP        = "http"
-	schemeHTTPS       = "https"
-	claimSID          = "sid"
+	typRefresh    = "refresh"
+	schemeHTTP    = "http"
+	claimSID      = "sid"
 )
 
 var (
@@ -65,15 +45,23 @@ var (
 	ErrClientMismatch      = errors.New("oauth: client or pkce mismatch")
 	ErrLoginRefused        = errors.New("oauth: login refused")
 	ErrUnavailable         = errors.New("oauth: unavailable")
+	ErrRedirectNotAllowed  = errors.New("oauth: redirect_uri is not on the allow-list")
+	ErrInvalidGrant        = errors.New("oauth: invalid grant")
+	ErrInvalidToken        = errors.New("oauth: invalid access token")
 	errShortGrant          = errors.New("oauth: short grant")
-	errBadAlg              = errors.New("alg")
-	errInvalidToken        = errors.New("invalid")
-	errNotRefresh          = errors.New("not refresh")
-	errNoSub               = errors.New("no sub")
+	errBadAlg              = errors.New("oauth: signing method")
+	errBadClaims           = errors.New("oauth: claims")
+	errNotRefresh          = errors.New("oauth: not a refresh token")
+	errNoSub               = errors.New("oauth: no sub")
 	errBadCharacter        = errors.New("oauth: character id")
 	errNoSID               = errors.New("oauth: sid")
 	errHostRequired        = errors.New("oauth: public URL, MCP path and callback URL are required")
 	errRuntimeRequired     = errors.New("oauth: session runtime is required")
+	errClientsRequired     = errors.New("oauth: oauth client repository is required")
+	errLoginsRequired      = errors.New("oauth: login-state repository is required")
+	errCodesRequired       = errors.New("oauth: auth-code repository is required")
+	errSessionsRequired    = errors.New("oauth: session repository is required")
+	errSSORequired         = errors.New("oauth: SSO client is required")
 	errLoggerRequired      = errors.New("oauth: logger is required")
 	errRedirectNotAbsolute = errors.New("oauth: redirect_uri is not an absolute URL")
 )
@@ -87,101 +75,109 @@ func (ShortGrantError) Error() string { return errShortGrant.Error() }
 func (ShortGrantError) Unwrap() error { return errShortGrant }
 
 type Host struct {
-	PublicURL   string
-	MCPPath     string
-	CallbackURL string
 	base        url.URL
+	mcpPath     string
+	callbackURL string
 }
 
-func (h Host) BaseURL() string {
-	u := h.root()
-
-	return u.String()
-}
-
-func (h Host) URL(elem ...string) string {
-	u := h.root()
-
-	return u.JoinPath(elem...).String() //nolint:gosec // G125: callers pass path segments. RULES §8 assembles them with JoinPath.
-}
-
-func (h Host) withBase() Host {
-	h.base = h.computeBase()
-
-	return h
-}
-
-func (h Host) computeBase() url.URL {
-	u, err := url.Parse(strings.TrimRight(h.PublicURL, "/"))
-	if err != nil || u.Host == "" || !u.IsAbs() {
-		panic(errHostRequired)
+func NewHost(publicURL, mcpPath, callbackURL string) (*Host, error) {
+	if mcpPath == "" || callbackURL == "" {
+		return nil, errHostRequired
+	}
+	base, err := url.Parse(strings.TrimRight(publicURL, "/"))
+	if err != nil || base.Host == "" || !base.IsAbs() {
+		return nil, errHostRequired
 	}
 
-	return *u
+	return &Host{base: *base, mcpPath: mcpPath, callbackURL: callbackURL}, nil
 }
 
-func (h Host) root() url.URL {
-	if h.base.Scheme != "" {
-		return h.base
-	}
+func (h *Host) BaseURL() string { return h.base.String() }
 
-	return h.computeBase()
+func (h *Host) URL(elem ...string) string {
+	return h.base.JoinPath(elem...).String() //nolint:gosec // G125: callers pass path segments. RULES §8 assembles them with JoinPath.
 }
+
+func (h *Host) MCPPath() string { return h.mcpPath }
+
+func (h *Host) CallbackURL() string { return h.callbackURL }
 
 type Options struct {
+	Host    *Host
 	HMACKey []byte
 	// ExtraRedirects are accepted as whole strings; LoopbackRedirects adds any http callback on this machine.
 	ExtraRedirects    []string
 	LoopbackRedirects bool
-	TrustConnectingIP bool
+	Runtime           *session.Session
+	Clients           oauthclient.Repository
+	Logins            loginstate.Repository
+	Codes             authcode.Repository
+	Sessions          dbsession.Repository
+	SSO               sso.Client
+	Logger            log.Logger
 }
 
 type Server struct {
-	pub               Host
+	host              *Host
 	runtime           *session.Session
 	clients           oauthclient.Repository
 	logins            loginstate.Repository
 	codes             authcode.Repository
+	sessions          dbsession.Repository
 	login             sso.Client
 	hmacKey           []byte
 	extraRedirects    []string
 	loopbackRedirects bool
-	trustConnectingIP bool
-	sessions          sync.Map
+	attached          sync.Map
 	logger            log.Logger
 }
 
-func Open(pub Host, runtime *session.Session, opts Options, logger log.Logger) (*Server, error) {
-	if len(opts.HMACKey) < hmacMinBytes {
-		return nil, ErrHMACTooShort
+func Open(opts Options) (*Server, error) {
+	if err := checkOptions(opts); err != nil {
+		return nil, err
 	}
-	if pub.PublicURL == "" || pub.MCPPath == "" || pub.CallbackURL == "" {
-		return nil, errHostRequired
-	}
-	if runtime == nil {
-		return nil, errRuntimeRequired
-	}
-	if logger == nil {
-		return nil, errLoggerRequired
-	}
-	pub = pub.withBase()
 
 	return &Server{
-		pub:               pub,
-		runtime:           runtime,
-		clients:           runtime.Clients,
-		logins:            runtime.Logins,
-		codes:             runtime.Codes,
-		login:             runtime.Opts.SSO,
+		host:              opts.Host,
+		runtime:           opts.Runtime,
+		clients:           opts.Clients,
+		logins:            opts.Logins,
+		codes:             opts.Codes,
+		sessions:          opts.Sessions,
+		login:             opts.SSO,
 		hmacKey:           opts.HMACKey,
 		extraRedirects:    opts.ExtraRedirects,
 		loopbackRedirects: opts.LoopbackRedirects,
-		trustConnectingIP: opts.TrustConnectingIP,
-		logger:            logger,
+		logger:            opts.Logger,
 	}, nil
 }
 
-func (s *Server) Base() string { return s.pub.BaseURL() }
+func checkOptions(opts Options) error {
+	switch {
+	case len(opts.HMACKey) < hmacMinBytes:
+		return ErrHMACTooShort
+	case opts.Host == nil:
+		return errHostRequired
+	case opts.Runtime == nil:
+		return errRuntimeRequired
+	case opts.Clients == nil:
+		return errClientsRequired
+	case opts.Logins == nil:
+		return errLoginsRequired
+	case opts.Codes == nil:
+		return errCodesRequired
+	case opts.Sessions == nil:
+		return errSessionsRequired
+	case opts.SSO == nil:
+		return errSSORequired
+	case opts.Logger == nil:
+		return errLoggerRequired
+	default:
+		return nil
+	}
+}
+
+func (s *Server) Base() string { return s.host.BaseURL() }
 
 func (s *Server) ExtraRedirects() []string {
 	return slices.Clone(s.extraRedirects)
@@ -190,157 +186,11 @@ func (s *Server) ExtraRedirects() []string {
 func (s *Server) LoopbackRedirects() bool { return s.loopbackRedirects }
 
 func (s *Server) ResourceURL() string {
-	return s.pub.URL(strings.TrimPrefix(s.pub.MCPPath, "/"))
+	return s.host.URL(strings.TrimPrefix(s.host.MCPPath(), "/"))
 }
 
 func (s *Server) MetadataURL() string {
-	return s.pub.URL(".well-known", "oauth-protected-resource")
-}
-
-func (s *Server) ProtectedResource() *oauthex.ProtectedResourceMetadata {
-	return &oauthex.ProtectedResourceMetadata{
-		Resource:               s.ResourceURL(),
-		AuthorizationServers:   []string{s.Base()},
-		ScopesSupported:        []string{scopeEve},
-		BearerMethodsSupported: []string{"header"},
-		ResourceName:           "EVE Online MCP",
-	}
-}
-
-func (s *Server) AuthServerMeta() *oauthex.AuthServerMeta {
-	return &oauthex.AuthServerMeta{
-		Issuer:                            s.Base(),
-		AuthorizationEndpoint:             s.pub.URL("oauth", "authorize"),
-		TokenEndpoint:                     s.pub.URL("oauth", "token"),
-		RegistrationEndpoint:              s.pub.URL("oauth", "register"),
-		ResponseTypesSupported:            []string{paramCode},
-		GrantTypesSupported:               []string{grantAuthCode, grantRefresh},
-		CodeChallengeMethodsSupported:     []string{"S256"},
-		TokenEndpointAuthMethodsSupported: []string{"none", "client_secret_post", "client_secret_basic"},
-		ScopesSupported:                   []string{scopeEve},
-
-		AuthorizationResponseIssParameterSupported: true,
-	}
-}
-
-func (s *Server) ProtectedResourceHandler() http.Handler {
-	return mcpauth.ProtectedResourceMetadataHandler(s.ProtectedResource())
-}
-
-func (s *Server) ServeASMeta(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(asMetaDocument{AuthServerMeta: s.AuthServerMeta()}); err != nil {
-		s.logger.Error("oauth: encode AS metadata", "err", err)
-	}
-}
-
-// asMetaDocument is the AS metadata as served. The SDK type writes
-// jwks_uri even when empty; RFC 8414 makes it optional, and we have no
-// JWKS (tokens are opaque), so an empty URL would only trip a strict
-// client. The shallower field hides the embedded one for encoding/json.
-type asMetaDocument struct {
-	*oauthex.AuthServerMeta
-
-	JWKSURI string `json:"jwks_uri,omitempty"`
-}
-
-func (s *Server) ServeAuthorize(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	mcpClient := q.Get(paramClientID)
-	redirect := q.Get(paramRedirectURI)
-	state := q.Get(paramState)
-	challenge := q.Get("code_challenge")
-	if mcpClient == "" || redirect == "" || challenge == "" {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprintf(w, `<!doctype html><meta charset=utf-8><meta name=robots content="noindex, nofollow"><title>EVE MCP</title>
-<body style="font:15px/1.6 system-ui;max-width:36rem;margin:4rem auto;padding:0 1.5rem">
-<h1>Connect from Cursor or Claude</h1>
-<p>Add <code>%s</code> as an HTTP MCP server. The client will show Authentication required and send you to the EVE login.</p>`,
-			html.EscapeString(s.ResourceURL()))
-
-		return
-	}
-	if !s.clientRedirectOK(r.Context(), mcpClient, redirect) {
-		s.logger.Info("oauth: authorize refused", logKeyReason, "the redirect_uri is not on the allow-list",
-			logKeyRequest, logSafe(queryParams(q), 0), logKeyCaller, s.caller(r))
-		http.Error(w, "unknown client or redirect_uri", http.StatusBadRequest)
-
-		return
-	}
-
-	record := loginstate.Login{MCPClientID: mcpClient, RedirectURI: redirect, MCPState: state, CodeChallenge: challenge}
-	prep, err := s.login.PrepareLogin(nil)
-	if err != nil {
-		s.authorizeFailed(w, r, record.RedirectURI, record.MCPState, err)
-
-		return
-	}
-	record.State, record.PKCEVerifier, record.Scopes = prep.State, prep.Verifier, prep.Scopes
-	if err := s.logins.Put(r.Context(), record); err != nil {
-		s.authorizeFailed(w, r, record.RedirectURI, record.MCPState, err)
-
-		return
-	}
-	http.Redirect(w, r, prep.URL, http.StatusFound)
-}
-
-func (s *Server) ServeToken(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-
-		return
-	}
-	err := r.ParseForm()
-	if err != nil {
-		http.Error(w, `{"error":"invalid_request"}`, http.StatusBadRequest)
-
-		return
-	}
-	switch r.Form.Get(paramGrantType) {
-	case grantAuthCode:
-		s.exchangeCode(w, r)
-	case grantRefresh:
-		s.refreshGrant(w, r)
-	default:
-		http.Error(w, `{"error":"unsupported_grant_type"}`, http.StatusBadRequest)
-	}
-}
-
-// authorizeFailed reports a failure to a client whose redirect_uri has
-// passed the allow-list.
-func (s *Server) authorizeFailed(w http.ResponseWriter, r *http.Request, redirectURI, state string, err error) {
-	loc, buildErr := s.authResponse(redirectURI, state, paramError, codeServerError)
-	if buildErr != nil {
-		s.writeOAuthError(w, err)
-
-		return
-	}
-	s.logger.Error("oauth: server_error", "err", err)
-	http.Redirect(w, r, loc, http.StatusFound)
-}
-
-func (s *Server) writeOAuthError(w http.ResponseWriter, err error) {
-	if err != nil {
-		s.logger.Error("oauth: server_error", "err", err)
-	}
-	http.Error(w, `{"error":"server_error"}`, http.StatusInternalServerError)
-}
-
-func (s *Server) clientRedirectOK(ctx context.Context, clientID, redirect string) bool {
-	if !s.redirectAllowed(redirect) {
-		return false
-	}
-	c, err := s.clients.Get(ctx, clientID)
-	if err != nil {
-		return true
-	}
-	if slices.Contains(c.RedirectURIs, redirect) {
-		return true
-	}
-
-	return true
+	return s.host.URL(".well-known", "oauth-protected-resource")
 }
 
 func (s *Server) clientName(ctx context.Context, clientID string) string {
@@ -390,24 +240,4 @@ func randomID(n int) string {
 	_, _ = rand.Read(b)
 
 	return hex.EncodeToString(b)
-}
-
-const headerConnectingIP = "Cf-Connecting-Ip"
-
-func (s *Server) requestIP(r *http.Request) string {
-	return ClientIP(r, s.trustConnectingIP)
-}
-
-func ClientIP(r *http.Request, trustConnectingIP bool) string {
-	if trustConnectingIP {
-		if ip := strings.TrimSpace(r.Header.Get(headerConnectingIP)); ip != "" {
-			return ip
-		}
-	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-
-	return host
 }

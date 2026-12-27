@@ -1,4 +1,4 @@
-package oauth
+package httpsvc
 
 import (
 	"encoding/json"
@@ -15,7 +15,6 @@ import (
 )
 
 const (
-	chatGPTCallback   = "https://chatgpt.com/connector_platform_oauth_redirect"
 	agentUserAgent    = "example-agent/1.0"
 	msgRefused        = "oauth: client registration refused"
 	msgFailed         = "oauth: client registration failed"
@@ -24,7 +23,6 @@ const (
 	reasonNoRedirects = "redirect_uris is missing, empty or not a list"
 	reasonNotJSON     = "the body is not a JSON object"
 	reasonTooLarge    = "the body is larger than 64 KiB"
-	contentJSON       = "application/json"
 	logLineCeiling    = 4 << 10
 	logArgsMax        = 8
 )
@@ -94,21 +92,24 @@ func recordingLogger(ctrl *gomock.Controller) bookedLogger {
 }
 
 type registerDesk struct {
-	server  *Server
+	mux     *http.ServeMux
 	clients *mocks.MockOauthclientRepository
 	log     *logBook
 }
 
+// openRegisterDesk takes the instance's EXTRA_REDIRECT_URIS; its ALLOW_LOOPBACK_REDIRECTS is true.
 func openRegisterDesk(t *testing.T, extra ...string) registerDesk {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	booked := recordingLogger(ctrl)
-	logger, book := booked.logger, booked.book
-	clients := mocks.NewMockOauthclientRepository(ctrl)
-	clients.EXPECT().Get(gomock.Any(), gomock.Any()).Return(nil, errNoClient).AnyTimes()
-	server := mockServerOver(t, ctrl, mocks.NewMockSSOClient(ctrl), serverParts{clients: clients, logger: logger, extra: extra})
+	desk := registerDesk{mux: http.NewServeMux(), clients: mocks.NewMockOauthclientRepository(ctrl), log: booked.book}
+	mountPublic(apiOver(t, apiParts{
+		publicURL: issuer, logger: booked.logger, logins: mocks.NewMockLoginstateRepository(ctrl),
+		sso: mocks.NewMockSSOClient(ctrl), chars: mocks.NewMockCharacterRepository(ctrl),
+		codes: mocks.NewMockAuthcodeRepository(ctrl), clients: desk.clients, extra: extra, loopback: true,
+	}), desk.mux)
 
-	return registerDesk{server: server, clients: clients, log: book}
+	return desk
 }
 
 func (d registerDesk) register(t *testing.T, body, contentType string) *httptest.ResponseRecorder {
@@ -118,7 +119,7 @@ func (d registerDesk) register(t *testing.T, body, contentType string) *httptest
 	req.Header.Set("User-Agent", agentUserAgent)
 	req.Header.Set("Authorization", "Bearer initial-access-token-value")
 	rec := httptest.NewRecorder()
-	d.server.ServeRegister(rec, req)
+	d.mux.ServeHTTP(rec, req)
 
 	return rec
 }
@@ -240,7 +241,7 @@ func TestRegistrationWithAnAllowedCallbackLogsNoRefusal(t *testing.T) {
 func TestRegistrationThatCannotBeStoredIsLoggedAsAFailure(t *testing.T) {
 	t.Parallel()
 	desk := openRegisterDesk(t)
-	desk.clients.EXPECT().Upsert(gomock.Any(), gomock.Any()).Return(errStoreDown)
+	desk.clients.EXPECT().Upsert(gomock.Any(), gomock.Any()).Return(errUnexpected)
 	rec := desk.register(t, `{"client_name":"Cursor","redirect_uris":["http://127.0.0.1:3118/callback"]}`, contentJSON)
 	if rec.Code != http.StatusInternalServerError || strings.TrimSpace(rec.Body.String()) != `{"error":"server_error"}` {
 		t.Fatalf("answer %d %s", rec.Code, rec.Body.String())
@@ -249,7 +250,7 @@ func TestRegistrationThatCannotBeStoredIsLoggedAsAFailure(t *testing.T) {
 	if line.level != "error" || line.msg != msgFailed {
 		t.Fatalf("%+v", line)
 	}
-	for _, part := range []string{"store is down", "http://127.0.0.1:3118/callback", `"client_name":"Cursor"`, agentUserAgent} {
+	for _, part := range []string{errUnexpected.Error(), "http://127.0.0.1:3118/callback", `"client_name":"Cursor"`, agentUserAgent} {
 		if !strings.Contains(line.text, part) {
 			t.Fatalf("log lacks %s: %s", part, line.text)
 		}
@@ -261,13 +262,13 @@ func TestAuthorizeWithACallbackOffTheListIsLogged(t *testing.T) {
 	desk := openRegisterDesk(t)
 	q := url.Values{
 		paramClientID: {"abc123"}, paramRedirectURI: {chatGPTCallback},
-		"code_challenge": {"challenge"}, "response_type": {paramCode},
+		"code_challenge": {testChallenge}, "response_type": {paramCode},
 	}
 	target := url.URL{Path: "/oauth/authorize", RawQuery: q.Encode()}
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, target.String(), nil)
 	req.Header.Set("User-Agent", agentUserAgent)
 	rec := httptest.NewRecorder()
-	desk.server.ServeAuthorize(rec, req)
+	desk.mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("answer %d %s", rec.Code, rec.Body.String())
 	}

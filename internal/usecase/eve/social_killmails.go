@@ -7,16 +7,15 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-type kmIn struct {
+type SocialKillmailsIn struct {
 	Page           int    `json:"page,omitempty"            jsonschema:"Which page of results to fetch, starting at 1. The result says which page it is and how many exist. Only reach for page 2 if the user asked for more than page 1 showed."`
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-func eveSocialKillmails(ctx context.Context, a *session.Session, in kmIn) (any, error) {
+func eveSocialKillmails(ctx context.Context, a *actor, in SocialKillmailsIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -54,7 +53,7 @@ type killmailView struct {
 	conciseMode         bool
 }
 
-func formatKillmails(ctx context.Context, a *session.Session, in killmailView) (any, error) {
+func formatKillmails(ctx context.Context, a *actor, in killmailView) (any, error) {
 	var cid *int
 	if in.characterID != 0 {
 		cid = &in.characterID
@@ -87,7 +86,7 @@ func formatKillmails(ctx context.Context, a *session.Session, in killmailView) (
 	return out, nil
 }
 
-func fetchKillmailBodies(ctx context.Context, a *session.Session, refs []map[string]any) killmailFetch {
+func fetchKillmailBodies(ctx context.Context, a *actor, refs []map[string]any) killmailFetch {
 	type box struct {
 		id   any
 		data map[string]any
@@ -120,7 +119,7 @@ func fetchKillmailBodies(ctx context.Context, a *session.Session, refs []map[str
 	return killmailFetch{kills: kills, failed: failed}
 }
 
-func buildKillmailRows(ctx context.Context, a *session.Session, kills []map[string]any, characterID, corpID int) (killmailSummary, error) {
+func buildKillmailRows(ctx context.Context, a *actor, kills []map[string]any, characterID, corpID int) (killmailSummary, error) {
 	idSet := map[int]struct{}{}
 	for _, kill := range kills {
 		victim := j.Map(kill["victim"])

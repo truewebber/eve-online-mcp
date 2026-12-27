@@ -9,46 +9,20 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-type characterSkillsIn struct {
+type CharacterSkillsIn struct {
 	Search         string `json:"search,omitempty"          jsonschema:"Case-insensitive substring of the skill name, e.g. 'Gunnery' or 'Caldari'. Strongly recommended — a full skill list is hundreds of rows."`
 	TrainedOnly    *bool  `json:"trained_only,omitempty"    jsonschema:"Hide skills that are injected but sitting at level 0. Default true."`
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type characterStandingsIn struct {
+type CharacterStandingsIn struct {
 	Limit int `json:"limit,omitempty" jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 }
 
-func registerCharacter(s *mcp.Server) {
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_character_skills",
-		Title:       "Skills",
-		Description: "Trained skills with levels and skill points.\n\nPrefer `search` over dumping everything: to answer \"can I fly a Drake\" you want the handful of relevant skills, not all 118.\n\nOne subtlety worth surfacing to the user: `active_level` can be lower than `level`. That means the account is on an Alpha (free) clone. The result also carries `subscription` (`alpha` or `omega`) from that same signal.\n\nReturns: total_sp, unallocated_sp, skills_known, at_level_5, subscription, skills[].",
-	}), sessionTool(eveCharacterSkills))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_character_skill_queue",
-		Title:       "Skill queue",
-		Description: "The training queue: what is training now, what follows, and when it runs dry.\n\nAn empty queue means the character is accruing nothing — always worth telling the user.\n\nAlso carries `subscription` (`alpha` or `omega`), inferred from skill caps. Alpha does not train while offline; Omega does.\n\nReturns: queued_skills, training_now, queue_empty_in, queue_ends, subscription, queue[].",
-	}), sessionTool(eveCharacterSkillQueue))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_character_clones",
-		Title:       "Clones and implants",
-		Description: "Jump clones with their locations and implants, plus the active clone's implants.\n\nUseful for \"where can I jump to\" and \"what implants would I lose if I died right now\".\n\nReturns: home_station, last_clone_jump, active_implants[], jump_clones[].",
-	}), sessionTool(eveCharacterClones))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_character_standings",
-		Title:       "Standings and loyalty points",
-		Description: "NPC faction and corporation standings, plus loyalty point balances.\n\nStandings run -10 to +10 and gate agent access, broker fees and whether a faction's navy shoots you.\n\nReturns: loyalty_points[], standings[] sorted best-first.",
-	}), sessionTool(eveCharacterStandings))
-}
-
-func eveCharacterSkills(ctx context.Context, a *session.Session, in characterSkillsIn) (any, error) {
+func eveCharacterSkills(ctx context.Context, a *actor, in CharacterSkillsIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -139,7 +113,7 @@ func keepCharacterSkill(name string, level int, needle string, trainedOnly bool)
 	return true
 }
 
-func eveCharacterSkillQueue(ctx context.Context, a *session.Session, _ empty) (any, error) {
+func eveCharacterSkillQueue(ctx context.Context, a *actor, _ NoArgs) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveCharacterSkillQueue", err)
@@ -229,7 +203,7 @@ func applySkillSubscription(out map[string]any, data any) {
 	}
 }
 
-func attachSkillSubscription(ctx context.Context, a *session.Session, cid int, granted bool, out map[string]any) {
+func attachSkillSubscription(ctx context.Context, a *actor, cid int, granted bool, out map[string]any) {
 	if !granted {
 		return
 	}
@@ -262,7 +236,7 @@ func formatSkillQueue(entries []map[string]any, names map[int]string, now time.T
 	return rows
 }
 
-func eveCharacterClones(ctx context.Context, a *session.Session, _ empty) (any, error) {
+func eveCharacterClones(ctx context.Context, a *actor, _ NoArgs) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveCharacterClones", err)
@@ -349,7 +323,7 @@ func formatJumpClones(jump []map[string]any, names map[int]string) []map[string]
 	return jumps
 }
 
-func eveCharacterStandings(ctx context.Context, a *session.Session, in characterStandingsIn) (any, error) {
+func eveCharacterStandings(ctx context.Context, a *actor, in CharacterStandingsIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveCharacterStandings", err)
@@ -411,7 +385,7 @@ func standingsAge(in standingsFetch) string {
 	return staleNote(ages...)
 }
 
-func fetchCharacterLP(ctx context.Context, a *session.Session, cid int, granted bool) (esi.Result, error) {
+func fetchCharacterLP(ctx context.Context, a *actor, cid int, granted bool) (esi.Result, error) {
 	if !granted {
 		return esi.Result{}, nil
 	}

@@ -7,45 +7,24 @@ import (
 	"time"
 
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-type industryJobsIn struct {
+type IndustryJobsIn struct {
 	IncludeCompleted *bool  `json:"include_completed,omitempty" jsonschema:"Also return jobs that already delivered. Default false."`
 	Limit            int    `json:"limit,omitempty"             jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat   string `json:"response_format,omitempty"   jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type industryPlanetsIn struct {
+type IndustryPlanetsIn struct {
 	Detail *bool `json:"detail,omitempty" jsonschema:"Fetch each colony's layout to report extractor expiry and stored output. Default false."`
 }
 
-type industryMiningIn struct {
+type IndustryMiningIn struct {
 	Limit  int `json:"limit,omitempty"  jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	Offset int `json:"offset,omitempty" jsonschema:"Skip this many rows of the result before returning any. The result carries the total, so this is how you continue a long list."`
 }
 
-func registerIndustry(s *mcp.Server) {
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_industry_jobs",
-		Title:       "Industry jobs",
-		Description: "Manufacturing, research, invention and reaction jobs with time remaining.\n\nJobs whose end time has passed show ready: true — they are finished but still need collecting in game.\n\nReturns: active_jobs, ready_to_deliver, jobs[] sorted by end time.",
-	}), sessionTool(eveIndustryJobs))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_industry_planets",
-		Title:       "Planetary colonies",
-		Description: "Planetary interaction colonies: where they are and whether they have stalled.\n\nPass detail=true to get extractor_expires_in per colony — anything reading \"expired\" is currently earning nothing.\n\nReturns: colony_count, colonies[].",
-	}), sessionTool(eveIndustryPlanets))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_industry_mining",
-		Title:       "Mining ledger",
-		Description: "Mining ledger for the last ~30 days, aggregated by ore type and valued.\n\nValues use CCP's global average price. Returns: total_estimated_value, top_systems[], ores[] sorted by volume.",
-	}), sessionTool(eveIndustryMining))
-}
-
-func eveIndustryJobs(ctx context.Context, a *session.Session, in industryJobsIn) (any, error) {
+func eveIndustryJobs(ctx context.Context, a *actor, in IndustryJobsIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -68,7 +47,7 @@ func eveIndustryJobs(ctx context.Context, a *session.Session, in industryJobsIn)
 	})
 }
 
-func eveIndustryPlanets(ctx context.Context, a *session.Session, in industryPlanetsIn) (any, error) {
+func eveIndustryPlanets(ctx context.Context, a *actor, in IndustryPlanetsIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveIndustryPlanets", err)
@@ -113,7 +92,7 @@ func eveIndustryPlanets(ctx context.Context, a *session.Session, in industryPlan
 	}, nil
 }
 
-func eveIndustryMining(ctx context.Context, a *session.Session, in industryMiningIn) (any, error) {
+func eveIndustryMining(ctx context.Context, a *actor, in IndustryMiningIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveIndustryMining", err)
@@ -209,7 +188,7 @@ type jobsView struct {
 	conciseMode, withInstaller bool
 }
 
-func industryJobsResult(ctx context.Context, a *session.Session, in jobsView) (map[string]any, error) {
+func industryJobsResult(ctx context.Context, a *actor, in jobsView) (map[string]any, error) {
 	jobs := j.Maps(in.data)
 	if len(jobs) == 0 {
 		return map[string]any{
@@ -318,7 +297,7 @@ func industryJobCounts(rows []map[string]any) jobCounts {
 	return out
 }
 
-func decorateColonyDetails(ctx context.Context, a *session.Session, cid int, colonies, rows []map[string]any) []float64 {
+func decorateColonyDetails(ctx context.Context, a *actor, cid int, colonies, rows []map[string]any) []float64 {
 	now := time.Now().UTC()
 	var ages []float64
 	for i, c := range colonies {
@@ -336,7 +315,7 @@ type colonyDecorate struct {
 	now         time.Time
 }
 
-func decorateColonyDetail(ctx context.Context, a *session.Session, in colonyDecorate) (float64, bool) {
+func decorateColonyDetail(ctx context.Context, a *actor, in colonyDecorate) (float64, bool) {
 	layout, err := a.ESI.Get(ctx, esiPath("characters", esiID(in.cid), "planets", esiID(j.Int(in.colony["planet_id"]))), &in.cid, nil, nil)
 	if err != nil {
 		return 0, false
@@ -377,7 +356,7 @@ func colonyExtractorExpiry(pins []map[string]any, now time.Time) string {
 	return humanDelta(soonest.Sub(now))
 }
 
-func colonyStored(ctx context.Context, a *session.Session, pins []map[string]any) (map[string]int, error) {
+func colonyStored(ctx context.Context, a *actor, pins []map[string]any) (map[string]int, error) {
 	stored := map[int]int{}
 	for _, p := range pins {
 		for _, content := range j.Maps(p["contents"]) {

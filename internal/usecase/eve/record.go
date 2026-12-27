@@ -6,7 +6,6 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
 type writeLog struct {
@@ -15,7 +14,7 @@ type writeLog struct {
 	err              error
 }
 
-func recordWrite(ctx context.Context, a *session.Session, rec writeLog) {
+func recordWrite(ctx context.Context, a *actor, rec writeLog) {
 	out := write.Record{Tool: rec.tool, Capability: rec.capability, Args: rec.args, Outcome: write.OutcomeOK}
 	if rec.err != nil {
 		out.Outcome = write.OutcomeError

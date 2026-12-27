@@ -6,21 +6,20 @@ import (
 	"sort"
 
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-type mailListIn struct {
+type MailListIn struct {
 	UnreadOnly     *bool  `json:"unread_only,omitempty"     jsonschema:"Only list mail that has not been read yet."`
 	LastMailID     int    `json:"last_mail_id,omitempty"    jsonschema:"Return mail older than this id — pass back the next_cursor from a previous call to reach further into the past. Empty starts at the newest."`
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type mailReadIn struct {
+type MailReadIn struct {
 	MailID int `json:"mail_id" jsonschema:"Mail id from eve_mail_list."`
 }
 
-func eveMailList(ctx context.Context, a *session.Session, in mailListIn) (any, error) {
+func eveMailList(ctx context.Context, a *actor, in MailListIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -109,7 +108,7 @@ func mailRows(mails []map[string]any, names map[int]string) []map[string]any {
 	return rows
 }
 
-func eveMailRead(ctx context.Context, a *session.Session, in mailReadIn) (any, error) {
+func eveMailRead(ctx context.Context, a *actor, in MailReadIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveMailRead", err)

@@ -1,4 +1,4 @@
-package session
+package eve
 
 import (
 	"context"
@@ -6,6 +6,13 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/truewebber/gopkg/log"
+
+	characterpgx "github.com/truewebber/eve-online-mcp/internal/domain/character/pgx"
+	confirmpgx "github.com/truewebber/eve-online-mcp/internal/domain/confirm/pgx"
+	mutationpgx "github.com/truewebber/eve-online-mcp/internal/domain/mutation/pgx"
+	sessionpgx "github.com/truewebber/eve-online-mcp/internal/domain/session/pgx"
 
 	"go.uber.org/mock/gomock"
 
@@ -20,31 +27,43 @@ func authz(args map[string]any, token string, scopes []string) write.Authz {
 	return write.Authz{Tool: write.ToolMailSend, Capability: write.CapMailSend, Args: args, Token: token, Scopes: scopes}
 }
 
-type guardRuntime struct {
-	runtime *Session
-	session *Session
+type guardedSession struct {
+	sessionID int64
+	persist   guardPersist
+	logger    log.Logger
 }
 
-func openGuardRuntime(t *testing.T) guardRuntime {
+func (s guardedSession) guard(t *testing.T) *write.Guard {
 	t.Helper()
-	ctx := context.Background()
-	logger := mocks.QuietLogger(gomock.NewController(t))
-	db := pgtest.Open(t, logger)
-	runtime, err := Open(pgxOptions(db.Pool(), testESIClient(t, logger), testSSOClient(t, logger), logger))
+	g, err := write.NewGuard(s.persist, 1, s.sessionID, s.logger)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := runtime.Characters.Upsert(ctx, character.Character{ID: 1, Name: "P", OwnerHash: "h"}); err != nil {
+
+	return g
+}
+
+func openGuardedSession(t *testing.T) guardedSession {
+	t.Helper()
+	ctx := context.Background()
+	logger := mocks.QuietLogger(gomock.NewController(t))
+	pool := pgtest.Open(t, logger).Pool()
+	if err := pgtest.Repo(t, characterpgx.New, pool).Upsert(ctx, character.Character{ID: 1, Name: "P", OwnerHash: "h"}); err != nil {
 		t.Fatal(err)
 	}
-	row, err := runtime.Sessions.Create(ctx, dbsession.Session{
+	row, err := pgtest.Repo(t, sessionpgx.New, pool).Create(ctx, dbsession.Session{
 		CharacterID: 1, RefreshToken: "rt", Scopes: []string{}, MCPClientID: "c",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return guardRuntime{runtime: runtime, session: runtime.ForCharacter(1, row.ID)}
+	return guardedSession{
+		sessionID: row.ID, logger: logger,
+		persist: guardPersist{
+			mutations: pgtest.Repo(t, mutationpgx.New, pool), confirms: pgtest.Repo(t, confirmpgx.New, pool),
+		},
+	}
 }
 
 func recordOK(t *testing.T, g *write.Guard, args map[string]any) {
@@ -59,9 +78,7 @@ func recordOK(t *testing.T, g *write.Guard, args map[string]any) {
 func TestGuardMailCapUsesMutations(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	opened := openGuardRuntime(t)
-	sess := opened.session
-	g := sess.Guard
+	g := openGuardedSession(t).guard(t)
 	scopes := write.Capabilities()[write.CapMailSend].Scopes
 	for range 5 {
 		if _, err := g.Authorize(ctx, authz(nil, "", scopes)); err != nil {
@@ -79,9 +96,8 @@ func TestGuardMailCapUsesMutations(t *testing.T) {
 func TestConcurrentFifthMailWriteBlocked(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	opened := openGuardRuntime(t)
-	runtime, sess := opened.runtime, opened.session
-	g := sess.Guard
+	opened := openGuardedSession(t)
+	g := opened.guard(t)
 	scopes := write.Capabilities()[write.CapMailSend].Scopes
 	for range 4 {
 		recordOK(t, g, nil)
@@ -99,8 +115,7 @@ func TestConcurrentFifthMailWriteBlocked(t *testing.T) {
 
 		return token
 	}
-	g1 := runtime.ForCharacter(1, sess.SessionID).Guard
-	g2 := runtime.ForCharacter(1, sess.SessionID).Guard
+	g1, g2 := opened.guard(t), opened.guard(t)
 	t1, t2 := preview(g1), preview(g2)
 	var wg sync.WaitGroup
 	errc := make(chan error, 2)
@@ -141,16 +156,15 @@ func TestConcurrentFifthMailWriteBlocked(t *testing.T) {
 func TestFailedESIWriteRecorded(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	opened := openGuardRuntime(t)
-	runtime, sess := opened.runtime, opened.session
-	if err := sess.Guard.Record(ctx, write.Record{
+	opened := openGuardedSession(t)
+	if err := opened.guard(t).Record(ctx, write.Record{
 		Tool: "eve_ui_set_waypoint", Capability: "waypoint",
 		Args:    map[string]any{"destination_id": 30000142},
 		Outcome: write.OutcomeError, ESIStatus: 520, Error: "ESI 520 on /ui/autopilot/waypoint",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	n, err := runtime.Mutations.CountMailCap(ctx, 1)
+	n, err := opened.persist.mutations.CountMailCap(ctx, 1)
 	if err != nil || n != 0 {
 		t.Fatalf("waypoint counted as mail %d %v", n, err)
 	}
@@ -159,9 +173,8 @@ func TestFailedESIWriteRecorded(t *testing.T) {
 func TestRefusalBeforeESINotRecorded(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	opened := openGuardRuntime(t)
-	runtime, sess := opened.runtime, opened.session
-	g := sess.Guard
+	opened := openGuardedSession(t)
+	g := opened.guard(t)
 	scopes := write.Capabilities()[write.CapMailSend].Scopes
 	for range 5 {
 		recordOK(t, g, nil)
@@ -172,7 +185,7 @@ func TestRefusalBeforeESINotRecorded(t *testing.T) {
 	if !errors.As(err, new(write.BlockedError)) {
 		t.Fatalf("want blocked, got %v", err)
 	}
-	n, err := runtime.Mutations.CountMailCap(ctx, 1)
+	n, err := opened.persist.mutations.CountMailCap(ctx, 1)
 	if err != nil || n != 5 {
 		t.Fatalf("refusal inserted a row %d %v", n, err)
 	}

@@ -7,10 +7,9 @@ import (
 	"time"
 
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-func eveCorpOrders(ctx context.Context, a *session.Session, in corpOrdersIn) (any, error) {
+func eveCorpOrders(ctx context.Context, a *actor, in CorpOrdersIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -34,7 +33,7 @@ func eveCorpOrders(ctx context.Context, a *session.Session, in corpOrdersIn) (an
 	return merge(who(corp), merge(out, map[string]any{fPage: pageOr(in.Page), fTotalPages: result.PageCount()})), nil
 }
 
-func eveCorpContracts(ctx context.Context, a *session.Session, in corpContractsIn) (any, error) {
+func eveCorpContracts(ctx context.Context, a *actor, in CorpContractsIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -58,7 +57,7 @@ func eveCorpContracts(ctx context.Context, a *session.Session, in corpContractsI
 	return merge(who(corp), out), nil
 }
 
-func eveCorpKillmails(ctx context.Context, a *session.Session, in corpKillmailsIn) (any, error) {
+func eveCorpKillmails(ctx context.Context, a *actor, in CorpKillmailsIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -78,7 +77,7 @@ func eveCorpKillmails(ctx context.Context, a *session.Session, in corpKillmailsI
 	return merge(who(corp), j.Map(out)), nil
 }
 
-func eveCorpStructures(ctx context.Context, a *session.Session, in corpStructuresIn) (any, error) {
+func eveCorpStructures(ctx context.Context, a *actor, in CorpStructuresIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}

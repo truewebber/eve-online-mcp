@@ -2,9 +2,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"net/http"
 	"os"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	sweeplockpgx "github.com/truewebber/eve-online-mcp/internal/domain/sweeplock/pgx"
+	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
 
 	"github.com/truewebber/gopkg/log"
 
@@ -60,26 +65,13 @@ func start(logger log.Logger) error {
 		return fmt.Errorf("open postgres: %w", err)
 	}
 	defer db.Close()
-	obs := observe.New()
-	runtime, err := openRuntime(cfg, db, logger, obs)
+	app, err := openApplication(cfg, db, logger)
 	if err != nil {
 		return err
 	}
-	host := oauthHost(cfg)
-	oauthServer, err := oauth.Open(host, runtime.session, oauthOptions(cfg), logger)
-	if err != nil {
-		return fmt.Errorf("open oauth: %w", err)
-	}
-	runner, err := sweep.New(runtime.sweep)
-	if err != nil {
-		return fmt.Errorf("open sweep: %w", err)
-	}
-	go runner.Start(context.Background())
+	go app.sweep.Start(context.Background())
 
-	return listen(serveIn{
-		cfg: cfg, db: db, host: host, oauth: oauthServer, logger: logger,
-		metrics: obs.Handler(), observe: obs,
-	})
+	return listen(cfg, db, app, logger)
 }
 
 func helpRequested() bool {
@@ -94,40 +86,44 @@ func helpRequested() bool {
 	}
 }
 
-type runtime struct {
-	session *session.Session
-	sweep   sweep.Options
+type repositories struct {
+	characters *characterpgx.Repo
+	sessions   *sessionpgx.Repo
+	clients    *oauthclientpgx.Repo
+	logins     *loginstatepgx.Repo
+	codes      *authcodepgx.Repo
+	confirms   *confirmpgx.Repo
+	mutations  *mutationpgx.Repo
+	sweepLock  *sweeplockpgx.Lock
 }
 
-func openRuntime(cfg config, db *postgres.DB, logger log.Logger, obs *observe.Registry) (runtime, error) {
-	opts, err := sessionOptions(cfg, db, logger, obs)
-	if err != nil {
-		return runtime{}, err
-	}
-	opened, err := session.Open(opts)
-	if err != nil {
-		return runtime{}, fmt.Errorf("open session: %w", err)
-	}
-	lock, err := sweep.NewPoolLock(db.Pool())
-	if err != nil {
-		return runtime{}, fmt.Errorf("open sweep lock: %w", err)
+func openRepositories(pool *pgxpool.Pool) (repositories, error) {
+	var (
+		repos repositories
+		errs  [8]error
+	)
+	repos.characters, errs[0] = characterpgx.New(pool)
+	repos.sessions, errs[1] = sessionpgx.New(pool)
+	repos.clients, errs[2] = oauthclientpgx.New(pool)
+	repos.logins, errs[3] = loginstatepgx.New(pool)
+	repos.codes, errs[4] = authcodepgx.New(pool)
+	repos.confirms, errs[5] = confirmpgx.New(pool)
+	repos.mutations, errs[6] = mutationpgx.New(pool)
+	repos.sweepLock, errs[7] = sweeplockpgx.New(pool)
+	if err := errors.Join(errs[:]...); err != nil {
+		return repositories{}, fmt.Errorf("open repositories: %w", err)
 	}
 
-	return runtime{session: opened, sweep: sweep.Options{
-		Lock:      lock,
-		Logins:    opts.Logins,
-		Codes:     opts.Codes,
-		Confirms:  opts.Confirms,
-		Sessions:  opts.Sessions,
-		Mutations: opts.Mutations,
-		Clients:   opts.Clients,
-		SSO:       opts.SSO,
-		Logger:    logger,
-	}}, nil
+	return repos, nil
 }
 
-func sessionOptions(cfg config, db *postgres.DB, logger log.Logger, obs *observe.Registry) (session.Options, error) {
-	pool := db.Pool()
+type adapters struct {
+	esi      esi.Client
+	resolver esi.Resolver
+	sso      sso.Client
+}
+
+func openAdapters(cfg config, logger log.Logger, obs *observe.Registry) (adapters, error) {
 	httpClient := session.NewHTTPClient()
 	esiClient, err := esihttp.New(esi.Options{
 		BaseURL:    esi.DefaultBaseURL,
@@ -136,7 +132,11 @@ func sessionOptions(cfg config, db *postgres.DB, logger log.Logger, obs *observe
 		Observe:    obs,
 	}, httpClient, logger)
 	if err != nil {
-		return session.Options{}, fmt.Errorf("open esi: %w", err)
+		return adapters{}, fmt.Errorf("open esi: %w", err)
+	}
+	resolver, err := esihttp.NewResolver(esiClient, logger)
+	if err != nil {
+		return adapters{}, fmt.Errorf("open esi resolver: %w", err)
 	}
 	ssoClient, err := ssohttp.New(sso.Options{
 		ClientID:     cfg.ClientID,
@@ -146,68 +146,120 @@ func sessionOptions(cfg config, db *postgres.DB, logger log.Logger, obs *observe
 		Scopes:       write.RequestedScopes(),
 	}, httpClient, logger)
 	if err != nil {
-		return session.Options{}, fmt.Errorf("open sso: %w", err)
+		return adapters{}, fmt.Errorf("open sso: %w", err)
 	}
 
-	return session.Options{
-		Characters: characterpgx.New(pool),
-		Sessions:   sessionpgx.New(pool),
-		Clients:    oauthclientpgx.New(pool),
-		Logins:     loginstatepgx.New(pool),
-		Codes:      authcodepgx.New(pool),
-		Confirms:   confirmpgx.New(pool),
-		Mutations:  mutationpgx.New(pool),
+	return adapters{esi: esiClient, resolver: resolver, sso: ssoClient}, nil
+}
+
+type application struct {
+	host    *oauth.Host
+	oauth   *oauth.Server
+	tools   *eve.Tools
+	sweep   *sweep.Runner
+	observe *observe.Registry
+}
+
+func openApplication(cfg config, db *postgres.DB, logger log.Logger) (application, error) {
+	obs := observe.New()
+	repos, err := openRepositories(db.Pool())
+	if err != nil {
+		return application{}, err
+	}
+	clients, err := openAdapters(cfg, logger, obs)
+	if err != nil {
+		return application{}, err
+	}
+	host, err := oauth.NewHost(cfg.PublicURL, mcpPath, cfg.CallbackURL)
+	if err != nil {
+		return application{}, fmt.Errorf("open host: %w", err)
+	}
+	oauthServer, err := openOAuth(cfg, db, host, repos, clients, logger)
+	if err != nil {
+		return application{}, err
+	}
+	tools, err := eve.New(eve.Options{
+		ESI: clients.esi, Resolver: clients.resolver,
+		Confirms: repos.confirms, Mutations: repos.mutations, Logger: logger,
+	})
+	if err != nil {
+		return application{}, fmt.Errorf("open tools: %w", err)
+	}
+	runner, err := sweep.New(sweep.Options{
+		Lock:      repos.sweepLock,
+		Logins:    repos.logins,
+		Codes:     repos.codes,
+		Confirms:  repos.confirms,
+		Sessions:  repos.sessions,
+		Mutations: repos.mutations,
+		Clients:   repos.clients,
+		SSO:       clients.sso,
+		Logger:    logger,
+	})
+	if err != nil {
+		return application{}, fmt.Errorf("open sweep: %w", err)
+	}
+
+	return application{host: host, oauth: oauthServer, tools: tools, sweep: runner, observe: obs}, nil
+}
+
+func openOAuth(
+	cfg config, db *postgres.DB, host *oauth.Host, repos repositories, clients adapters, logger log.Logger,
+) (*oauth.Server, error) {
+	pool := db.Pool()
+	runtime, err := session.Open(session.Options{
+		SSO:        clients.sso,
+		Characters: repos.characters,
+		Sessions:   repos.sessions,
+		Codes:      repos.codes,
 		WithinTx: func(ctx context.Context, fn func(context.Context) error) error {
 			return postgres.WithinTx(ctx, pool, fn)
 		},
-		ESI:    esiClient,
-		SSO:    ssoClient,
 		Logger: logger,
-	}, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("open session: %w", err)
+	}
+	opts := oauthOptions(cfg)
+	opts.Host, opts.Runtime, opts.SSO, opts.Logger = host, runtime, clients.sso, logger
+	opts.Clients, opts.Logins, opts.Codes, opts.Sessions = repos.clients, repos.logins, repos.codes, repos.sessions
+	server, err := oauth.Open(opts)
+	if err != nil {
+		return nil, fmt.Errorf("open oauth: %w", err)
+	}
+
+	return server, nil
 }
 
+// oauthOptions is what the configuration decides of the OAuth server; openOAuth adds its dependencies.
 func oauthOptions(cfg config) oauth.Options {
 	return oauth.Options{
 		HMACKey:           cfg.hmacKey,
 		ExtraRedirects:    cfg.ExtraRedirects,
 		LoopbackRedirects: cfg.LoopbackRedirects,
+	}
+}
+
+func listen(cfg config, db *postgres.DB, app application, logger log.Logger) error {
+	h, err := httpsvc.New(httpsvc.Options{
+		OAuth:             app.oauth,
+		Host:              app.host,
+		Tools:             app.tools,
+		RegistryAuth:      cfg.RegistryAuth,
 		TrustConnectingIP: cfg.TrustConnectingIP,
-	}
-}
-
-func oauthHost(cfg config) oauth.Host {
-	return oauth.Host{
-		PublicURL:   cfg.PublicURL,
-		MCPPath:     "/mcp",
-		CallbackURL: cfg.CallbackURL,
-	}
-}
-
-type serveIn struct {
-	cfg     config
-	db      *postgres.DB
-	host    oauth.Host
-	oauth   *oauth.Server
-	logger  log.Logger
-	metrics http.Handler
-	observe httpsvc.Observer
-}
-
-func listen(in serveIn) error {
-	h, err := httpsvc.New(in.oauth, in.host, in.cfg.RegistryAuth, in.logger)
+		Logger:            logger,
+	})
 	if err != nil {
 		return fmt.Errorf("open http: %w", err)
 	}
 	if err := httpsvc.ListenAndServe(h, httpsvc.ListenOptions{
-		Listen:            in.cfg.Listen,
-		InternalListen:    in.cfg.InternalListen,
-		MCPPath:           in.host.MCPPath,
-		Version:           buildVersion(),
-		TrustConnectingIP: in.cfg.TrustConnectingIP,
-		Ready:             in.db.Ping,
-		Logger:            in.logger,
-		Metrics:           in.metrics,
-		Observe:           in.observe,
+		Listen:         cfg.Listen,
+		InternalListen: cfg.InternalListen,
+		Version:        buildVersion(),
+		Ready:          db.Ping,
+		Logger:         logger,
+		Metrics:        app.observe.Handler(),
+		Observe:        app.observe,
 	}); err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
@@ -216,6 +268,7 @@ func listen(in serveIn) error {
 }
 
 const (
+	mcpPath    = "/mcp"
 	minCLIArgs = 2
 	usage      = `eve-mcp — MCP server that exposes EVE Online accounts to LLM clients
 

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/truewebber/eve-online-mcp/internal/domain/sweeplock"
+
 	"github.com/truewebber/gopkg/log"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
@@ -29,11 +31,10 @@ var (
 	errClientsRequired   = errors.New("sweep: oauth client repository is required")
 	errSSORequired       = errors.New("sweep: SSO client is required")
 	errLoggerRequired    = errors.New("sweep: logger is required")
-	errPoolRequired      = errors.New("sweep: pool is required")
 )
 
 type Options struct {
-	Lock      Lock
+	Lock      sweeplock.Lock
 	Logins    loginstate.Repository
 	Codes     authcode.Repository
 	Confirms  confirm.Repository
@@ -45,7 +46,7 @@ type Options struct {
 }
 
 type Runner struct {
-	lock      Lock
+	lock      sweeplock.Lock
 	logins    loginstate.Repository
 	codes     authcode.Repository
 	confirms  confirm.Repository

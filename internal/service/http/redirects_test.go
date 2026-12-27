@@ -12,7 +12,6 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
-	"github.com/truewebber/eve-online-mcp/internal/domain/oauthclient"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 )
 
@@ -81,7 +80,6 @@ func TestListedHostedCallbackRegistersAndStartsASignIn(t *testing.T) {
 	s := startSignIn(t, claudeCallback)
 	s.clients.EXPECT().Upsert(gomock.Any(), gomock.Any()).Return(nil)
 	wantRegistered(t, s.mux, claudeCallback)
-	s.clients.EXPECT().Get(gomock.Any(), "client-1").Return(nil, oauthclient.ErrNotFound)
 	s.sso.EXPECT().PrepareLogin(gomock.Any()).Return(&sso.PreparedLogin{URL: eveLogin, State: eveState, Verifier: eveVerifier}, nil)
 	s.logins.EXPECT().Put(gomock.Any(), gomock.Any()).Return(nil)
 	rec := s.get(t, "/oauth/authorize", authorizeQuery(claudeCallback))
@@ -177,7 +175,7 @@ func TestLLMsTxtSaysWhatThisInstanceAcceptsAndNamesNoVendorItDoesNotList(t *test
 	if !strings.Contains(about, loopbackIsAllowed) || !strings.Contains(about, "  - "+chatGPTCallback) {
 		t.Fatalf("llms.txt says about redirects:\n%s", about)
 	}
-	for _, vendor := range []string{"claude.ai", "Cursor"} {
+	for _, vendor := range []string{"claude.ai", cursorName} {
 		if strings.Contains(about, vendor) {
 			t.Fatalf("llms.txt names %s, which this instance does not list:\n%s", vendor, about)
 		}

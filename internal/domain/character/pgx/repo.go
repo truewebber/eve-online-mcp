@@ -35,12 +35,14 @@ const (
 		WHERE character_id = $1 AND deleted_at IS NULL`
 )
 
-func New(pool *pgxpool.Pool) *Repo {
+var errPoolRequired = errors.New("character/pgx: pool is required")
+
+func New(pool *pgxpool.Pool) (*Repo, error) {
 	if pool == nil {
-		panic("character/pgx: pool is required")
+		return nil, errPoolRequired
 	}
 
-	return &Repo{pool: pool}
+	return &Repo{pool: pool}, nil
 }
 
 func (r *Repo) Upsert(ctx context.Context, c character.Character) error {

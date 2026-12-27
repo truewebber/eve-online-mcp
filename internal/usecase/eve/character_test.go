@@ -39,7 +39,7 @@ func TestSkillSubscriptionEmptyIsUnknown(t *testing.T) {
 func TestSkillQueueCarriesOmegaSubscription(t *testing.T) {
 	t.Parallel()
 	body := asMap(t, mustCall(t, func() (any, error) {
-		return eveCharacterSkillQueue(t.Context(), toolSession(t, newOverviewESI(sampleOverviewData()), false), empty{})
+		return eveCharacterSkillQueue(t.Context(), toolSession(t, newOverviewESI(sampleOverviewData()), false), NoArgs{})
 	}))
 	if body[fSubscription] != vOmega {
 		t.Fatalf("subscription %v", body[fSubscription])
@@ -54,7 +54,7 @@ func TestSkillQueueCarriesAlphaSubscription(t *testing.T) {
 	data := sampleOverviewData()
 	data.skills = overviewSkillsPayload(5, 1)
 	body := asMap(t, mustCall(t, func() (any, error) {
-		return eveCharacterSkillQueue(t.Context(), toolSession(t, newOverviewESI(data), false), empty{})
+		return eveCharacterSkillQueue(t.Context(), toolSession(t, newOverviewESI(data), false), NoArgs{})
 	}))
 	if body[fSubscription] != vAlpha {
 		t.Fatalf("subscription %v", body[fSubscription])
@@ -67,7 +67,7 @@ func TestSkillQueueKeepsQueueWhenSkillsFail(t *testing.T) {
 	paths := fixtureOverviewPaths()
 	client.byPath[paths.skills] = overviewBox{err: errInner}
 	body := asMap(t, mustCall(t, func() (any, error) {
-		return eveCharacterSkillQueue(t.Context(), toolSession(t, client, false), empty{})
+		return eveCharacterSkillQueue(t.Context(), toolSession(t, client, false), NoArgs{})
 	}))
 	if body[fSubscription] != nil {
 		t.Fatalf("subscription after skills error: %+v", body)
@@ -80,7 +80,7 @@ func TestSkillQueueKeepsQueueWhenSkillsFail(t *testing.T) {
 func TestCharacterSkillsReportsSubscription(t *testing.T) {
 	t.Parallel()
 	body := asMap(t, mustCall(t, func() (any, error) {
-		return eveCharacterSkills(t.Context(), toolSession(t, newOverviewESI(sampleOverviewData()), false), characterSkillsIn{})
+		return eveCharacterSkills(t.Context(), toolSession(t, newOverviewESI(sampleOverviewData()), false), CharacterSkillsIn{})
 	}))
 	if body[fSubscription] != vOmega {
 		t.Fatalf("subscription %v", body[fSubscription])

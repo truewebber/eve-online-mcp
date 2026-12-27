@@ -2,8 +2,6 @@ package oauth
 
 import (
 	"context"
-	"net/http"
-	"net/url"
 	"sync"
 	"testing"
 	"time"
@@ -41,7 +39,7 @@ type codesWithPutHeld struct {
 
 func holdPutOfCodes(t *testing.T, db *postgres.DB) codesWithPutHeld {
 	t.Helper()
-	stored := codes(db)
+	stored := codes(t, db)
 	released := make(chan struct{})
 	held := codesWithPutHeld{
 		repo:    mocks.NewMockAuthcodeRepository(gomock.NewController(t)),
@@ -99,7 +97,7 @@ func TestASignOutInTheMiddleOfACallbackWaitsAndThenSeesItsCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := logins(db).Put(ctx, loginstate.Login{
+	if err := logins(t, db).Put(ctx, loginstate.Login{
 		State: "eve-state", PKCEVerifier: "v", MCPClientID: "c", RedirectURI: redirect, CodeChallenge: pkceChallenge,
 	}); err != nil {
 		t.Fatal(err)
@@ -110,18 +108,18 @@ func TestASignOutInTheMiddleOfACallbackWaitsAndThenSeesItsCode(t *testing.T) {
 	s := testServerOver(t, db, ccp, held.repo)
 
 	type callbackResult struct {
-		redirect string
-		err      error
+		authorized Authorization
+		err        error
 	}
 	calledBack := make(chan callbackResult, 1)
 	go func() {
-		redirect, err := s.CompleteCallback(ctx, "eve-code", "eve-state")
-		calledBack <- callbackResult{redirect: redirect, err: err}
+		authorized, err := s.CompleteCallback(ctx, "eve-code", "eve-state")
+		calledBack <- callbackResult{authorized: authorized, err: err}
 	}()
 	<-held.reached
 	signedOut := make(chan error, 1)
 	go func() {
-		_, err := s.SessionFor(int(characterID), old.ID).Logout(ctx)
+		_, err := s.sessionFor(int(characterID), old.ID).Logout(ctx)
 		signedOut <- err
 	}()
 	waitUntilSignOutWaitsForCharacterLock(t, db, characterID, signedOut)
@@ -138,20 +136,15 @@ func TestASignOutInTheMiddleOfACallbackWaitsAndThenSeesItsCode(t *testing.T) {
 	if err := db.Pool().QueryRow(ctx, characterDeletedSQL, characterID).Scan(&deleted); err != nil || deleted {
 		t.Fatalf("character soft-deleted %v err %v", deleted, err)
 	}
-	to, err := url.Parse(parked.redirect)
-	if err != nil {
-		t.Fatal(err)
+	if parked.authorized.RedirectURI != redirect || parked.authorized.Code == "" {
+		t.Fatalf("authorized %+v", parked.authorized)
 	}
-	rec := postToken(ctx, s, url.Values{
-		paramGrantType:    {grantAuthCode},
-		paramCode:         {to.Query().Get(paramCode)},
-		paramCodeVerifier: {pkceVerifier},
-		paramRedirectURI:  {redirect},
-	})
-	if rec.Code != http.StatusOK {
-		t.Fatalf("exchange: %d %s", rec.Code, rec.Body.String())
+	if _, err := s.Exchange(ctx, CodeExchange{
+		Code: parked.authorized.Code, Verifier: pkceVerifier, RedirectURI: redirect,
+	}); err != nil {
+		t.Fatalf("exchange: %v", err)
 	}
-	if _, err := s.SessionFor(int(characterID), liveSID(t, db, characterID)).Character(ctx); err != nil {
+	if _, err := s.sessionFor(int(characterID), liveSID(t, db, characterID)).Character(ctx); err != nil {
 		t.Fatalf("the new session does not answer: %v", err)
 	}
 	var live string

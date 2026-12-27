@@ -1,56 +1,62 @@
 package oauth
 
 import (
+	"context"
 	"errors"
-	"net/http"
 
 	"github.com/truewebber/eve-online-mcp/internal/domain/authcode"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-func (s *Server) exchangeCode(w http.ResponseWriter, r *http.Request) {
-	code := r.Form.Get(paramCode)
-	verifier := r.Form.Get(paramCodeVerifier)
-	redirect := r.Form.Get(paramRedirectURI)
-	ac, err := s.codes.Get(r.Context(), code)
-	if errors.Is(err, authcode.ErrNotFound) {
-		http.Error(w, `{"error":"invalid_grant"}`, http.StatusBadRequest)
+type CodeExchange struct {
+	Code        string
+	Verifier    string
+	RedirectURI string
+	IP          string
+}
 
-		return
+func (s *Server) Exchange(ctx context.Context, in CodeExchange) (Tokens, error) {
+	ac, err := s.codes.Get(ctx, in.Code)
+	if errors.Is(err, authcode.ErrNotFound) {
+		return Tokens{}, ErrInvalidGrant
 	}
 	if err != nil {
-		s.writeOAuthError(w, err)
-
-		return
+		return Tokens{}, wrap("Exchange", err)
 	}
-	if redirect != "" && redirect != ac.RedirectURI {
-		http.Error(w, `{"error":"invalid_grant"}`, http.StatusBadRequest)
-
-		return
+	if in.RedirectURI != "" && in.RedirectURI != ac.RedirectURI {
+		return Tokens{}, ErrInvalidGrant
 	}
-	if !pkceOK(ac.CodeChallenge, verifier) {
-		http.Error(w, `{"error":"invalid_grant"}`, http.StatusBadRequest)
-
-		return
+	if !pkceOK(ac.CodeChallenge, in.Verifier) {
+		return Tokens{}, ErrInvalidGrant
 	}
-	opened, err := s.runtime.Redeem(r.Context(), session.ParkedGrant{
+	opened, err := s.runtime.Redeem(ctx, session.ParkedGrant{
 		Code:         ac.Value,
 		CharacterID:  ac.CharacterID,
 		RefreshToken: ac.RefreshToken,
 		Scopes:       ac.Scopes,
 		MCPClientID:  ac.MCPClientID,
-		ClientName:   s.clientName(r.Context(), ac.MCPClientID),
-		IP:           s.requestIP(r),
+		ClientName:   s.clientName(ctx, ac.MCPClientID),
+		IP:           in.IP,
 	})
 	if errors.Is(err, authcode.ErrNotFound) {
-		http.Error(w, `{"error":"invalid_grant"}`, http.StatusBadRequest)
-
-		return
+		return Tokens{}, ErrInvalidGrant
 	}
 	if err != nil {
-		s.writeOAuthError(w, err)
-
-		return
+		return Tokens{}, wrap("Exchange", err)
 	}
-	s.writeTokens(w, int(opened.CharacterID), opened.SessionID, opened.ValidTil)
+
+	return s.issueTokens(int(opened.CharacterID), opened.SessionID, opened.ValidTil)
+}
+
+func (s *Server) Refresh(ctx context.Context, refreshToken string) (Tokens, error) {
+	who, err := s.parseRefresh(refreshToken)
+	if err != nil {
+		return Tokens{}, ErrInvalidGrant
+	}
+	row, err := s.sessions.LiveByID(ctx, who.sessionID)
+	if err != nil || row.CharacterID != int64(who.characterID) {
+		return Tokens{}, ErrInvalidGrant
+	}
+
+	return s.issueTokens(who.characterID, who.sessionID, row.ValidTil)
 }

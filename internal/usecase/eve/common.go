@@ -1,9 +1,6 @@
 package eve
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"math"
@@ -15,129 +12,7 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/google/jsonschema-go/jsonschema"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
-
-func addTool[In any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, any]) {
-	schema, err := jsonschema.For[In](nil)
-	if err == nil {
-		patchBounds(schema)
-		t.InputSchema = schema
-	}
-	mcp.AddTool(s, t, h)
-}
-
-// effect is what a call to a tool that changes something can do; docs/TOOLS.md, Conventions, has the rules.
-type effect struct {
-	Destructive bool
-	OpenWorld   bool
-}
-
-// reading announces a tool that changes nothing in game or in the connection.
-func reading(t *mcp.Tool) *mcp.Tool {
-	t.Annotations = &mcp.ToolAnnotations{
-		Title: t.Title, ReadOnlyHint: true,
-		DestructiveHint: new(false), OpenWorldHint: new(false),
-	}
-
-	return t
-}
-
-// changing announces a tool whose call can change something.
-func changing(t *mcp.Tool, e effect) *mcp.Tool {
-	t.Annotations = &mcp.ToolAnnotations{
-		Title: t.Title, ReadOnlyHint: false,
-		DestructiveHint: new(e.Destructive), OpenWorldHint: new(e.OpenWorld),
-	}
-
-	return t
-}
-
-func sessionTool[In any](fn func(context.Context, *session.Session, In) (any, error)) mcp.ToolHandlerFor[In, any] {
-	return func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
-		return Call(ctx, func(a *session.Session) (any, error) {
-			return fn(ctx, a, in)
-		})
-	}
-}
-
-func patchBounds(schema *jsonschema.Schema) {
-	if schema == nil {
-		return
-	}
-	for name, prop := range schema.Properties {
-		if prop == nil {
-			continue
-		}
-		switch name {
-		case "limit":
-			prop.Minimum, prop.Maximum = new(1.0), new(argLimitMax)
-		case fItems:
-			prop.Minimum, prop.Maximum = new(1.0), new(argItemsMax)
-		case fDivision:
-			prop.Minimum, prop.Maximum = new(1.0), new(argDivisionMax)
-		case fPriceBandPct:
-			prop.Minimum, prop.Maximum = new(0.0), new(float64(maxPriceBandPct))
-		case "history_days":
-			prop.Minimum, prop.Maximum = new(0.0), new(argHistoryDays)
-		case fApprovedCost, "min_value":
-			prop.Minimum = new(0.0)
-		case fStanding:
-			prop.Minimum, prop.Maximum = new(argStandingMin), new(argStandingMax)
-		case fFromEvent, fEventID, fMailID, fFittingID, fPage, fLastMailID, fQuantity:
-			prop.Minimum = new(1.0)
-		case fOffset:
-			prop.Minimum = new(0.0)
-		}
-	}
-}
-
-type empty struct{}
-
-func Result(v any) (*mcp.CallToolResult, any, error) {
-	raw, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return nil, nil, wrap("Result", err)
-	}
-
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(raw)}}}, nil, nil
-}
-
-func Call(ctx context.Context, fn func(*session.Session) (any, error)) (*mcp.CallToolResult, any, error) {
-	a, err := session.From(ctx)
-	if err != nil {
-		return Handle(err)
-	}
-	v, err := fn(a)
-	if err != nil {
-		a.Logger.Error("eve: tool", "err", err, "character", a.CharacterID)
-
-		return Handle(err)
-	}
-
-	return Result(v)
-}
-
-func Handle(err error) (*mcp.CallToolResult, any, error) {
-	out := session.MapError(err)
-	out[fError] = toolSentence(err)
-	if names := unresolvedNames(err); len(names) > 0 {
-		out["names"] = names
-	}
-	if v, ok := errors.AsType[ValidationError](err); ok {
-		out["field"] = v.Field
-	}
-	if charge, ok := errors.AsType[CSPAExceedsError](err); ok {
-		out["priced_cspa_cost_isk"] = charge.Cost
-		out[fApprovedCost] = charge.Approved
-		out["shortfall_isk"] = charge.Cost - float64(charge.Approved)
-	}
-
-	return Result(out)
-}
 
 func esiPath(elem ...any) esi.Route {
 	return esi.Path(elem...)

@@ -37,7 +37,7 @@ func openRepo(t *testing.T) *Repo {
 		t.Fatal(err)
 	}
 
-	return New(db.Pool())
+	return pgtest.Repo(t, New, db.Pool())
 }
 
 func appendOK(t *testing.T, repo *Repo, summary string) {
@@ -183,5 +183,12 @@ func TestHoldSerializesFifthMail(t *testing.T) {
 	n, err := repo.CountMailCap(ctx, characterID)
 	if err != nil || n != 5 {
 		t.Fatalf("after %d %v", n, err)
+	}
+}
+
+func TestNewRefusesNoPool(t *testing.T) {
+	t.Parallel()
+	if repo, err := New(nil); !errors.Is(err, errPoolRequired) || repo != nil {
+		t.Fatalf("repo %v err %v", repo, err)
 	}
 }

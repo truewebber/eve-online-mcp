@@ -4,32 +4,52 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
+
 	"github.com/truewebber/gopkg/log"
 
 	"github.com/truewebber/eve-online-mcp/internal/usecase/oauth"
 )
 
-const githubRepoURL = "https://github.com/truewebber/eve-online-mcp"
+const (
+	githubHost     = "github.com"
+	githubRepoPath = "/truewebber/eve-online-mcp"
+)
 
-type API struct {
-	OAuth        *oauth.Server
-	Host         oauth.Host
-	RegistryAuth []string
-	Logger       log.Logger
+type Options struct {
+	OAuth             *oauth.Server
+	Host              *oauth.Host
+	Tools             *eve.Tools
+	RegistryAuth      []string
+	TrustConnectingIP bool
+	Logger            log.Logger
 }
 
-func New(oauthServer *oauth.Server, host oauth.Host, registryAuth []string, logger log.Logger) (*API, error) {
-	if oauthServer == nil {
+type API struct {
+	oauth             *oauth.Server
+	host              *oauth.Host
+	tools             *eve.Tools
+	registryAuth      []string
+	trustConnectingIP bool
+	logger            log.Logger
+}
+
+func New(opts Options) (*API, error) {
+	switch {
+	case opts.OAuth == nil:
 		return nil, errOAuthRequired
-	}
-	if host.PublicURL == "" || host.MCPPath == "" || host.CallbackURL == "" {
+	case opts.Host == nil:
 		return nil, errHostRequired
-	}
-	if logger == nil {
+	case opts.Tools == nil:
+		return nil, errToolsRequired
+	case opts.Logger == nil:
 		return nil, errLoggerRequired
 	}
 
-	return &API{OAuth: oauthServer, Host: host, RegistryAuth: registryAuth, Logger: logger}, nil
+	return &API{
+		oauth: opts.OAuth, host: opts.Host, tools: opts.Tools, registryAuth: opts.RegistryAuth,
+		trustConnectingIP: opts.TrustConnectingIP, logger: opts.Logger,
+	}, nil
 }
 
 func (h *API) Mount(mux ServeMux) {
@@ -49,7 +69,7 @@ func (h *API) GetIndex(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *API) GetAuthLogin(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, h.Host.URL("oauth", "authorize"), http.StatusFound)
+	http.Redirect(w, r, h.host.URL("oauth", "authorize"), http.StatusFound)
 }
 
 func (h *API) GetAuthCallback(w http.ResponseWriter, r *http.Request, _ GetAuthCallbackParams) {
@@ -66,33 +86,25 @@ func (h *API) GetAuthCallback(w http.ResponseWriter, r *http.Request, _ GetAuthC
 
 		return
 	}
-	toClient, err := h.OAuth.CompleteCallback(r.Context(), code, state)
+	granted, err := h.oauth.CompleteCallback(r.Context(), code, state)
 	if err != nil {
 		h.writeErr(w, r, err)
 
 		return
 	}
-	http.Redirect(w, r, toClient, http.StatusFound) //nolint:gosec // G710: the target is the redirect_uri stored at authorize, after the allow-list
+	h.answerClient(w, r, oauth.Pending{RedirectURI: granted.RedirectURI, State: granted.State}, paramCode, granted.Code)
 }
 
-func (h *API) GetProtectedResourceMetadata(w http.ResponseWriter, r *http.Request) {
-	h.OAuth.ProtectedResourceHandler().ServeHTTP(w, r)
-}
+// answerClient sends the browser to the client's redirect_uri, which passed the allow-list at authorize.
+func (h *API) answerClient(w http.ResponseWriter, r *http.Request, to oauth.Pending, key, value string) {
+	loc, err := h.authResponse(to.RedirectURI, to.State, key, value)
+	if err != nil {
+		h.logPage(pageGeneric, err)
+		writePage(w, pageGeneric, "")
 
-func (h *API) GetAuthorizationServerMetadata(w http.ResponseWriter, r *http.Request) {
-	h.OAuth.ServeASMeta(w, r)
-}
-
-func (h *API) PostOAuthRegister(w http.ResponseWriter, r *http.Request) {
-	h.OAuth.ServeRegister(w, r)
-}
-
-func (h *API) GetOAuthAuthorize(w http.ResponseWriter, r *http.Request, _ GetOAuthAuthorizeParams) {
-	h.OAuth.ServeAuthorize(w, r)
-}
-
-func (h *API) PostOAuthToken(w http.ResponseWriter, r *http.Request) {
-	h.OAuth.ServeToken(w, r)
+		return
+	}
+	http.Redirect(w, r, loc, http.StatusFound)
 }
 
 func (h *API) bindError(w http.ResponseWriter, _ *http.Request, err error) {
@@ -103,10 +115,14 @@ func (h *API) bindError(w http.ResponseWriter, _ *http.Request, err error) {
 // refuse passes CCP's refusal on to the client that started the sign-in,
 // or shows the page when no login record says who that was.
 func (h *API) refuse(w http.ResponseWriter, r *http.Request, state, ccpError string) {
-	back, err := h.OAuth.RefuseCallback(r.Context(), state, ccpError)
+	pending, err := h.oauth.RefuseCallback(r.Context(), state)
 	switch {
 	case err == nil:
-		http.Redirect(w, r, back, http.StatusFound) //nolint:gosec // G710: the target is the redirect_uri stored at authorize, after the allow-list
+		code := codeServerError
+		if ccpError == codeAccessDenied {
+			code = codeAccessDenied
+		}
+		h.answerClient(w, r, pending, paramError, code)
 	case errors.Is(err, oauth.ErrUnknownLogin):
 		writePage(w, pageRefused, "")
 	default:
@@ -125,9 +141,11 @@ func (h *API) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 		h.logPage(entry, err)
 	}
 	if back, ok := errors.AsType[oauth.ReturnError](err); ok {
-		http.Redirect(w, r, back.Location, http.StatusFound)
+		if loc, buildErr := h.authResponse(back.RedirectURI, back.State, paramError, authErrorCode(err)); buildErr == nil {
+			http.Redirect(w, r, loc, http.StatusFound)
 
-		return
+			return
+		}
 	}
 	if isShort {
 		shortGrant(w, short.Missing)
@@ -140,9 +158,9 @@ func (h *API) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 func (h *API) logPage(entry pageErr, err error, extra ...any) {
 	args := append([]any{"err", err, "title", entry.title}, extra...)
 	if entry.status >= http.StatusInternalServerError {
-		h.Logger.Error("http: callback", args...)
+		h.logger.Error("http: callback", args...)
 
 		return
 	}
-	h.Logger.Info("http: callback", args...)
+	h.logger.Info("http: callback", args...)
 }

@@ -9,9 +9,6 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func hangarDivision(flag string) (int, bool) {
@@ -84,7 +81,7 @@ func esiRole(name string) bool {
 	return ok
 }
 
-type corpAssetsListIn struct {
+type CorpAssetsListIn struct {
 	Location       string  `json:"location,omitempty"        jsonschema:"Case-insensitive substring of a station or structure name. A trade hub's short name such as 'Jita 4-4' means exactly that station."`
 	MinValue       float64 `json:"min_value,omitempty"       jsonschema:"Hide locations holding less than this many ISK."`
 	Limit          int     `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
@@ -93,20 +90,20 @@ type corpAssetsListIn struct {
 	ResponseFormat string  `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type corpAssetsFindIn struct {
+type CorpAssetsFindIn struct {
 	Name           string `json:"name"                      jsonschema:"Case-insensitive substring of the item type name."`
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	Offset         int    `json:"offset,omitempty"          jsonschema:"Skip this many rows of the result before returning any. The result carries the total, so this is how you continue a long list."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type corpBlueprintsIn struct {
+type CorpBlueprintsIn struct {
 	Page           int    `json:"page,omitempty"            jsonschema:"Which page of results to fetch, starting at 1. The result says which page it is and how many exist. Only reach for page 2 if the user asked for more than page 1 showed."`
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type corpWalletIn struct {
+type CorpWalletIn struct {
 	Kind           string `json:"kind,omitempty"            jsonschema:"balances (default), journal, transactions, or both."`
 	Division       int    `json:"division,omitempty"        jsonschema:"Corporation wallet division, 1 through 7. Division 1 is the master wallet. Named divisions (if this character is a Director) come back from eve_corp_overview."`
 	RefType        string `json:"ref_type,omitempty"        jsonschema:"Journal only: keep just one reason code."`
@@ -115,113 +112,50 @@ type corpWalletIn struct {
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type corpIndustryJobsIn struct {
+type CorpIndustryJobsIn struct {
 	IncludeCompleted *bool  `json:"include_completed,omitempty" jsonschema:"Also return jobs that already delivered."`
 	Page             int    `json:"page,omitempty"              jsonschema:"Which page of results to fetch, starting at 1. The result says which page it is and how many exist. Only reach for page 2 if the user asked for more than page 1 showed."`
 	Limit            int    `json:"limit,omitempty"             jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat   string `json:"response_format,omitempty"   jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type corpMiningIn struct {
+type CorpMiningIn struct {
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	Offset         int    `json:"offset,omitempty"          jsonschema:"Skip this many rows of the result before returning any. The result carries the total, so this is how you continue a long list."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type corpOrdersIn struct {
+type CorpOrdersIn struct {
 	Page           int    `json:"page,omitempty"            jsonschema:"Which page of results to fetch, starting at 1. The result says which page it is and how many exist. Only reach for page 2 if the user asked for more than page 1 showed."`
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type corpContractsIn struct {
+type CorpContractsIn struct {
 	OutstandingOnly *bool  `json:"outstanding_only,omitempty" jsonschema:"Only contracts still awaiting action. Default true."`
 	Page            int    `json:"page,omitempty"             jsonschema:"Which page of results to fetch, starting at 1. The result says which page it is and how many exist. Only reach for page 2 if the user asked for more than page 1 showed."`
 	Limit           int    `json:"limit,omitempty"            jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat  string `json:"response_format,omitempty"  jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type corpKillmailsIn struct {
+type CorpKillmailsIn struct {
 	Page           int    `json:"page,omitempty"            jsonschema:"Which page of results to fetch, starting at 1. The result says which page it is and how many exist. Only reach for page 2 if the user asked for more than page 1 showed."`
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type corpStructuresIn struct {
+type CorpStructuresIn struct {
 	Page           int    `json:"page,omitempty"            jsonschema:"Which page of results to fetch, starting at 1. The result says which page it is and how many exist. Only reach for page 2 if the user asked for more than page 1 showed."`
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type corpMembersIn struct {
+type CorpMembersIn struct {
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-func registerCorp(s *mcp.Server) {
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_corp_overview",
-		Title:       "Corporation overview",
-		Description: "The corporation this character is in: ticker, wallets, roles, what you can read.\n\nThe right first call before any other eve_corp_* tool. Location-specific roles do not unlock ESI.\n\nReturns: corporation, ticker, alliance, member_count, ceo, tax_pct, roles, wallets[], available_tools[].",
-	}), sessionTool(eveCorpOverview))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_corp_assets_list",
-		Title:       "Corporation assets",
-		Description: "Corporation assets grouped by station or structure, with an ISK estimate. Needs the Director role. Large corps are truncated after 80 ESI pages.",
-	}), sessionTool(eveCorpAssetsList))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_corp_assets_find",
-		Title:       "Find corporation assets",
-		Description: "Locate a specific item across every corp hangar, container and ship hold. Needs the Director role. Same search as eve_assets_find, but against the shared hangar — personal assets stay on that tool.",
-	}), sessionTool(eveCorpAssetsFind))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_corp_blueprints",
-		Title:       "Corporation blueprints",
-		Description: "Corporation blueprints with material/time efficiency and remaining runs. Needs the Director role. Personal BPOs stay on eve_assets_blueprints.",
-	}), sessionTool(eveCorpBlueprints))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_corp_wallet",
-		Title:       "Corporation wallet",
-		Description: "Corporation ISK: the seven wallet divisions, plus journal and market trades. Needs Accountant or Junior_Accountant. Personal wallet stays on eve_wallet_history.",
-	}), sessionTool(eveCorpWallet))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_corp_industry_jobs",
-		Title:       "Corporation industry jobs",
-		Description: "Corporation manufacturing, research, invention and reaction jobs. Needs Factory_Manager. Each row names the installer. Personal jobs stay on eve_industry_jobs.",
-	}), sessionTool(eveCorpIndustryJobs))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_corp_mining",
-		Title:       "Corporation mining",
-		Description: "Corporation moon-mining ledger and extraction timers. Accountant unlocks the observer ledger; Station_Manager unlocks extraction timers.",
-	}), sessionTool(eveCorpMining))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_corp_orders",
-		Title:       "Corporation orders",
-		Description: "The corporation's open buy and sell orders. Needs Accountant or Trader. Personal market orders stay on eve_market_orders.",
-	}), sessionTool(eveCorpOrders))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_corp_contracts",
-		Title:       "Corporation contracts",
-		Description: "Contracts issued by or assigned to the corporation. Any member with the corporation-contracts scope can read them. Use outstanding_only to hide finished ones.",
-	}), sessionTool(eveCorpContracts))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_corp_killmails",
-		Title:       "Corporation killmails",
-		Description: "Recent kills and losses involving this corporation. Needs the Director role. Personal killmails stay on eve_social_killmails.",
-	}), sessionTool(eveCorpKillmails))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_corp_structures",
-		Title:       "Corporation structures",
-		Description: "Upwell structures this corporation owns: fuel, state and services. Needs Station_Manager. fuel_expires_in is the one to watch.",
-	}), sessionTool(eveCorpStructures))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_corp_members",
-		Title:       "Corporation members",
-		Description: "Current corporation members, alphabetically. Any member can read the roster. detailed adds ESI roles when this character is a Director.",
-	}), sessionTool(eveCorpMembers))
-}
-
-func eveCorpOverview(ctx context.Context, a *session.Session, _ empty) (any, error) {
+func eveCorpOverview(ctx context.Context, a *actor, _ NoArgs) (any, error) {
 	corp, err := a.ResolveCorporation(ctx)
 	if err != nil {
 		return nil, wrap("eveCorpOverview", err)
@@ -245,7 +179,7 @@ func eveCorpOverview(ctx context.Context, a *session.Session, _ empty) (any, err
 	return keepEmpty(out, fRoles, "available_tools"), nil
 }
 
-func corpOverviewIdentity(ctx context.Context, a *session.Session, corp *session.Corporation) (map[string]any, error) {
+func corpOverviewIdentity(ctx context.Context, a *actor, corp *corporation) (map[string]any, error) {
 	public := corp.Public
 	ids := idsFrom(public["alliance_id"], public["ceo_id"])
 	n, err := a.Resolver.Names(ctx, ids, &corp.Character.CharacterID)
@@ -280,7 +214,7 @@ func corpOverviewAttachDivisions(out map[string]any, divs map[string]map[int]str
 	out["hangar_divisions"] = hdiv
 }
 
-func corpOverviewAttachWallets(ctx context.Context, a *session.Session, corp *session.Corporation, divs map[string]map[int]string, out map[string]any) {
+func corpOverviewAttachWallets(ctx context.Context, a *actor, corp *corporation, divs map[string]map[int]string, out map[string]any) {
 	if !corpCan(corp, fWallets, fWallets) {
 		return
 	}
@@ -297,7 +231,7 @@ func corpOverviewAttachWallets(ctx context.Context, a *session.Session, corp *se
 	out[fDataAge] = wallets.StaleNote()
 }
 
-func corpOverviewNextStep(a *session.Session, corp *session.Corporation, out map[string]any) {
+func corpOverviewNextStep(a *actor, corp *corporation, out map[string]any) {
 	var missing []string
 	for _, sc := range write.CorpReadScopes() {
 		if !a.HasGranted(corp.Character.Scopes, sc) {
@@ -311,7 +245,7 @@ func corpOverviewNextStep(a *session.Session, corp *session.Corporation, out map
 	}
 }
 
-func openCorp(ctx context.Context, a *session.Session, scopeKey, roleKey, what string) (*session.Corporation, error) {
+func openCorp(ctx context.Context, a *actor, scopeKey, roleKey, what string) (*corporation, error) {
 	corp, err := a.ResolveCorporation(ctx)
 	if err != nil {
 		return nil, wrap("openCorp", err)
@@ -332,7 +266,7 @@ func openCorp(ctx context.Context, a *session.Session, scopeKey, roleKey, what s
 	return corp, nil
 }
 
-func who(corp *session.Corporation) map[string]any {
+func who(corp *corporation) map[string]any {
 	var ticker any
 	if corp.Ticker != "" {
 		ticker = corp.Ticker
@@ -341,13 +275,13 @@ func who(corp *session.Corporation) map[string]any {
 	return map[string]any{fCharacter: corp.Character.CharacterName, fCorporation: corp.CorporationName, "ticker": ticker}
 }
 
-func corpCan(corp *session.Corporation, scopeKey, roleKey string) bool {
+func corpCan(corp *corporation, scopeKey, roleKey string) bool {
 	have := slices.Contains(corp.Character.Scopes, corpScope(scopeKey))
 
 	return have && corp.HasRole(corpRole(roleKey)...)
 }
 
-func rolesForDisplay(corp *session.Corporation) map[string]any {
+func rolesForDisplay(corp *corporation) map[string]any {
 	if _, ok := corp.Roles[roleDirector]; ok {
 		return map[string]any{
 			fRoles:      []string{roleDirector},
@@ -390,7 +324,7 @@ func rolesForDisplay(corp *session.Corporation) map[string]any {
 	return out
 }
 
-func availableCorpTools(corp *session.Corporation) []string {
+func availableCorpTools(corp *corporation) []string {
 	catalog := []struct{ name, scope, role string }{
 		{"eve_corp_assets_list", fAssets, fAssets},
 		{"eve_corp_assets_find", fAssets, fAssets},
@@ -424,7 +358,7 @@ func availableCorpTools(corp *session.Corporation) []string {
 	return out
 }
 
-func corpDivisions(ctx context.Context, a *session.Session, corp *session.Corporation) map[string]map[int]string {
+func corpDivisions(ctx context.Context, a *actor, corp *corporation) map[string]map[int]string {
 	empty := map[string]map[int]string{fWallet: {}, fHangar: {}}
 	if !corpCan(corp, "divisions", "divisions") {
 		return empty

@@ -1,4 +1,4 @@
-package oauth
+package httpsvc
 
 import (
 	"net/http"
@@ -9,10 +9,10 @@ func TestClientIPTrustsCFOnlyWhenAsked(t *testing.T) {
 	t.Parallel()
 	r := &http.Request{RemoteAddr: "127.0.0.1:54321", Header: http.Header{}}
 	r.Header.Set(headerConnectingIP, "203.0.113.9")
-	if got := ClientIP(r, true); got != "203.0.113.9" {
+	if got := clientIP(r, true); got != "203.0.113.9" {
 		t.Fatalf("trusted %q", got)
 	}
-	if got := ClientIP(r, false); got != "127.0.0.1" {
+	if got := clientIP(r, false); got != "127.0.0.1" {
 		t.Fatalf("socket %q", got)
 	}
 }
@@ -20,7 +20,7 @@ func TestClientIPTrustsCFOnlyWhenAsked(t *testing.T) {
 func TestClientIPFallsBackToSocket(t *testing.T) {
 	t.Parallel()
 	r := &http.Request{RemoteAddr: "198.51.100.4:9"}
-	if got := ClientIP(r, true); got != "198.51.100.4" {
+	if got := clientIP(r, true); got != "198.51.100.4" {
 		t.Fatalf("got %q", got)
 	}
 }

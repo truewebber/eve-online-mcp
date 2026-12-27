@@ -68,7 +68,7 @@ func connectMCP(t *testing.T, register bool, opts *sdkmcp.ClientOptions) *sdkmcp
 	t.Helper()
 	server := sdkmcp.NewServer(&sdkmcp.Implementation{Name: "eve-online", Version: testImpl}, ServerOptions())
 	if register {
-		Register(server)
+		Register(server, testTools(t))
 	}
 	serverSide, clientSide := sdkmcp.NewInMemoryTransports()
 	session, err := server.Connect(t.Context(), serverSide, nil)

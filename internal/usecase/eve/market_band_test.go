@@ -28,7 +28,7 @@ func bookWithTails() []bookOrder {
 func TestAWalkStopsAtTheBand(t *testing.T) {
 	t.Parallel()
 	book := forgeBook{orders: bookWithTails()}
-	out := priceOf(t, book.session(t), marketPriceIn{Item: itemDrake, Quantity: new(500)})
+	out := priceOf(t, book.session(t), MarketPriceIn{Item: itemDrake, Quantity: new(500)})
 	assertDepthSide(t, out, keySellNow, depthWant{filled: 77, shortfall: 423, total: 3498.84, average: 45.44, worst: 42.12, orders: 3}, false)
 	assertDepthSide(t, out, keyBuyNow, depthWant{filled: 35, shortfall: 465, total: 3650, average: 104.29, worst: 110, orders: 3}, false)
 	if j.Int(out[fPriceBandPct]) != defaultPriceBandPct {
@@ -45,7 +45,7 @@ func TestAWalkStopsAtTheBand(t *testing.T) {
 func TestTheVolumesCountTheBandAndTheRestIsNamed(t *testing.T) {
 	t.Parallel()
 	book := forgeBook{orders: bookWithTails()}
-	out := priceOf(t, book.session(t), marketPriceIn{Item: itemDrake})
+	out := priceOf(t, book.session(t), MarketPriceIn{Item: itemDrake})
 	assertSide(t, out, keyBestBuy, 46.80)
 	assertSide(t, out, keyBestSell, 100)
 	if j.Int(out[keyWanted]) != 77 || j.Int(out[keyOnSale]) != 35 {
@@ -90,7 +90,7 @@ func TestTheBandIsAsWideAsAsked(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			book := forgeBook{orders: bookWithTails()}
-			out := priceOf(t, book.session(t), marketPriceIn{Item: itemDrake, Quantity: new(500), PriceBandPct: &c.bandPct})
+			out := priceOf(t, book.session(t), MarketPriceIn{Item: itemDrake, Quantity: new(500), PriceBandPct: &c.bandPct})
 			assertDepthSide(t, out, keySellNow, c.sellNow, false)
 			assertDepthSide(t, out, keyBuyNow, c.buyNow, false)
 			assertBeyond(t, out, c.sellBeyond, c.buyBeyond)
@@ -111,7 +111,7 @@ func TestAnOrderOnTheBoundaryIsInTheBandAtAnyPrice(t *testing.T) {
 		{jitaAsk(1.20, 100), jitaAsk(1.32, 50)},
 	} {
 		book := forgeBook{orders: pair[:]}
-		out := priceOf(t, book.session(t), marketPriceIn{Item: itemTritanium})
+		out := priceOf(t, book.session(t), MarketPriceIn{Item: itemTritanium})
 		if j.Int(out[keyWanted])+j.Int(out[keyOnSale]) != 150 {
 			t.Fatalf("best %v, boundary %v: volumes %v and %v", pair[0].price, pair[1].price, out[keyWanted], out[keyOnSale])
 		}
@@ -122,7 +122,7 @@ func TestAnOrderOnTheBoundaryIsInTheBandAtAnyPrice(t *testing.T) {
 func TestABookWithNothingBeyondTheBandSaysNothingOfIt(t *testing.T) {
 	t.Parallel()
 	book := forgeBook{orders: []bookOrder{jitaBid(3.80, 500), jitaBid(3.50, 500), jitaAsk(4.00, 500), jitaAsk(4.40, 500)}}
-	out := priceOf(t, book.session(t), marketPriceIn{Item: itemTritanium})
+	out := priceOf(t, book.session(t), MarketPriceIn{Item: itemTritanium})
 	assertBeyond(t, out, outside{}, outside{})
 	if band, has := out[fPriceBandPct]; !has || j.Int(band) != defaultPriceBandPct {
 		t.Fatalf("price_band_pct %v", band)
@@ -135,7 +135,7 @@ func TestABookWithNothingBeyondTheBandSaysNothingOfIt(t *testing.T) {
 func TestAQuantityTheBandCoversNeedsNoNote(t *testing.T) {
 	t.Parallel()
 	book := forgeBook{orders: bookWithTails()}
-	out := priceOf(t, book.session(t), marketPriceIn{Item: itemDrake, Quantity: new(30)})
+	out := priceOf(t, book.session(t), MarketPriceIn{Item: itemDrake, Quantity: new(30)})
 	assertDepthSide(t, out, keySellNow, depthWant{filled: 30, total: 1404, average: 46.80, worst: 46.80, orders: 1}, false)
 	assertDepthSide(t, out, keyBuyNow, depthWant{filled: 30, total: 3100, average: 103.33, worst: 105, orders: 2}, false)
 	if note := j.Str(out[fNote]); note != "" {
@@ -150,7 +150,7 @@ func TestTheBandIsMeasuredFromTheBestOrderThatCounts(t *testing.T) {
 	t.Parallel()
 	elsewhere := bookOrder{buy: true, price: 50.00, volume: 1000, minVolume: 1, location: esitest.JitaMoon5Station, system: esitest.JitaSystem, reach: rangeStation}
 	book := forgeBook{orders: append(bookWithTails(), elsewhere)}
-	out := priceOf(t, book.session(t), marketPriceIn{Item: itemDrake})
+	out := priceOf(t, book.session(t), MarketPriceIn{Item: itemDrake})
 	assertSide(t, out, keyBestBuy, 46.80)
 	if j.Int(out[keyWanted]) != 77 {
 		t.Fatalf("buy_volume_wanted %v", out[keyWanted])
@@ -168,7 +168,7 @@ func TestAMinimumVolumeIsRespectedInsideTheBand(t *testing.T) {
 		jitaBid(3.80, 300),
 		jitaBid(1.00, 90_000),
 	}}
-	out := priceOf(t, book.session(t), marketPriceIn{Item: itemTritanium, Quantity: new(1000)})
+	out := priceOf(t, book.session(t), MarketPriceIn{Item: itemTritanium, Quantity: new(1000)})
 	assertDepthSide(t, out, keySellNow, depthWant{filled: 900, shortfall: 100, total: 3480, average: 3.87, worst: 3.80, orders: 2}, false)
 	assertBeyond(t, out, outside{}, outside{units: 90_000, next: 1})
 }
@@ -176,7 +176,7 @@ func TestAMinimumVolumeIsRespectedInsideTheBand(t *testing.T) {
 func TestABandOutsideZeroToAHundredIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, bandPct := range []int{-1, 101} {
-		_, err := eveMarketPrice(t.Context(), fixtureSession(t), marketPriceIn{Item: itemTritanium, PriceBandPct: &bandPct})
+		_, err := eveMarketPrice(t.Context(), fixtureSession(t), MarketPriceIn{Item: itemTritanium, PriceBandPct: &bandPct})
 		var refused ValidationError
 		if !errors.As(err, &refused) || refused.Field != fPriceBandPct {
 			t.Fatalf("price_band_pct %d: err %v", bandPct, err)

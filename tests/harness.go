@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
+
 	"go.uber.org/mock/gomock"
 
 	"github.com/truewebber/gopkg/log"
@@ -38,7 +40,6 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/postgres"
 	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
 	httpsvc "github.com/truewebber/eve-online-mcp/internal/service/http"
-	svcmcp "github.com/truewebber/eve-online-mcp/internal/service/mcp"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/oauth"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 
@@ -111,22 +112,20 @@ func openEnv(t *testing.T) *env {
 	httpClient := &nhttp.Client{Transport: sent}
 	hs := httptest.NewUnstartedServer(nhttp.NotFoundHandler())
 	baseURL := url.URL{Scheme: "http", Host: hs.Listener.Addr().String()}
-	host := oauth.Host{
-		PublicURL:   baseURL.String(),
-		MCPPath:     "/mcp",
-		CallbackURL: baseURL.JoinPath("auth", "callback").String(),
+	host, err := oauth.NewHost(baseURL.String(), "/mcp", baseURL.JoinPath("auth", "callback").String())
+	if err != nil {
+		t.Fatal(err)
 	}
 	server := wire(t, wireIn{
 		db: db, host: host, httpClient: httpClient, logger: logger,
-		sso:   fixtureSSO(t, host, httpClient, logger),
-		oauth: oauth.Options{HMACKey: []byte(testHMACKey)},
+		sso: fixtureSSO(t, host, httpClient, logger),
 	})
-	seeded := seedCharacter(t, server.runtime)
+	seeded := seedCharacter(t, server)
 	token, err := server.oauth.IssueAccess(seeded.characterID, seeded.sessionID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	hs.Config.Handler = mcpMux(t, server.oauth, host, logger)
+	hs.Config.Handler = mcpMux(t, server, logger)
 	hs.Start()
 	t.Cleanup(hs.Close)
 	sess := connect(t, endpoint(t, hs, "/mcp").String(), token)
@@ -162,17 +161,20 @@ func openThrowaway(t *testing.T, logger log.Logger) *postgres.DB {
 }
 
 type wireIn struct {
-	db         *postgres.DB
-	host       oauth.Host
-	httpClient *nhttp.Client
-	logger     log.Logger
-	sso        sso.Client
-	oauth      oauth.Options
+	db                *postgres.DB
+	host              *oauth.Host
+	httpClient        *nhttp.Client
+	logger            log.Logger
+	sso               sso.Client
+	loopbackRedirects bool
 }
 
 type wired struct {
-	runtime *session.Session
-	oauth   *oauth.Server
+	host       *oauth.Host
+	oauth      *oauth.Server
+	tools      *eve.Tools
+	characters character.Repository
+	sessions   dbsession.Repository
 }
 
 func wire(t *testing.T, in wireIn) wired {
@@ -187,37 +189,59 @@ func wire(t *testing.T, in wireIn) wired {
 	if err != nil {
 		t.Fatal(err)
 	}
+	resolver, err := esihttp.NewResolver(esiClient, in.logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	characters := pgtest.Repo(t, characterpgx.New, pool)
+	sessions := pgtest.Repo(t, sessionpgx.New, pool)
+	codes := pgtest.Repo(t, authcodepgx.New, pool)
 	runtime, err := session.Open(session.Options{
-		Characters: characterpgx.New(pool),
-		Sessions:   sessionpgx.New(pool),
-		Clients:    oauthclientpgx.New(pool),
-		Logins:     loginstatepgx.New(pool),
-		Codes:      authcodepgx.New(pool),
-		Confirms:   confirmpgx.New(pool),
-		Mutations:  mutationpgx.New(pool),
+		SSO:        in.sso,
+		Characters: characters,
+		Sessions:   sessions,
+		Codes:      codes,
 		WithinTx: func(ctx context.Context, fn func(context.Context) error) error {
 			return postgres.WithinTx(ctx, pool, fn)
 		},
-		ESI:    esiClient,
-		SSO:    in.sso,
 		Logger: in.logger,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	oauthServer, err := oauth.Open(in.host, runtime, in.oauth, in.logger)
+	oauthServer, err := oauth.Open(oauth.Options{
+		Host:              in.host,
+		HMACKey:           []byte(testHMACKey),
+		LoopbackRedirects: in.loopbackRedirects,
+		Runtime:           runtime,
+		Clients:           pgtest.Repo(t, oauthclientpgx.New, pool),
+		Logins:            pgtest.Repo(t, loginstatepgx.New, pool),
+		Codes:             codes,
+		Sessions:          sessions,
+		SSO:               in.sso,
+		Logger:            in.logger,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools, err := eve.New(eve.Options{
+		ESI: esiClient, Resolver: resolver,
+		Confirms:  pgtest.Repo(t, confirmpgx.New, pool),
+		Mutations: pgtest.Repo(t, mutationpgx.New, pool),
+		Logger:    in.logger,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return wired{runtime: runtime, oauth: oauthServer}
+	return wired{host: in.host, oauth: oauthServer, tools: tools, characters: characters, sessions: sessions}
 }
 
-func fixtureSSO(t *testing.T, host oauth.Host, httpClient *nhttp.Client, logger log.Logger) sso.Client {
+func fixtureSSO(t *testing.T, host *oauth.Host, httpClient *nhttp.Client, logger log.Logger) sso.Client {
 	t.Helper()
 	ssoClient, err := ssohttp.New(sso.Options{
 		ClientID:    "test-eve-client",
-		CallbackURL: host.CallbackURL,
+		CallbackURL: host.CallbackURL(),
 		UserAgent:   testUserAgent,
 		Scopes:      write.RequestedScopes(),
 	}, httpClient, logger)
@@ -249,17 +273,17 @@ type seededCharacter struct {
 	sessionID   int64
 }
 
-func seedCharacter(t *testing.T, runtime *session.Session) seededCharacter {
+func seedCharacter(t *testing.T, server wired) seededCharacter {
 	t.Helper()
 	ctx := t.Context()
 	id := esitest.FixtureCharacterID
-	if err := runtime.Characters.Upsert(ctx, character.Character{
+	if err := server.characters.Upsert(ctx, character.Character{
 		ID:   int64(id),
 		Name: fixtureName,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	row, err := runtime.Sessions.Create(ctx, dbsession.Session{
+	row, err := server.sessions.Create(ctx, dbsession.Session{
 		CharacterID:  int64(id),
 		RefreshToken: testRefreshToken,
 		Scopes:       write.RequestedScopes(),
@@ -272,27 +296,15 @@ func seedCharacter(t *testing.T, runtime *session.Session) seededCharacter {
 	return seededCharacter{characterID: id, sessionID: row.ID}
 }
 
-func mcpMux(t *testing.T, oauthServer *oauth.Server, host oauth.Host, logger log.Logger) nhttp.Handler {
+func mcpMux(t *testing.T, server wired, logger log.Logger) nhttp.Handler {
 	t.Helper()
-	h, err := httpsvc.New(oauthServer, host, nil, logger)
+	h, err := httpsvc.New(httpsvc.Options{OAuth: server.oauth, Host: server.host, Tools: server.tools, Logger: logger})
 	if err != nil {
 		t.Fatal(err)
 	}
 	mux := nhttp.NewServeMux()
 	h.Mount(mux)
-	mcpServer := mcp.NewServer(&mcp.Implementation{
-		Name: "eve-online", Title: "EVE Online", Version: testVersion,
-	}, svcmcp.ServerOptions())
-	svcmcp.Register(mcpServer)
-	stream := mcp.NewStreamableHTTPHandler(func(*nhttp.Request) *mcp.Server {
-		return mcpServer
-	}, &mcp.StreamableHTTPOptions{
-		Stateless:                  true,
-		DisableLocalhostProtection: true,
-	})
-	protected := oauthServer.ProtectMCP(stream)
-	mux.Handle("/mcp", protected)
-	mux.Handle("/mcp/", protected)
+	h.MountMCP(mux, testVersion)
 
 	return mux
 }

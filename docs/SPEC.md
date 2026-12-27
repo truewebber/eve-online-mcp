@@ -667,8 +667,9 @@ The normative per-tool contract lives in two companion documents:
   with scope, page caps, the repo call site and the official CCP
   documentation link. Calling an endpoint not listed there is a bug.
 
-The `addTool` blocks in `internal/usecase/eve/*.go` implement the
-catalog; where they disagree with TOOLS.md, the code is wrong.
+The `addTool` blocks in `internal/service/mcp/tools_*.go` announce the
+catalog and `internal/usecase/eve` implements it; where they disagree
+with TOOLS.md, the code is wrong.
 
 ## 5. Rate limiting
 
@@ -850,8 +851,9 @@ cmd/eve-mcp/            package main: main.go (composition root),
                         config.go (env, no prefix)
 internal/
   adapter/              external systems; each package owns its Options
-    esi/                ESI contract (Client, Result, name types);
-                        http/ implements it (resolver, name cache, bucket)
+    esi/                ESI contract (Client, Resolver, Result, name
+                        types); http/ implements it (resolver, name
+                        cache, bucket)
     sso/                SSO contract (Client, CharacterToken);
                         http/ implements it (PKCE, token, revoke, JWKS)
   postgres/             pool only (Open, Pool, Close); pgtest/ for tests
@@ -863,17 +865,22 @@ internal/
     confirm/            one-shot consent token + repository; pgx/
     session/            MCP connection + EVE grant; pgx/
     mutation/           audit log + mail cap; pgx/
+    sweeplock/          the lock one sweeping pod holds; pgx/
     write/              capability catalog, Guard (confirm cycle, mail cap)
   j/                    map[string]any helpers, above the layer split
-  usecase/              business logic
-    session/            per-character runtime (Session, resolution)
-    oauth/              MCP authorization server + sessions
-    eve/                all MCP tools + instructions
+  usecase/              business logic; a package exports its own types
+    session/            a character's identity and EVE grant
+    oauth/              MCP authorization server: clients, sign-in,
+                        tokens, access check
+    eve/                the tools, one function per tool, and how a
+                        failure is classified
     grant/              when CCP is asked to revoke a grant (§3.1)
     sweep/              expiry, client purge, abandoned grants
   service/              transport; depends on usecase only
-    http/               generated OpenAPI + handlers + both listeners
-    mcp/                MCP server registration facade
+    http/               generated OpenAPI, OAuth and page handlers,
+                        bearer check, both listeners
+    mcp/                tool announcements, the answer of a tool call
+                        and its error sentences, instructions
 tests/                  everything that is not a unit test: tool-
                         definition rules, read-tool smoke, protocol;
                         the catalogue check lands here later.

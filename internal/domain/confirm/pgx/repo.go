@@ -38,12 +38,14 @@ type Repo struct {
 	pool *pgxpool.Pool
 }
 
-func New(pool *pgxpool.Pool) *Repo {
+var errPoolRequired = errors.New("confirm/pgx: pool is required")
+
+func New(pool *pgxpool.Pool) (*Repo, error) {
 	if pool == nil {
-		panic("confirm/pgx: pool is required")
+		return nil, errPoolRequired
 	}
 
-	return &Repo{pool: pool}
+	return &Repo{pool: pool}, nil
 }
 
 func (r *Repo) Put(ctx context.Context, c confirm.Confirm) error {

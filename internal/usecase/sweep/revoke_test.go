@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	sweeplockpgx "github.com/truewebber/eve-online-mcp/internal/domain/sweeplock/pgx"
+
 	"go.uber.org/mock/gomock"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
@@ -47,18 +49,18 @@ func openRunnerAtCCP(t *testing.T) runnerAtCCP {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lock, err := NewPoolLock(pool)
+	lock, err := sweeplockpgx.New(pool)
 	if err != nil {
 		t.Fatal(err)
 	}
 	runner, err := New(Options{
 		Lock:      lock,
-		Logins:    loginstatepgx.New(pool),
-		Codes:     authcodepgx.New(pool),
-		Confirms:  confirmpgx.New(pool),
-		Sessions:  sessionpgx.New(pool),
-		Mutations: mutationpgx.New(pool),
-		Clients:   oauthclientpgx.New(pool),
+		Logins:    pgtest.Repo(t, loginstatepgx.New, pool),
+		Codes:     pgtest.Repo(t, authcodepgx.New, pool),
+		Confirms:  pgtest.Repo(t, confirmpgx.New, pool),
+		Sessions:  pgtest.Repo(t, sessionpgx.New, pool),
+		Mutations: pgtest.Repo(t, mutationpgx.New, pool),
+		Clients:   pgtest.Repo(t, oauthclientpgx.New, pool),
 		SSO:       client,
 		Logger:    logger,
 	})

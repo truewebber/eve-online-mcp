@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	sweeplockpgx "github.com/truewebber/eve-online-mcp/internal/domain/sweeplock/pgx"
+
 	"go.uber.org/mock/gomock"
 
 	"github.com/truewebber/eve-online-mcp/internal/domain/authcode"
@@ -61,18 +63,18 @@ func openRunner(t *testing.T) openedRunner {
 	sso.EXPECT().ForgetAccess(gomock.Any()).AnyTimes()
 	pool := db.Pool()
 
-	lock, err := NewPoolLock(pool)
+	lock, err := sweeplockpgx.New(pool)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r, err := New(Options{
 		Lock:      lock,
-		Logins:    loginstatepgx.New(pool),
-		Codes:     authcodepgx.New(pool),
-		Confirms:  confirmpgx.New(pool),
-		Sessions:  sessionpgx.New(pool),
-		Mutations: mutationpgx.New(pool),
-		Clients:   oauthclientpgx.New(pool),
+		Logins:    pgtest.Repo(t, loginstatepgx.New, pool),
+		Codes:     pgtest.Repo(t, authcodepgx.New, pool),
+		Confirms:  pgtest.Repo(t, confirmpgx.New, pool),
+		Sessions:  pgtest.Repo(t, sessionpgx.New, pool),
+		Mutations: pgtest.Repo(t, mutationpgx.New, pool),
+		Clients:   pgtest.Repo(t, oauthclientpgx.New, pool),
 		SSO:       sso,
 		Logger:    logger,
 	})
@@ -85,7 +87,7 @@ func openRunner(t *testing.T) openedRunner {
 
 func seedCharacter(t *testing.T, db *postgres.DB, id int64) {
 	t.Helper()
-	if err := characterpgx.New(db.Pool()).Upsert(
+	if err := pgtest.Repo(t, characterpgx.New, db.Pool()).Upsert(
 		context.Background(), character.Character{ID: id, Name: "P", OwnerHash: "h"},
 	); err != nil {
 		t.Fatal(err)
@@ -324,13 +326,8 @@ func TestLockHeldSkipsWork(t *testing.T) {
 	if _, err := db.Pool().Exec(ctx, ageValidTilSQL, row.ID); err != nil {
 		t.Fatal(err)
 	}
-	conn, err := db.Pool().Acquire(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var held bool
-	if err := conn.QueryRow(ctx, tryLockSQL, lockKey).Scan(&held); err != nil || !held {
-		conn.Release()
+	otherPod := pgtest.Repo(t, sweeplockpgx.New, db.Pool())
+	if held, err := otherPod.Try(ctx); err != nil || !held {
 		t.Fatalf("hold %v %v", held, err)
 	}
 	r.Once(ctx)
@@ -341,10 +338,9 @@ func TestLockHeldSkipsWork(t *testing.T) {
 	if tokenGone || marked {
 		t.Fatal("swept while another pod held the lock")
 	}
-	if _, err := conn.Exec(ctx, unlockSQL, lockKey); err != nil {
+	if err := otherPod.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
-	conn.Release()
 	sso.EXPECT().Revoke(gomock.Any(), "rt-held")
 	r.Once(ctx)
 	if err := db.Pool().QueryRow(ctx, sessionRowSQL, row.ID).Scan(&tokenGone, &marked); err != nil {
@@ -361,18 +357,18 @@ func TestTwoSweepersDoTheWorkOnce(t *testing.T) {
 	r1, db, sso := opened.runner, opened.db, opened.sso
 	logger := mocks.QuietLogger(gomock.NewController(t))
 	pool := db.Pool()
-	lock, err := NewPoolLock(pool)
+	lock, err := sweeplockpgx.New(pool)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r2, err := New(Options{
 		Lock:      lock,
-		Logins:    loginstatepgx.New(pool),
-		Codes:     authcodepgx.New(pool),
-		Confirms:  confirmpgx.New(pool),
-		Sessions:  sessionpgx.New(pool),
-		Mutations: mutationpgx.New(pool),
-		Clients:   oauthclientpgx.New(pool),
+		Logins:    pgtest.Repo(t, loginstatepgx.New, pool),
+		Codes:     pgtest.Repo(t, authcodepgx.New, pool),
+		Confirms:  pgtest.Repo(t, confirmpgx.New, pool),
+		Sessions:  pgtest.Repo(t, sessionpgx.New, pool),
+		Mutations: pgtest.Repo(t, mutationpgx.New, pool),
+		Clients:   pgtest.Repo(t, oauthclientpgx.New, pool),
 		SSO:       sso,
 		Logger:    logger,
 	})

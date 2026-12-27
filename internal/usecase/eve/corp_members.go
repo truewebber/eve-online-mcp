@@ -6,10 +6,9 @@ import (
 	"strings"
 
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-func eveCorpMembers(ctx context.Context, a *session.Session, in corpMembersIn) (any, error) {
+func eveCorpMembers(ctx context.Context, a *actor, in CorpMembersIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -52,7 +51,7 @@ func corpMemberIDs(data any) []int {
 	return memberIDs
 }
 
-func corpMemberRoleMap(ctx context.Context, a *session.Session, corp *session.Corporation, conciseMode bool) map[int][]string {
+func corpMemberRoleMap(ctx context.Context, a *actor, corp *corporation, conciseMode bool) map[int][]string {
 	roleMap := map[int][]string{}
 	if conciseMode || !corp.HasRole(roleDirector) {
 		return roleMap

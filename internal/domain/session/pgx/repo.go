@@ -86,12 +86,14 @@ const (
 	purgeRevokedSQL = `DELETE FROM sessions WHERE revoked_at < now() - interval '90 days'`
 )
 
-func New(pool *pgxpool.Pool) *Repo {
+var errPoolRequired = errors.New("session/pgx: pool is required")
+
+func New(pool *pgxpool.Pool) (*Repo, error) {
 	if pool == nil {
-		panic("session/pgx: pool is required")
+		return nil, errPoolRequired
 	}
 
-	return &Repo{pool: pool}
+	return &Repo{pool: pool}, nil
 }
 
 func (r *Repo) Create(ctx context.Context, s session.Session) (*session.Session, error) {

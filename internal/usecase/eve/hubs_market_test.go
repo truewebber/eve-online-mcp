@@ -134,7 +134,7 @@ func TestMarketPriceRefusesAPlaceItCannotPrice(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := eveMarketPrice(t.Context(), fixtureSession(t), marketPriceIn{Item: itemTritanium, Hub: c.hub, Region: c.region})
+			_, err := eveMarketPrice(t.Context(), fixtureSession(t), MarketPriceIn{Item: itemTritanium, Hub: c.hub, Region: c.region})
 			var refused ValidationError
 			if !errors.As(err, &refused) || refused.Field != fHub {
 				t.Fatalf("err %v", err)
@@ -156,7 +156,7 @@ func TestRenamedHubStationKeepsItsQuoteAndShowsTheNewNameAfterADay(t *testing.T)
 		game := &esitest.Game{Inner: fixtureTransport(t)}
 		a := sessionOver(t, game)
 		quote := func() map[string]any {
-			got, err := eveMarketPrice(t.Context(), a, marketPriceIn{Item: itemTritanium, Hub: hubAmarr})
+			got, err := eveMarketPrice(t.Context(), a, MarketPriceIn{Item: itemTritanium, Hub: hubAmarr})
 			if err != nil {
 				t.Fatal(err)
 			}

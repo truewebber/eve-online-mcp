@@ -7,12 +7,9 @@ import (
 	"strings"
 
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-type assetsListIn struct {
+type AssetsListIn struct {
 	Location       string  `json:"location,omitempty"        jsonschema:"Case-insensitive substring of a station or structure name, e.g. 'Jita' or 'Amarr VIII'. A trade hub's short name such as 'Jita 4-4' means exactly that station. Empty means every location."`
 	MinValue       float64 `json:"min_value,omitempty"       jsonschema:"Hide locations holding less than this many ISK."`
 	Limit          int     `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
@@ -21,14 +18,14 @@ type assetsListIn struct {
 	ResponseFormat string  `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type assetsFindIn struct {
+type AssetsFindIn struct {
 	Name           string `json:"name"                      jsonschema:"Case-insensitive substring of the item type name, e.g. 'Drake' or 'Tritanium'."`
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	Offset         int    `json:"offset,omitempty"          jsonschema:"Skip this many rows of the result before returning any. The result carries the total, so this is how you continue a long list."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type assetsBlueprintsIn struct {
+type AssetsBlueprintsIn struct {
 	Page           int    `json:"page,omitempty"            jsonschema:"Which page of results to fetch, starting at 1. The result says which page it is and how many exist. Only reach for page 2 if the user asked for more than page 1 showed."`
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
@@ -40,25 +37,7 @@ type assetBucket struct {
 	types map[int]int
 }
 
-func registerAssets(s *mcp.Server) {
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_assets_list",
-		Title:       "Assets",
-		Description: "Assets grouped by the station or structure they sit in, with an ISK estimate.\n\nItems nested inside containers and ship holds are rolled up into the station that ultimately holds them. Valuation uses CCP's global average price per type, not a hub quote. ESI caches assets for a full hour.\n\nReturns: total_estimated_value, total_locations, locations[] sorted by value.",
-	}), sessionTool(eveAssetsList))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_assets_find",
-		Title:       "Find assets",
-		Description: "Locate a specific item across every hangar, container and ship hold.\n\nAnswers \"where did I leave my Orca\" or \"do I still have any Tritanium\". Searches personal assets only. Corporation hangars are eve_corp_assets_find.\n\nReturns: total_units, total_stacks, matches[].",
-	}), sessionTool(eveAssetsFind))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_assets_blueprints",
-		Title:       "Blueprints",
-		Description: "Blueprints with material/time efficiency and remaining runs.\n\nOriginals (BPO) can be used forever and report runs_left absent; copies (BPC) are consumed. Material efficiency (0-10) cuts input materials; time efficiency (0-20) cuts job duration.\n\nReturns: originals, copies, blueprints[] — the counts describe the page\nyou asked for.",
-	}), sessionTool(eveAssetsBlueprints))
-}
-
-func eveAssetsList(ctx context.Context, a *session.Session, in assetsListIn) (any, error) {
+func eveAssetsList(ctx context.Context, a *actor, in AssetsListIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -183,7 +162,7 @@ type askedLocation struct {
 	nameContains string
 }
 
-func locationAsked(ctx context.Context, a *session.Session, text string) (askedLocation, error) {
+func locationAsked(ctx context.Context, a *actor, text string) (askedLocation, error) {
 	named, err := namedHub(ctx, a, text)
 	if err != nil {
 		return askedLocation{}, err
@@ -223,7 +202,7 @@ func topItemLines(types map[int]int, typeNames map[int]string, prices map[int]ma
 	return topItems
 }
 
-func eveAssetsFind(ctx context.Context, a *session.Session, in assetsFindIn) (any, error) {
+func eveAssetsFind(ctx context.Context, a *actor, in AssetsFindIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -340,7 +319,7 @@ func assetFindRows(in assetFindInRows) []map[string]any {
 	return rows
 }
 
-func eveAssetsBlueprints(ctx context.Context, a *session.Session, in assetsBlueprintsIn) (any, error) {
+func eveAssetsBlueprints(ctx context.Context, a *actor, in AssetsBlueprintsIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}

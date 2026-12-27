@@ -5,10 +5,9 @@ import (
 	"fmt"
 
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-func eveCorpWallet(ctx context.Context, a *session.Session, in corpWalletIn) (any, error) {
+func eveCorpWallet(ctx context.Context, a *actor, in CorpWalletIn) (any, error) {
 	corp, err := openCorp(ctx, a, fWallets, fWallets, "corporation wallets")
 	if err != nil {
 		return nil, err
@@ -52,7 +51,7 @@ func corpWalletRows(data any, names map[int]string) walletBalanceRows {
 	return walletBalanceRows{rows, total}
 }
 
-func corpWalletBalances(ctx context.Context, a *session.Session, corp *session.Corporation, divs map[string]map[int]string) (any, error) {
+func corpWalletBalances(ctx context.Context, a *actor, corp *corporation, divs map[string]map[int]string) (any, error) {
 	wallets, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "wallets"), &corp.Character.CharacterID, nil, nil)
 	if err != nil {
 		return nil, wrap("corpWalletBalances", err)
@@ -66,14 +65,14 @@ func corpWalletBalances(ctx context.Context, a *session.Session, corp *session.C
 }
 
 type corpWalletMove struct {
-	corp *session.Corporation
-	in   corpWalletIn
+	corp *corporation
+	in   CorpWalletIn
 	kind string
 	div  int
 	divs map[string]map[int]string
 }
 
-func corpWalletMovements(ctx context.Context, a *session.Session, move corpWalletMove) (any, error) {
+func corpWalletMovements(ctx context.Context, a *actor, move corpWalletMove) (any, error) {
 	out := merge(who(move.corp), map[string]any{
 		fDivision: move.div, "division_name": walletLabel(move.div, move.divs[fWallet]),
 		fPeriod: "last ~30 days (ESI retention limit)",
@@ -112,7 +111,7 @@ func corpWalletMovements(ctx context.Context, a *session.Session, move corpWalle
 	return out, nil
 }
 
-func corpWalletJournal(ctx context.Context, a *session.Session, corp *session.Corporation, div int, in corpWalletIn) (map[string]any, error) {
+func corpWalletJournal(ctx context.Context, a *actor, corp *corporation, div int, in CorpWalletIn) (map[string]any, error) {
 	res, err := a.ESI.GetAllPages(ctx, esiPath("corporations", esiID(corp.CorporationID), "wallets", esiID(div), "journal"), &corp.Character.CharacterID, nil, pagesShort)
 	if err != nil {
 		return nil, wrap("corpWalletJournal", err)

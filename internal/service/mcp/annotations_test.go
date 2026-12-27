@@ -1,4 +1,4 @@
-package eve
+package mcp
 
 import (
 	"maps"

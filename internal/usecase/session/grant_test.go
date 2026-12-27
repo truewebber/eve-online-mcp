@@ -9,7 +9,6 @@ import (
 
 	"go.uber.org/mock/gomock"
 
-	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
 	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	characterpgx "github.com/truewebber/eve-online-mcp/internal/domain/character/pgx"
@@ -24,7 +23,7 @@ func testRuntime(t *testing.T, db *postgres.DB, ssoClient sso.Client) *Session {
 	t.Helper()
 	logger := mocks.QuietLogger(gomock.NewController(t))
 	pool := db.Pool()
-	runtime, err := Open(pgxOptions(pool, testESIClient(t, logger), ssoClient, logger))
+	runtime, err := Open(pgxOptions(t, pool, ssoClient, logger))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,12 +37,12 @@ func TestConcurrentRefreshOneCCPCall(t *testing.T) {
 	db := pgtest.Open(t, logger)
 	ctx := context.Background()
 	const characterID int64 = 701
-	if err := characterpgx.New(db.Pool()).Upsert(ctx, character.Character{
+	if err := pgtest.Repo(t, characterpgx.New, db.Pool()).Upsert(ctx, character.Character{
 		ID: characterID, Name: "P", OwnerHash: "h",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	row, err := sessionpgx.New(db.Pool()).Create(ctx, dbsession.Session{
+	row, err := pgtest.Repo(t, sessionpgx.New, db.Pool()).Create(ctx, dbsession.Session{
 		CharacterID: characterID, RefreshToken: "R", Scopes: []string{},
 		MCPClientID: "c",
 	})
@@ -69,7 +68,7 @@ func TestConcurrentRefreshOneCCPCall(t *testing.T) {
 	errc := make(chan error, 2)
 	for range 2 {
 		wg.Go(func() {
-			_, err := sess.eveAccess(ctx)
+			_, err := sess.AccessToken(ctx)
 			errc <- err
 		})
 	}
@@ -91,12 +90,12 @@ func TestRebuildGrantClearsAccess(t *testing.T) {
 	db := pgtest.Open(t, logger)
 	ctx := context.Background()
 	const characterID int64 = 702
-	if err := characterpgx.New(db.Pool()).Upsert(ctx, character.Character{
+	if err := pgtest.Repo(t, characterpgx.New, db.Pool()).Upsert(ctx, character.Character{
 		ID: characterID, Name: "P", OwnerHash: "h",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	repo := sessionpgx.New(db.Pool())
+	repo := pgtest.Repo(t, sessionpgx.New, db.Pool())
 	a, err := repo.Create(ctx, dbsession.Session{
 		CharacterID: characterID, RefreshToken: "ra", Scopes: []string{},
 		MCPClientID: "c",
@@ -129,7 +128,7 @@ func TestRebuildGrantClearsAccess(t *testing.T) {
 	if sess.grant.live() != "" {
 		t.Fatal("grant cache survived rebuild")
 	}
-	got, err := sess.eveAccess(ctx)
+	got, err := sess.AccessToken(ctx)
 	if err != nil || got != "at-b" {
 		t.Fatalf("access %q err %v", got, err)
 	}
@@ -141,12 +140,12 @@ func TestInvalidGrantRevokesRequestingSID(t *testing.T) {
 	db := pgtest.Open(t, logger)
 	ctx := context.Background()
 	const characterID int64 = 703
-	if err := characterpgx.New(db.Pool()).Upsert(ctx, character.Character{
+	if err := pgtest.Repo(t, characterpgx.New, db.Pool()).Upsert(ctx, character.Character{
 		ID: characterID, Name: "P", OwnerHash: "h",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	row, err := sessionpgx.New(db.Pool()).Create(ctx, dbsession.Session{
+	row, err := pgtest.Repo(t, sessionpgx.New, db.Pool()).Create(ctx, dbsession.Session{
 		CharacterID: characterID, RefreshToken: "dead", Scopes: []string{},
 		MCPClientID: "c",
 	})
@@ -158,10 +157,10 @@ func TestInvalidGrantRevokesRequestingSID(t *testing.T) {
 	m.EXPECT().AccessToken(gomock.Any(), "dead").Return(nil, sso.ErrInvalidGrant)
 	runtime := testRuntime(t, db, m)
 	sess := runtime.ForCharacter(int(characterID), row.ID)
-	if _, err := sess.eveAccess(ctx); err == nil {
+	if _, err := sess.AccessToken(ctx); err == nil {
 		t.Fatal("want auth error")
 	}
-	if _, err := runtime.Sessions.LiveByID(ctx, row.ID); err == nil {
+	if _, err := runtime.sessions.LiveByID(ctx, row.ID); err == nil {
 		t.Fatal("requesting sid must be revoked")
 	}
 }
@@ -171,8 +170,8 @@ func TestInvalidGrantLeavesSiblingLive(t *testing.T) {
 	logger := mocks.QuietLogger(gomock.NewController(t))
 	db := pgtest.Open(t, logger)
 	ctx := context.Background()
-	chars := characterpgx.New(db.Pool())
-	repo := sessionpgx.New(db.Pool())
+	chars := pgtest.Repo(t, characterpgx.New, db.Pool())
+	repo := pgtest.Repo(t, sessionpgx.New, db.Pool())
 	if err := chars.Upsert(ctx, character.Character{ID: 705, Name: "A", OwnerHash: "h"}); err != nil {
 		t.Fatal(err)
 	}
@@ -195,13 +194,13 @@ func TestInvalidGrantLeavesSiblingLive(t *testing.T) {
 	m := mocks.NewMockSSOClient(ctrl)
 	m.EXPECT().AccessToken(gomock.Any(), "dead").Return(nil, sso.ErrInvalidGrant)
 	runtime := testRuntime(t, db, m)
-	if _, err := runtime.ForCharacter(705, dead.ID).eveAccess(ctx); err == nil {
+	if _, err := runtime.ForCharacter(705, dead.ID).AccessToken(ctx); err == nil {
 		t.Fatal("want auth error")
 	}
-	if _, err := runtime.Sessions.LiveByID(ctx, dead.ID); err == nil {
+	if _, err := runtime.sessions.LiveByID(ctx, dead.ID); err == nil {
 		t.Fatal("requesting sid must be revoked")
 	}
-	if _, err := runtime.Sessions.LiveByID(ctx, live.ID); err != nil {
+	if _, err := runtime.sessions.LiveByID(ctx, live.ID); err != nil {
 		t.Fatal("sibling session must stay live")
 	}
 }
@@ -212,12 +211,12 @@ func TestCharacterRevokesOnScopeDrift(t *testing.T) {
 	db := pgtest.Open(t, logger)
 	ctx := context.Background()
 	const characterID int64 = 708
-	if err := characterpgx.New(db.Pool()).Upsert(ctx, character.Character{
+	if err := pgtest.Repo(t, characterpgx.New, db.Pool()).Upsert(ctx, character.Character{
 		ID: characterID, Name: "P", OwnerHash: "h",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	row, err := sessionpgx.New(db.Pool()).Create(ctx, dbsession.Session{
+	row, err := pgtest.Repo(t, sessionpgx.New, db.Pool()).Create(ctx, dbsession.Session{
 		CharacterID: characterID, RefreshToken: "rt", Scopes: []string{"publicData"},
 		MCPClientID: "c",
 	})
@@ -230,44 +229,10 @@ func TestCharacterRevokesOnScopeDrift(t *testing.T) {
 	if _, err := sess.Character(ctx); err == nil {
 		t.Fatal("want drift error")
 	}
-	if _, err := runtime.Sessions.LiveByID(ctx, row.ID); err == nil {
+	if _, err := runtime.sessions.LiveByID(ctx, row.ID); err == nil {
 		t.Fatal("drift must revoke")
 	}
 	if _, err := sess.Character(ctx); err == nil {
 		t.Fatal("revoked session must stay unauthorized")
-	}
-}
-
-func TestTransientESIDoesNotRevoke(t *testing.T) {
-	t.Parallel()
-	logger := mocks.QuietLogger(gomock.NewController(t))
-	db := pgtest.Open(t, logger)
-	ctx := context.Background()
-	const characterID int64 = 707
-	if err := characterpgx.New(db.Pool()).Upsert(ctx, character.Character{
-		ID: characterID, Name: "P", OwnerHash: "h",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	row, err := sessionpgx.New(db.Pool()).Create(ctx, dbsession.Session{
-		CharacterID: characterID, RefreshToken: "rt", Scopes: []string{}, MCPClientID: "c",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctrl := gomock.NewController(t)
-	esiMock := mocks.NewMockESIClient(ctrl)
-	esiMock.EXPECT().ForUser(gomock.Any()).Return(esiMock).AnyTimes()
-	esiMock.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(esi.Result{}, esi.Error{Msg: "esi unavailable", Status: 500})
-	runtime, err := Open(pgxOptions(db.Pool(), esiMock, mocks.NewMockSSOClient(ctrl), logger))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := runtime.ForCharacter(int(characterID), row.ID).ESI.Get(ctx, esi.Path("/status"), nil, nil, nil); err == nil {
-		t.Fatal("want esi error")
-	}
-	if _, err := runtime.Sessions.LiveByID(ctx, row.ID); err != nil {
-		t.Fatal("transient ESI must not revoke")
 	}
 }

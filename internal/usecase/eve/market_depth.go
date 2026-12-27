@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
 const (
@@ -21,7 +20,7 @@ const (
 	maxMeasuredSystems = 25
 
 	defaultPriceBandPct = 10
-	maxPriceBandPct     = 100
+	MaxPriceBandPct     = 100
 	centsPerISK         = 100
 )
 
@@ -35,7 +34,7 @@ type countedBook struct {
 
 // countedOrders picks the orders that count at a hub: sell orders placed at its station and
 // buy orders that reach it. With no hub every order counts.
-func countedOrders(ctx context.Context, a *session.Session, orders []esi.MarketOrder, hub *tradeHub) (countedBook, error) {
+func countedOrders(ctx context.Context, a *actor, orders []esi.MarketOrder, hub *tradeHub) (countedBook, error) {
 	var out countedBook
 	var buys []esi.MarketOrder
 	for _, o := range orders {
@@ -254,7 +253,7 @@ func thinBookNote(in quoteView, depth *marketDepth) string {
 	where := in.place.pricedAt()
 	note := fmt.Sprintf("%s cannot fill %d units within %d%% of the best price: %s.",
 		strings.ToUpper(where[:1])+where[1:], depth.quantity, in.bandPct, strings.Join(short, "; "))
-	if beyond && in.bandPct < maxPriceBandPct {
+	if beyond && in.bandPct < MaxPriceBandPct {
 		note += " Raise price_band_pct to take them."
 	}
 

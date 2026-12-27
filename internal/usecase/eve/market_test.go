@@ -193,7 +193,7 @@ func TestMarketPriceAnswersFromRecordedBooks(t *testing.T) {
 	for _, q := range slices.Concat(marketQuestions(), marketQuestionsElsewhere(), marketQuestionsAtHubs()) {
 		t.Run(q.name, func(t *testing.T) {
 			t.Parallel()
-			in := marketPriceIn{Item: q.item, Hub: q.hub, Region: q.region}
+			in := MarketPriceIn{Item: q.item, Hub: q.hub, Region: q.region}
 			if q.wholeRegion {
 				in.WholeRegion = &q.wholeRegion
 			}
@@ -314,7 +314,7 @@ func TestMarketPriceHistoryFromRecordedDays(t *testing.T) {
 	for _, q := range historyQuestions() {
 		t.Run(q.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := eveMarketPrice(t.Context(), fixtureSession(t), marketPriceIn{Item: q.item, Region: q.region, HistoryDays: monthOfDays})
+			got, err := eveMarketPrice(t.Context(), fixtureSession(t), MarketPriceIn{Item: q.item, Region: q.region, HistoryDays: monthOfDays})
 			if err != nil {
 				t.Fatal(err)
 			}

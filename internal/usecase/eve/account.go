@@ -9,35 +9,9 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func registerAccount(s *mcp.Server) {
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_server_status",
-		Title:       "Server status",
-		Description: "Tranquility server status: player count, build version, uptime, VIP mode.\n\nAlso the cheapest way to confirm this server can reach ESI at all. EVE has a daily downtime around 11:00 UTC; a low player count right after it is normal, not a bug.\n\nReturns: server_version, players, vip, start_time, data_age.",
-	}), sessionTool(eveServerStatus))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_auth_status",
-		Title:       "Connection status",
-		Description: "Who this connection is, and which in-game changes it can make.\n\nCall this before anything else when you do not know the setup, and always before promising the user an in-game change. This connection is signed in as exactly one character and acts only as that character; there is no way to add or switch to another one from here — that is a second server entry in the client, signed in separately.\n\nReturns: character, corporation, capabilities, capability_reference, outward_facing_capabilities, mails_last_hour, mails_remaining_this_hour, mail_cap_per_hour, pending_confirmations, confirm_ttl_seconds, confirm, session_expires_at.",
-	}), sessionTool(eveAuthStatus))
-	addTool(s, changing(&mcp.Tool{
-		Name:        "eve_auth_logout",
-		Title:       "Sign out",
-		Description: "Sign this connection out and revoke the server's access to its character.\n\nEnds the connection: the stored EVE authorization is revoked at CCP and every following call fails until the user signs in again through the browser. Destroys nothing in game. There is no argument — a connection can only log out the character it is.\n\nReturns: removed, character_id, character.",
-	}, effect{Destructive: true, OpenWorld: false}), sessionTool(eveAuthLogout))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_character_overview",
-		Title:       "Character overview",
-		Description: "Everything you would glance at on logging in: corp, ISK, location, ship, training, Alpha/Omega.\n\nThe best first call for almost any question about how the character is doing — it fuses eight ESI endpoints into roughly 200 tokens and tells you what to drill into next. It already includes the wallet balance, what is training, and subscription. ESI has no account-level flag: Alpha means at least one skill's active level is below its trained level; otherwise Omega. A new Alpha who never trained past the free caps looks like Omega.\n\nPartial results are normal: if one underlying endpoint fails, the rest still come back rather than the whole call erroring.\n\nReturns: name, corporation, alliance, security_status, wallet_isk, online, solar_system, docked_at, ship_type, training_now, queue_ends, remaps_available, subscription.",
-	}), sessionTool(eveCharacterOverview))
-}
-
-func eveServerStatus(ctx context.Context, a *session.Session, _ empty) (any, error) {
+func eveServerStatus(ctx context.Context, a *actor, _ NoArgs) (any, error) {
 	result, err := a.ESI.Get(ctx, esi.Path("/status"), nil, nil, nil)
 	if err != nil {
 		return nil, wrap("eveServerStatus", err)
@@ -48,7 +22,7 @@ func eveServerStatus(ctx context.Context, a *session.Session, _ empty) (any, err
 	return out, nil
 }
 
-func eveAuthStatus(ctx context.Context, a *session.Session, _ empty) (any, error) {
+func eveAuthStatus(ctx context.Context, a *actor, _ NoArgs) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveAuthStatus", err)
@@ -78,7 +52,7 @@ func eveAuthStatus(ctx context.Context, a *session.Session, _ empty) (any, error
 	}, policy), nil
 }
 
-func eveAuthLogout(ctx context.Context, a *session.Session, _ empty) (any, error) {
+func eveAuthLogout(ctx context.Context, a *actor, _ NoArgs) (any, error) {
 	out, err := a.Logout(ctx)
 	if err != nil {
 		return nil, wrap("eveAuthLogout", err)
@@ -92,7 +66,7 @@ type overviewBox struct {
 	err error
 }
 
-func eveCharacterOverview(ctx context.Context, a *session.Session, _ empty) (any, error) {
+func eveCharacterOverview(ctx context.Context, a *actor, _ NoArgs) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveCharacterOverview", err)
@@ -136,7 +110,7 @@ type overviewFetch struct {
 	public, wallet, location, ship, online, queue, attributes, skills overviewBox
 }
 
-func fetchOverview(ctx context.Context, a *session.Session, cid int) overviewFetch {
+func fetchOverview(ctx context.Context, a *actor, cid int) overviewFetch {
 	get := func(path esi.Route, auth bool) overviewBox {
 		var id *int
 		if auth {
@@ -170,7 +144,7 @@ func fetchOverview(ctx context.Context, a *session.Session, cid int) overviewFet
 	return out
 }
 
-func applyOverviewPublic(ctx context.Context, a *session.Session, public overviewBox, out map[string]any) {
+func applyOverviewPublic(ctx context.Context, a *actor, public overviewBox, out map[string]any) {
 	if public.err != nil {
 		return
 	}
@@ -214,7 +188,7 @@ func applyOverviewOnline(online overviewBox, out map[string]any) {
 	out["last_login"] = o["last_login"]
 }
 
-func applyOverviewLocation(ctx context.Context, a *session.Session, cid int, location overviewBox, out map[string]any) {
+func applyOverviewLocation(ctx context.Context, a *actor, cid int, location overviewBox, out map[string]any) {
 	if location.err != nil {
 		return
 	}
@@ -237,7 +211,7 @@ func applyOverviewLocation(ctx context.Context, a *session.Session, cid int, loc
 	out["location_age"] = location.r.StaleNote()
 }
 
-func applyOverviewShip(ctx context.Context, a *session.Session, ship overviewBox, out map[string]any) {
+func applyOverviewShip(ctx context.Context, a *actor, ship overviewBox, out map[string]any) {
 	if ship.err != nil {
 		return
 	}
@@ -252,7 +226,7 @@ func applyOverviewShip(ctx context.Context, a *session.Session, ship overviewBox
 	}
 }
 
-func applyOverviewQueue(ctx context.Context, a *session.Session, queue overviewBox, out map[string]any) {
+func applyOverviewQueue(ctx context.Context, a *actor, queue overviewBox, out map[string]any) {
 	if queue.err != nil {
 		return
 	}

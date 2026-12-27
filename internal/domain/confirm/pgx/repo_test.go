@@ -42,7 +42,7 @@ func openRepo(t *testing.T) seededRepo {
 		t.Fatal(err)
 	}
 
-	return seededRepo{repo: New(db.Pool()), sessionID: sid}
+	return seededRepo{repo: pgtest.Repo(t, New, db.Pool()), sessionID: sid}
 }
 
 func TestPutGetDelete(t *testing.T) {
@@ -117,5 +117,12 @@ func TestCountAndDeleteExpired(t *testing.T) {
 	purged, err := repo.DeleteExpired(ctx)
 	if err != nil || purged < 1 {
 		t.Fatalf("purge %d %v", purged, err)
+	}
+}
+
+func TestNewRefusesNoPool(t *testing.T) {
+	t.Parallel()
+	if repo, err := New(nil); !errors.Is(err, errPoolRequired) || repo != nil {
+		t.Fatalf("repo %v err %v", repo, err)
 	}
 }

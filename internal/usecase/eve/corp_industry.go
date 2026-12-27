@@ -8,10 +8,9 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-func eveCorpIndustryJobs(ctx context.Context, a *session.Session, in corpIndustryJobsIn) (any, error) {
+func eveCorpIndustryJobs(ctx context.Context, a *actor, in CorpIndustryJobsIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -34,7 +33,7 @@ func eveCorpIndustryJobs(ctx context.Context, a *session.Session, in corpIndustr
 	return merge(who(corp), merge(out, map[string]any{fPage: pageOr(in.Page), fTotalPages: result.PageCount()})), nil
 }
 
-func eveCorpMining(ctx context.Context, a *session.Session, in corpMiningIn) (any, error) {
+func eveCorpMining(ctx context.Context, a *actor, in CorpMiningIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -60,7 +59,7 @@ func eveCorpMining(ctx context.Context, a *session.Session, in corpMiningIn) (an
 	return out, nil
 }
 
-func corpMiningRequireRole(a *session.Session, corp *session.Corporation, canLedger, canExtract bool) error {
+func corpMiningRequireRole(a *actor, corp *corporation, canLedger, canExtract bool) error {
 	if canLedger || canExtract {
 		return nil
 	}
@@ -68,7 +67,7 @@ func corpMiningRequireRole(a *session.Session, corp *session.Corporation, canLed
 	return wrap("corpMiningRequireRole", a.RequireCorpRole(corp, []string{roleAccountant, roleStationManager}, "corporation mining (ledger needs Accountant, extractions need Station_Manager)"))
 }
 
-func corpMiningAttachExtractions(ctx context.Context, a *session.Session, corp *session.Corporation, canExtract bool, out map[string]any) {
+func corpMiningAttachExtractions(ctx context.Context, a *actor, corp *corporation, canExtract bool, out map[string]any) {
 	if !canExtract {
 		out["extractions_note"] = "Extraction timers need Station_Manager (or Director) granted everywhere."
 
@@ -84,13 +83,13 @@ func corpMiningAttachExtractions(ctx context.Context, a *session.Session, corp *
 }
 
 type corpMiningAttach struct {
-	corp      *session.Corporation
-	in        corpMiningIn
+	corp      *corporation
+	in        CorpMiningIn
 	canLedger bool
 	out       map[string]any
 }
 
-func corpMiningAttachLedger(ctx context.Context, a *session.Session, in corpMiningAttach) {
+func corpMiningAttachLedger(ctx context.Context, a *actor, in corpMiningAttach) {
 	if !in.canLedger {
 		in.out["ledger_note"] = "The observer ledger needs Accountant (or Director) granted everywhere."
 
@@ -108,7 +107,7 @@ func corpMiningAttachLedger(ctx context.Context, a *session.Session, in corpMini
 	merge(in.out, ledger)
 }
 
-func corpExtractions(ctx context.Context, a *session.Session, corp *session.Corporation) ([]map[string]any, error) {
+func corpExtractions(ctx context.Context, a *actor, corp *corporation) ([]map[string]any, error) {
 	result, err := a.ESI.Get(ctx, esiPath("corporation", esiID(corp.CorporationID), "mining", "extractions"), &corp.Character.CharacterID, nil, nil)
 	if err != nil {
 		return nil, wrap("corpExtractions", err)
@@ -169,12 +168,12 @@ type miningLedgerAgg struct {
 }
 
 type corpLedgerIn struct {
-	corp          *session.Corporation
+	corp          *corporation
 	offset, limit int
 	conciseMode   bool
 }
 
-func corpMiningLedger(ctx context.Context, a *session.Session, in corpLedgerIn) (map[string]any, error) {
+func corpMiningLedger(ctx context.Context, a *actor, in corpLedgerIn) (map[string]any, error) {
 	observersRes, err := a.ESI.GetAllPages(ctx, esiPath("corporation", esiID(in.corp.CorporationID), "mining", "observers"), &in.corp.Character.CharacterID, nil, pagesESI)
 	if err != nil {
 		return nil, wrap("corpMiningLedger", err)
@@ -233,7 +232,7 @@ func miningAggIDs(agg miningLedgerAgg) map[int]struct{} {
 	return idSet
 }
 
-func fetchCorpMiningObservers(ctx context.Context, a *session.Session, corp *session.Corporation, observers []map[string]any, observersRes esi.Result) miningLedgerAgg {
+func fetchCorpMiningObservers(ctx context.Context, a *actor, corp *corporation, observers []map[string]any, observersRes esi.Result) miningLedgerAgg {
 	capped := observers
 	if len(capped) > miningObserverCap {
 		capped = capped[:miningObserverCap]
@@ -256,7 +255,7 @@ type miningObsBox struct {
 	err error
 }
 
-func miningObserverPages(ctx context.Context, a *session.Session, corp *session.Corporation, capped []map[string]any) <-chan miningObsBox {
+func miningObserverPages(ctx context.Context, a *actor, corp *corporation, capped []map[string]any) <-chan miningObsBox {
 	ch := make(chan miningObsBox, len(capped))
 	for _, obs := range capped {
 		go func(obs map[string]any) {
@@ -273,7 +272,7 @@ func miningObserverPages(ctx context.Context, a *session.Session, corp *session.
 	return ch
 }
 
-func absorbMiningObserver(a *session.Session, agg *miningLedgerAgg, b miningObsBox) {
+func absorbMiningObserver(a *actor, agg *miningLedgerAgg, b miningObsBox) {
 	if b.err != nil {
 		agg.failed++
 		a.Logger.Error("eve: mining observer", "observer_id", b.obs["observer_id"], "err", b.err)

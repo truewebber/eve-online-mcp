@@ -26,15 +26,13 @@ const (
 )
 
 type ListenOptions struct {
-	Listen            string
-	InternalListen    string
-	MCPPath           string
-	Version           string
-	TrustConnectingIP bool
-	Ready             func(context.Context) error
-	Logger            log.Logger
-	Metrics           http.Handler
-	Observe           Observer
+	Listen         string
+	InternalListen string
+	Version        string
+	Ready          func(context.Context) error
+	Logger         log.Logger
+	Metrics        http.Handler
+	Observe        Observer
 }
 
 // The internal listener (healthz, readyz, metrics) must never be exposed.
@@ -45,11 +43,11 @@ func ListenAndServe(h *API, opts ListenOptions) error {
 	errs := make(chan error, httpServers)
 	go func() { errs <- serve(opts.InternalListen, internalMux(opts.Ready, opts.Metrics)) }()
 
-	base := h.Host.BaseURL()
-	path := opts.MCPPath
+	base := h.host.BaseURL()
+	path := h.host.MCPPath()
 	opts.Logger.Info("writes: confirm, mail cap 5/hour")
 	opts.Logger.Info("MCP endpoint (OAuth — clients show Authentication required)", "base", base, "path", path)
-	opts.Logger.Info("EVE callback must be exactly this URL", "url", h.Host.CallbackURL)
+	opts.Logger.Info("EVE callback must be exactly this URL", "url", h.host.CallbackURL())
 	opts.Logger.Info("internal endpoint (healthz, readyz, metrics)", "addr", opts.InternalListen)
 
 	go func() { errs <- serve(opts.Listen, publicHandler(h, opts)) }()
@@ -60,9 +58,9 @@ func ListenAndServe(h *API, opts ListenOptions) error {
 func publicHandler(h *API, opts ListenOptions) http.Handler {
 	public := http.NewServeMux()
 	mountPublic(h, public)
-	limited := newLimiter(opts.Logger).wrap(public, opts.TrustConnectingIP)
+	limited := newLimiter(opts.Logger).wrap(public, h.trustConnectingIP)
 	root := http.NewServeMux()
-	mountMCP(root, h, opts)
+	h.MountMCP(root, opts.Version)
 	root.Handle("/", limited)
 
 	return observePublic(root, opts.Observe)
@@ -70,25 +68,25 @@ func publicHandler(h *API, opts ListenOptions) http.Handler {
 
 func mountPublic(h *API, mux *http.ServeMux) {
 	h.Mount(mux)
-	prm := h.OAuth.ProtectedResourceHandler()
-	mux.Handle("/.well-known/oauth-protected-resource/", prm)
-	mux.Handle("/.well-known/oauth-protected-resource/mcp", prm)
-	mux.HandleFunc("/.well-known/oauth-authorization-server/", h.OAuth.ServeASMeta)
+	mux.HandleFunc("/.well-known/oauth-protected-resource/", h.GetProtectedResourceMetadata)
+	mux.HandleFunc("/.well-known/oauth-protected-resource/mcp", h.GetProtectedResourceMetadata)
+	mux.HandleFunc("/.well-known/oauth-authorization-server/", h.GetAuthorizationServerMetadata)
 }
 
-func mountMCP(mux *http.ServeMux, h *API, opts ListenOptions) {
+// MountMCP serves the MCP endpoint at the host's MCP path, behind the bearer check.
+func (h *API) MountMCP(mux *http.ServeMux, version string) {
 	mcpServer := mcp.NewServer(&mcp.Implementation{
-		Name: "eve-online", Title: "EVE Online", Version: opts.Version,
+		Name: "eve-online", Title: "EVE Online", Version: version,
 	}, svcmcp.ServerOptions())
-	svcmcp.Register(mcpServer)
+	svcmcp.Register(mcpServer, h.tools)
 	stream := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
 		return mcpServer
 	}, &mcp.StreamableHTTPOptions{
 		Stateless:                  true,
 		DisableLocalhostProtection: true,
 	})
-	protected := h.OAuth.ProtectMCP(stream)
-	path := opts.MCPPath
+	protected := h.protectMCP(stream)
+	path := h.host.MCPPath()
 	mux.Handle(path, protected)
 	if !strings.HasSuffix(path, "/") {
 		mux.Handle(path+"/", protected)
@@ -97,7 +95,7 @@ func mountMCP(mux *http.ServeMux, h *API, opts ListenOptions) {
 
 func checkListen(opts ListenOptions) error {
 	switch {
-	case opts.Listen == "" || opts.InternalListen == "" || opts.MCPPath == "":
+	case opts.Listen == "" || opts.InternalListen == "":
 		return errListenRequired
 	case opts.Logger == nil:
 		return errLoggerRequired

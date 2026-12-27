@@ -1,10 +1,6 @@
-package eve
+package mcp
 
-import (
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-)
-
-const Instructions = `This server exposes one EVE Online character's own account through CCP's official
+const instructions = `This server exposes one EVE Online character's own account through CCP's official
 ESI API. EVE is a single-shard space MMO; everything here is that character's
 real, live account.
 
@@ -80,7 +76,7 @@ Making changes
     compose only affect a client that is currently logged in on that character.
 `
 
-const CorpInstructions = `
+const corpInstructions = `
 Corporation data
   * eve_corp_overview first. It says whether this is a player corp, which
     roles the character holds, and which eve_corp_* tools those roles unlock.
@@ -92,16 +88,3 @@ Corporation data
     wallet and jobs stay on the eve_assets_* / eve_wallet_* / eve_industry_*
     tools; these ones are the shared hangar.
 `
-
-func Register(s *mcp.Server) {
-	registerAccount(s)
-	registerCharacter(s)
-	registerAssets(s)
-	registerWallet(s)
-	registerIndustry(s)
-	registerMarket(s)
-	registerSocial(s)
-	registerUniverse(s)
-	registerCorp(s)
-	registerWrites(s)
-}

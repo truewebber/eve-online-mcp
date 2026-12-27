@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
+
 	"go.uber.org/mock/gomock"
 
 	"github.com/truewebber/gopkg/log"
@@ -41,7 +43,7 @@ func TestCallbackCCPErrorIsStatic(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet,
 		"/auth/callback?error=access_denied&error_description="+payload, nil)
-	(&API{Logger: mocks.QuietLogger(gomock.NewController(t))}).GetAuthCallback(rec, req, GetAuthCallbackParams{})
+	plainAPI(t).GetAuthCallback(rec, req, GetAuthCallbackParams{})
 	assertStaticPage(t, rec, pageRefused)
 	if strings.Contains(rec.Body.String(), payload) || strings.Contains(rec.Body.String(), "access_denied") {
 		t.Fatalf("ccp string rendered: %s", rec.Body.String())
@@ -59,7 +61,7 @@ func TestCallbackMissingCodeIsBadCallback(t *testing.T) {
 	t.Parallel()
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/callback?state=st", nil)
-	(&API{Logger: mocks.QuietLogger(gomock.NewController(t))}).GetAuthCallback(rec, req, GetAuthCallbackParams{})
+	plainAPI(t).GetAuthCallback(rec, req, GetAuthCallbackParams{})
 	assertStaticPage(t, rec, pageBadCallback)
 }
 
@@ -228,6 +230,8 @@ type apiParts struct {
 	chars     *mocks.MockCharacterRepository
 	codes     *mocks.MockAuthcodeRepository
 	clients   *mocks.MockOauthclientRepository
+	// sessions, when nil, is a store that only locks.
+	sessions *mocks.MockSessionRepository
 	// The instance's redirect allow-list: EXTRA_REDIRECT_URIS and ALLOW_LOOPBACK_REDIRECTS.
 	extra    []string
 	loopback bool
@@ -236,41 +240,59 @@ type apiParts struct {
 func apiOver(t *testing.T, parts apiParts) *API {
 	t.Helper()
 	ctrl := gomock.NewController(t)
-	esiC := mocks.NewMockESIClient(ctrl)
-	esiC.EXPECT().ForUser(gomock.Any()).Return(esiC).AnyTimes()
+	quiet := mocks.QuietLogger(ctrl)
 	callback, err := url.JoinPath(parts.publicURL, "auth", "callback")
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := oauth.Host{PublicURL: parts.publicURL, MCPPath: "/mcp", CallbackURL: callback}
-	sessions := mocks.NewMockSessionRepository(ctrl)
+	host, err := oauth.NewHost(parts.publicURL, "/mcp", callback)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessions := parts.sessions
+	if sessions == nil {
+		sessions = mocks.NewMockSessionRepository(ctrl)
+	}
 	sessions.EXPECT().LockCharacter(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	runtime, err := session.Open(session.Options{
-		Mutations:  mocks.NewMockMutationRepository(ctrl),
-		ESI:        esiC,
-		SSO:        parts.sso,
-		Logins:     parts.logins,
-		Characters: parts.chars,
-		Codes:      parts.codes,
-		Sessions:   sessions,
-		Clients:    parts.clients,
-		Confirms:   mocks.NewMockConfirmRepository(ctrl),
-		WithinTx:   func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) },
-		Logger:     mocks.QuietLogger(ctrl),
+		SSO: parts.sso, Characters: parts.chars, Codes: parts.codes, Sessions: sessions, Logger: quiet,
+		WithinTx: func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := oauth.Open(host, runtime, oauth.Options{HMACKey: []byte(testHMACKey), ExtraRedirects: parts.extra, LoopbackRedirects: parts.loopback}, mocks.QuietLogger(ctrl))
+	srv, err := oauth.Open(oauth.Options{
+		Host: host, HMACKey: []byte(testHMACKey), ExtraRedirects: parts.extra, LoopbackRedirects: parts.loopback,
+		Runtime: runtime, Clients: parts.clients, Logins: parts.logins, Codes: parts.codes, Sessions: sessions,
+		SSO: parts.sso, Logger: quiet,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := New(srv, host, []string{testRegistryProof}, parts.logger)
+	tools, err := eve.New(eve.Options{
+		ESI: mocks.NewMockESIClient(ctrl), Resolver: mocks.NewMockESIResolver(ctrl),
+		Confirms: mocks.NewMockConfirmRepository(ctrl), Mutations: mocks.NewMockMutationRepository(ctrl), Logger: quiet,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := New(Options{
+		OAuth: srv, Host: host, Tools: tools, RegistryAuth: []string{testRegistryProof}, Logger: parts.logger,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	return h
+}
+
+// plainAPI is an instance whose stores and CCP are never reached.
+func plainAPI(t *testing.T) *API {
+	t.Helper()
+	ctrl := gomock.NewController(t)
+
+	return callbackAPI(t, mocks.QuietLogger(ctrl), mocks.NewMockLoginstateRepository(ctrl),
+		mocks.NewMockSSOClient(ctrl), mocks.NewMockCharacterRepository(ctrl), mocks.NewMockAuthcodeRepository(ctrl))
 }
 
 func TestIndexLinksToGitHub(t *testing.T) {
@@ -282,10 +304,34 @@ func TestIndexLinksToGitHub(t *testing.T) {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	h.GetIndex(rec, req)
 	body := rec.Body.String()
-	if !strings.Contains(body, githubRepoURL) {
+	if !strings.Contains(body, `href="https://github.com/truewebber/eve-online-mcp"`) {
 		t.Fatalf("missing github link: %s", body)
 	}
 	if strings.Contains(body, "EVE callback") {
 		t.Fatalf("operator callback leaked onto the index: %s", body)
+	}
+}
+
+func TestNewRefusesAMissingDependency(t *testing.T) {
+	t.Parallel()
+	built := plainAPI(t)
+	full := Options{OAuth: built.oauth, Host: built.host, Tools: built.tools, Logger: built.logger}
+	if _, err := New(full); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		strip func(*Options)
+		want  error
+	}{
+		{func(o *Options) { o.OAuth = nil }, errOAuthRequired},
+		{func(o *Options) { o.Host = nil }, errHostRequired},
+		{func(o *Options) { o.Tools = nil }, errToolsRequired},
+		{func(o *Options) { o.Logger = nil }, errLoggerRequired},
+	} {
+		opts := full
+		tc.strip(&opts)
+		if api, err := New(opts); !errors.Is(err, tc.want) || api != nil {
+			t.Fatalf("want %v: api %v err %v", tc.want, api, err)
+		}
 	}
 }

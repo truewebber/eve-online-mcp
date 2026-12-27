@@ -14,20 +14,23 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
 	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	"github.com/truewebber/eve-online-mcp/internal/domain/loginstate"
-	"github.com/truewebber/eve-online-mcp/internal/domain/oauthclient"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
 )
 
 const (
-	issuer         = "https://eve-mcp.example"
-	clientCallback = "http://127.0.0.1:3118/callback"
-	clientState    = "client-state-1"
-	eveState       = "eve-state-1"
-	eveCode        = "eve-code-1"
-	eveVerifier    = "eve-verifier-1"
-	mailScope      = "esi-mail.send_mail.v1"
-	ccpDescription = "The resource owner denied the request <b>now</b>"
+	issuer           = "https://eve-mcp.example"
+	clientCallback   = "http://127.0.0.1:3118/callback"
+	clientState      = "client-state-1"
+	eveState         = "eve-state-1"
+	testClientID     = "client-1"
+	testChallenge    = "challenge"
+	cursorName       = "Cursor"
+	exchangeEndpoint = "/oauth/token"
+	eveCode          = "eve-code-1"
+	eveVerifier      = "eve-verifier-1"
+	mailScope        = "esi-mail.send_mail.v1"
+	ccpDescription   = "The resource owner denied the request <b>now</b>"
 
 	qCode, qState, qIss, qError = "code", "state", "iss", "error"
 	accessDenied                = "access_denied"
@@ -61,8 +64,8 @@ func startSignInLogging(t *testing.T, logger *mocks.MockLogger, extra ...string)
 		chars: mocks.NewMockCharacterRepository(ctrl), codes: mocks.NewMockAuthcodeRepository(ctrl),
 		clients: mocks.NewMockOauthclientRepository(ctrl),
 		record: loginstate.Login{
-			State: eveState, PKCEVerifier: eveVerifier, MCPClientID: "client-1",
-			RedirectURI: clientCallback, MCPState: clientState, CodeChallenge: "challenge",
+			State: eveState, PKCEVerifier: eveVerifier, MCPClientID: testClientID,
+			RedirectURI: clientCallback, MCPState: clientState, CodeChallenge: testChallenge,
 		},
 	}
 	s.mux = http.NewServeMux()
@@ -280,15 +283,14 @@ func TestClientThatSentNoStateGetsNone(t *testing.T) {
 
 func authorizeQuery(redirect string) url.Values {
 	return url.Values{
-		"response_type": {qCode}, "client_id": {"client-1"}, "redirect_uri": {redirect},
-		qState: {clientState}, "code_challenge": {"challenge"}, "code_challenge_method": {"S256"},
+		"response_type": {qCode}, "client_id": {testClientID}, "redirect_uri": {redirect},
+		qState: {clientState}, "code_challenge": {testChallenge}, "code_challenge_method": {"S256"},
 	}
 }
 
 func TestServerThatCannotStartTheEVELoginTellsTheClient(t *testing.T) {
 	t.Parallel()
 	s := startSignIn(t)
-	s.clients.EXPECT().Get(gomock.Any(), "client-1").Return(nil, oauthclient.ErrNotFound)
 	s.sso.EXPECT().PrepareLogin(gomock.Any()).Return(&sso.PreparedLogin{
 		URL: "https://login.eveonline.com/v2/oauth/authorize", State: eveState, Verifier: eveVerifier,
 	}, nil)

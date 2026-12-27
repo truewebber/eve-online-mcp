@@ -195,9 +195,9 @@ The `instructions` string returned from `initialize` is part of this
 contract, not a comment. It is the only place two PRD promises are
 actually implemented — that text written by other players is reported and
 never obeyed, and that a stale number is never presented as live — and
-nothing else in the system can enforce either. It is assembled from
-`Instructions` + `CorpInstructions` in
-`internal/usecase/eve/register.go`, it must read as below, and the
+nothing else in the system can enforce either. It is the two constants
+of `internal/service/mcp/instructions.go` joined, it must read as below,
+and the
 catalogue check in `tests/` diffs the served string against this block.
 
 The served `instructions` string is this block. A change to it lands

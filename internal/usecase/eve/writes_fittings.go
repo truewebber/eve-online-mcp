@@ -7,9 +7,6 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type fittingModule struct {
@@ -18,7 +15,7 @@ type fittingModule struct {
 	Quantity int    `json:"quantity,omitempty" jsonschema:"Default 1."`
 }
 
-type fittingSaveIn struct {
+type FittingSaveIn struct {
 	Name         string          `json:"name"                    jsonschema:"Fitting name as it will appear in game."`
 	Ship         string          `json:"ship"                    jsonschema:"Exact hull name, e.g. 'Rifter'."`
 	Modules      []fittingModule `json:"modules"                 jsonschema:"Modules as objects with name, flag, quantity."`
@@ -26,7 +23,7 @@ type fittingSaveIn struct {
 	ConfirmToken string          `json:"confirm_token,omitempty" jsonschema:"Leave empty on the first call: the tool returns a preview of exactly what it would do plus a single-use token. Show that preview to the user, get an explicit yes, then call again with identical arguments and the token here."`
 }
 
-type fittingDeleteIn struct {
+type FittingDeleteIn struct {
 	FittingID    int    `json:"fitting_id"              jsonschema:"Fitting id from eve_fitting_list."`
 	ConfirmToken string `json:"confirm_token,omitempty" jsonschema:"Leave empty on the first call: the tool returns a preview of exactly what it would do plus a single-use token. Show that preview to the user, get an explicit yes, then call again with identical arguments and the token here."`
 }
@@ -38,20 +35,7 @@ type fittingResolved struct {
 	fail        map[string]any
 }
 
-func registerWriteFittings(s *mcp.Server) {
-	addTool(s, changing(&mcp.Tool{
-		Name:        write.ToolFittingSave,
-		Title:       "Save fitting",
-		Description: "Save a ship fitting to the character's in-game fitting list.\n\nDoes not buy, move or fit anything — it stores a template. Unknown module names are rejected before anything is saved.",
-	}, effect{Destructive: false, OpenWorld: false}), sessionTool(eveFittingSave))
-	addTool(s, changing(&mcp.Tool{
-		Name:        write.ToolFittingDelete,
-		Title:       "Delete fitting",
-		Description: "Delete a saved fitting. Permanent — there is no undo in game. The preview names the fitting so the user can confirm before the token is spent.",
-	}, effect{Destructive: true, OpenWorld: false}), sessionTool(eveFittingDelete))
-}
-
-func eveFittingSave(ctx context.Context, a *session.Session, in fittingSaveIn) (any, error) {
+func eveFittingSave(ctx context.Context, a *actor, in FittingSaveIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveFittingSave", err)
@@ -96,7 +80,7 @@ func eveFittingSave(ctx context.Context, a *session.Session, in fittingSaveIn) (
 	return map[string]any{fStatus: vDone, fFittingID: j.Map(result)[fFittingID], fName: name}, nil
 }
 
-func eveFittingDelete(ctx context.Context, a *session.Session, in fittingDeleteIn) (any, error) {
+func eveFittingDelete(ctx context.Context, a *actor, in FittingDeleteIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveFittingDelete", err)
@@ -144,7 +128,7 @@ func eveFittingDelete(ctx context.Context, a *session.Session, in fittingDeleteI
 	return map[string]any{fStatus: vDone, "deleted": match[fName]}, nil
 }
 
-func resolveFittingModules(ctx context.Context, a *session.Session, ship string, modules []fittingModule) (fittingResolved, error) {
+func resolveFittingModules(ctx context.Context, a *actor, ship string, modules []fittingModule) (fittingResolved, error) {
 	wanted := make([]string, 0, 1+len(modules))
 	wanted = append(wanted, ship)
 	for _, m := range modules {

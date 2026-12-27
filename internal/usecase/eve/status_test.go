@@ -12,7 +12,6 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi/http/esitest"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
 	"github.com/truewebber/eve-online-mcp/internal/observe"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
 func TestServerStatusAgainstFixtures(t *testing.T) {
@@ -30,7 +29,7 @@ func TestServerStatusAgainstFixtures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := eveServerStatus(t.Context(), &session.Session{ESI: client}, empty{})
+	got, err := eveServerStatus(t.Context(), &actor{ESI: client}, NoArgs{})
 	if err != nil {
 		t.Fatal(err)
 	}

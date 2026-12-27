@@ -2,11 +2,7 @@ package oauth
 
 import (
 	"context"
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
-	"net/url"
-	"strings"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -31,29 +27,10 @@ const (
 	countCodesSQL       = `SELECT count(*) FROM auth_codes`
 )
 
-func postToken(ctx context.Context, s *Server, vals url.Values) *httptest.ResponseRecorder {
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/oauth/token", strings.NewReader(vals.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	s.ServeToken(rec, req)
-
-	return rec
-}
-
-func tokenPayload(t *testing.T, payload map[string]any) string {
-	t.Helper()
-	raw, ok := payload["access_token"].(string)
-	if !ok || raw == "" {
-		t.Fatalf("access_token %+v", payload)
-	}
-
-	return raw
-}
-
-func exchangeOK(t *testing.T, s *Server, db *postgres.DB, characterID int64, code, refresh string) map[string]any {
+func exchangeOK(t *testing.T, s *Server, db *postgres.DB, characterID int64, code, refresh string) Access {
 	t.Helper()
 	ctx := context.Background()
-	if err := codes(db).Put(ctx, authcode.Code{
+	if err := codes(t, db).Put(ctx, authcode.Code{
 		Value: code, CharacterID: characterID, RefreshToken: refresh,
 		Scopes: []string{scopePublic}, MCPClientID: "c",
 		RedirectURI: redirect, CodeChallenge: pkceChallenge,
@@ -61,21 +38,16 @@ func exchangeOK(t *testing.T, s *Server, db *postgres.DB, characterID int64, cod
 	}); err != nil {
 		t.Fatal(err)
 	}
-	rec := postToken(ctx, s, url.Values{
-		paramGrantType:    {grantAuthCode},
-		paramCode:         {code},
-		paramCodeVerifier: {pkceVerifier},
-		paramRedirectURI:  {redirect},
-	})
-	if rec.Code != http.StatusOK {
-		t.Fatalf("exchange %s: %d %s", code, rec.Code, rec.Body.String())
+	tokens, err := s.Exchange(ctx, CodeExchange{Code: code, Verifier: pkceVerifier, RedirectURI: redirect})
+	if err != nil {
+		t.Fatalf("exchange %s: %v", code, err)
 	}
-	var payload map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
-		t.Fatal(err)
+	access, err := s.parseAccess(tokens.Access)
+	if err != nil {
+		t.Fatalf("access token of %s: %v", code, err)
 	}
 
-	return payload
+	return access
 }
 
 func TestConcurrentExchangesReplace(t *testing.T) {
@@ -91,45 +63,34 @@ func TestConcurrentExchangesReplace(t *testing.T) {
 	s := testServerSSO(t, db, ssoNotExpectingRevoke(t))
 
 	var wg sync.WaitGroup
-	errc := make(chan int, 2)
-	for i, spec := range []struct{ code, rt string }{
+	errc := make(chan error, 2)
+	for _, spec := range []struct{ code, rt string }{
 		{"ex-a", "rt-a"},
 		{"ex-b", "rt-b"},
 	} {
-		wg.Add(1)
-		go func(code, rt string) {
-			defer wg.Done()
-			if err := codes(db).Put(ctx, authcode.Code{
-				Value: code, CharacterID: characterID, RefreshToken: rt,
+		wg.Go(func() {
+			if err := codes(t, db).Put(ctx, authcode.Code{
+				Value: spec.code, CharacterID: characterID, RefreshToken: spec.rt,
 				Scopes: []string{scopePublic}, MCPClientID: "c",
 				RedirectURI: redirect, CodeChallenge: pkceChallenge,
 				ExpiresAt: time.Now().Add(2 * time.Minute),
 			}); err != nil {
-				errc <- 0
+				errc <- err
 
 				return
 			}
-			rec := postToken(ctx, s, url.Values{
-				paramGrantType:    {grantAuthCode},
-				paramCode:         {code},
-				paramCodeVerifier: {pkceVerifier},
-				paramRedirectURI:  {redirect},
-			})
-			errc <- rec.Code
-		}(spec.code, spec.rt)
-		_ = i
+			_, err := s.Exchange(ctx, CodeExchange{Code: spec.code, Verifier: pkceVerifier, RedirectURI: redirect})
+			errc <- err
+		})
 	}
 	wg.Wait()
 	close(errc)
-	for code := range errc {
-		if code != http.StatusOK && code != 0 {
-			t.Fatalf("status %d", code)
-		}
-		if code == 0 {
-			t.Fatal("put failed")
+	for err := range errc {
+		if err != nil {
+			t.Fatal(err)
 		}
 	}
-	live, err := s.runtime.Sessions.LiveByID(ctx, liveSID(t, db, characterID))
+	live, err := sessions(t, db).LiveByID(ctx, liveSID(t, db, characterID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,18 +110,19 @@ func TestRevokedSIDIsUnauthorized(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := testServer(t, db)
-	payload := exchangeOK(t, s, db, characterID, "kick", "rt-kick")
-	raw := tokenPayload(t, payload)
-	access1, err := s.verifyAccess(raw)
-	info, ref := access1.info, access1.ref
-	if err != nil || info == nil {
-		t.Fatalf("verify %v", err)
-	}
-	if _, err := s.runtime.Sessions.Revoke(ctx, ref.SessionID); err != nil {
+	ref := exchangeOK(t, s, db, characterID, "kick", "rt-kick")
+	raw, err := s.IssueAccess(ref.CharacterID, ref.SessionID)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.VerifyAccess(ctx, raw, nil); err == nil {
-		t.Fatal("want 401 after revoke")
+	if _, err := sessions(t, db).Revoke(ctx, ref.SessionID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.VerifyAccess(ctx, raw); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("after the revoke: %v", err)
+	}
+	if _, err := s.Attach(ctx, ref); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("attach after the revoke: %v", err)
 	}
 }
 
@@ -185,16 +147,11 @@ func TestExpiredUnrevokedDoesNotBlockSignIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := testServer(t, db)
-	payload := exchangeOK(t, s, db, characterID, "day31", "new-rt")
-	access2, err := s.verifyAccess(tokenPayload(t, payload))
-	ref := access2.ref
-	if err != nil {
-		t.Fatal(err)
-	}
+	ref := exchangeOK(t, s, db, characterID, "day31", "new-rt")
 	if ref.SessionID == old.ID {
 		t.Fatal("new sign-in reused expired sid")
 	}
-	live, err := s.runtime.Sessions.LiveByID(ctx, ref.SessionID)
+	live, err := sessions(t, db).LiveByID(ctx, ref.SessionID)
 	if err != nil || live.RefreshToken != "new-rt" {
 		t.Fatalf("live %+v err %v", live, err)
 	}
@@ -211,23 +168,13 @@ func TestRuntimeRebuildsGrantOnNewSID(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := testServer(t, db)
-	first := exchangeOK(t, s, db, characterID, "sid-a", "rt-a")
-	access3, err := s.verifyAccess(tokenPayload(t, first))
-	a := access3.ref
-	if err != nil {
-		t.Fatal(err)
-	}
-	runtimeA := s.SessionFor(int(characterID), a.SessionID)
+	a := exchangeOK(t, s, db, characterID, "sid-a", "rt-a")
+	runtimeA := s.sessionFor(int(characterID), a.SessionID)
 	if runtimeA.SessionID != a.SessionID {
 		t.Fatalf("sid %d", runtimeA.SessionID)
 	}
-	second := exchangeOK(t, s, db, characterID, "sid-b", "rt-b")
-	access4, err := s.verifyAccess(tokenPayload(t, second))
-	b := access4.ref
-	if err != nil {
-		t.Fatal(err)
-	}
-	runtimeB := s.SessionFor(int(characterID), b.SessionID)
+	b := exchangeOK(t, s, db, characterID, "sid-b", "rt-b")
+	runtimeB := s.sessionFor(int(characterID), b.SessionID)
 	if runtimeB.SessionID != b.SessionID {
 		t.Fatalf("rebuilt sid %d want %d", runtimeB.SessionID, b.SessionID)
 	}
@@ -264,14 +211,9 @@ func TestAReplacedGrantIsForgottenAfterTheCommitAndNotRevokedAtCCP(t *testing.T)
 		}
 	})
 	s := testServerSSO(t, db, m)
-	first := exchangeOK(t, s, db, characterID, "first", "rt-first")
-	access5, err := s.verifyAccess(tokenPayload(t, first))
-	pred := access5.ref
-	if err != nil {
-		t.Fatal(err)
-	}
+	pred := exchangeOK(t, s, db, characterID, "first", "rt-first")
 	exchangeOK(t, s, db, characterID, "second", "rt-second")
-	if _, err := s.runtime.Sessions.LiveByID(ctx, pred.SessionID); err == nil {
+	if _, err := sessions(t, db).LiveByID(ctx, pred.SessionID); err == nil {
 		t.Fatal("the predecessor is still live")
 	}
 }
@@ -298,14 +240,14 @@ func TestScopeDriftRevokesThen401(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.VerifyAccess(ctx, tok, nil); err == nil {
-		t.Fatal("short stored scopes must 401")
+	if _, err := s.VerifyAccess(ctx, tok); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("short stored scopes: %v", err)
 	}
-	if _, err := s.runtime.Sessions.LiveByID(ctx, row.ID); err == nil {
+	if _, err := sessions(t, db).LiveByID(ctx, row.ID); err == nil {
 		t.Fatal("short stored scopes must revoke")
 	}
-	if _, err := s.VerifyAccess(ctx, tok, nil); err == nil {
-		t.Fatal("revoked sid must stay 401")
+	if _, err := s.VerifyAccess(ctx, tok); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("revoked sid: %v", err)
 	}
 }
 

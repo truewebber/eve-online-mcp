@@ -1,7 +1,9 @@
-package sweep
+package pgx
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -14,36 +16,32 @@ const (
 	unlockSQL        = `SELECT pg_advisory_unlock($1)`
 )
 
-//go:generate go tool go.uber.org/mock/mockgen -destination=../../mocks/sweep.go -package=mocks -mock_names=Lock=MockSweepLock github.com/truewebber/eve-online-mcp/internal/usecase/sweep Lock
-type Lock interface {
-	Try(ctx context.Context) (bool, error)
-	Release(ctx context.Context) error
-}
+var errPoolRequired = errors.New("sweeplock/pgx: pool is required")
 
-type poolLock struct {
+type Lock struct {
 	pool *pgxpool.Pool
 	mu   sync.Mutex
 	conn *pgxpool.Conn
 }
 
-func NewPoolLock(pool *pgxpool.Pool) (Lock, error) {
+func New(pool *pgxpool.Pool) (*Lock, error) {
 	if pool == nil {
 		return nil, errPoolRequired
 	}
 
-	return &poolLock{pool: pool}, nil
+	return &Lock{pool: pool}, nil
 }
 
-func (l *poolLock) Try(ctx context.Context) (bool, error) {
+func (l *Lock) Try(ctx context.Context) (bool, error) {
 	conn, err := l.pool.Acquire(ctx)
 	if err != nil {
-		return false, wrap("lock", err)
+		return false, wrap("Try", err)
 	}
 	var held bool
 	if err := conn.QueryRow(ctx, tryLockSQL, lockKey).Scan(&held); err != nil {
 		conn.Release()
 
-		return false, wrap("lock", err)
+		return false, wrap("Try", err)
 	}
 	if !held {
 		conn.Release()
@@ -57,7 +55,7 @@ func (l *poolLock) Try(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
-func (l *poolLock) Release(ctx context.Context) error {
+func (l *Lock) Release(ctx context.Context) error {
 	l.mu.Lock()
 	conn := l.conn
 	l.conn = nil
@@ -68,5 +66,13 @@ func (l *poolLock) Release(ctx context.Context) error {
 	_, err := conn.Exec(context.WithoutCancel(ctx), unlockSQL, lockKey)
 	conn.Release()
 
-	return wrap("unlock", err)
+	return wrap("Release", err)
+}
+
+func wrap(op string, err error) error {
+	if err == nil {
+		return nil
+	}
+
+	return fmt.Errorf("sweeplock/pgx: %s: %w", op, err)
 }

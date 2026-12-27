@@ -7,10 +7,9 @@ import (
 	"strings"
 
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-func eveCorpAssetsList(ctx context.Context, a *session.Session, in corpAssetsListIn) (any, error) {
+func eveCorpAssetsList(ctx context.Context, a *actor, in CorpAssetsListIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -111,7 +110,7 @@ type corpLocIn struct {
 	buckets               map[int]*corpAssetBucket
 	placeNames, typeNames map[int]string
 	prices                map[int]map[string]float64
-	in                    corpAssetsListIn
+	in                    CorpAssetsListIn
 	location              askedLocation
 }
 
@@ -145,7 +144,7 @@ func corpAssetBucketTotal(buckets map[int]*corpAssetBucket) float64 {
 	return total
 }
 
-func eveCorpAssetsFind(ctx context.Context, a *session.Session, in corpAssetsFindIn) (any, error) {
+func eveCorpAssetsFind(ctx context.Context, a *actor, in CorpAssetsFindIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -268,7 +267,7 @@ func sumIntField(rows []map[string]any, key string) int {
 	return total
 }
 
-func eveCorpBlueprints(ctx context.Context, a *session.Session, in corpBlueprintsIn) (any, error) {
+func eveCorpBlueprints(ctx context.Context, a *actor, in CorpBlueprintsIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -309,7 +308,7 @@ type corpNameMaps struct {
 	types, places map[int]string
 }
 
-func corpBlueprintNames(ctx context.Context, a *session.Session, corp *session.Corporation, bps []map[string]any) (corpNameMaps, error) {
+func corpBlueprintNames(ctx context.Context, a *actor, corp *corporation, bps []map[string]any) (corpNameMaps, error) {
 	typeIDs := make([]int, 0, len(bps))
 	placeIDs := make([]int, 0, len(bps))
 	for _, b := range bps {

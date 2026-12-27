@@ -93,7 +93,7 @@ func (r Result) PageCount() int {
 	return 1
 }
 
-//go:generate go tool go.uber.org/mock/mockgen -destination=../../mocks/esi.go -package=mocks -mock_names=Client=MockESIClient,TokenSource=MockESITokenSource,Observer=MockESIObserver github.com/truewebber/eve-online-mcp/internal/adapter/esi Client,TokenSource,Observer
+//go:generate go tool go.uber.org/mock/mockgen -destination=../../mocks/esi.go -package=mocks -mock_names=Client=MockESIClient,TokenSource=MockESITokenSource,Observer=MockESIObserver,Resolver=MockESIResolver github.com/truewebber/eve-online-mcp/internal/adapter/esi Client,TokenSource,Observer,Resolver
 type TokenSource interface {
 	AccessToken(ctx context.Context, characterID int) (string, error)
 }
@@ -115,4 +115,17 @@ type Client interface {
 	Put(ctx context.Context, path Route, characterID *int, params map[string]any, jsonBody any) (any, error)
 	Delete(ctx context.Context, path Route, characterID *int, params map[string]any, jsonBody any) (any, error)
 	ForUser(auth TokenSource) Client
+}
+
+type Resolver interface {
+	Names(ctx context.Context, ids []int, characterID *int) (map[int]string, error)
+	Name(ctx context.Context, id int, characterID *int) (string, error)
+	IDsFromNames(ctx context.Context, names []string) (map[string]any, error)
+	ResolveNames(ctx context.Context, names []string, prefer, only []string) (map[string]NameResolution, error)
+	TypeInfo(ctx context.Context, typeID int) (map[string]any, error)
+	GroupName(ctx context.Context, groupID int) string
+	ReferencePrices(ctx context.Context) (map[int]map[string]float64, error)
+	OrderBook(ctx context.Context, typeID, regionID int) (OrderBook, error)
+	Jumps(ctx context.Context, origin, destination int) (GateDistance, error)
+	ForUser(c Client) Resolver
 }

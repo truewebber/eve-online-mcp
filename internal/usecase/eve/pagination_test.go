@@ -36,7 +36,7 @@ func TestMailListCursorRoundTrip(t *testing.T) {
 	).AnyTimes()
 	client.EXPECT().Post(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, errWanted).AnyTimes()
 	a := toolSession(t, client, false)
-	first, err := eveMailList(t.Context(), a, mailListIn{Limit: 2})
+	first, err := eveMailList(t.Context(), a, MailListIn{Limit: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestMailListCursorRoundTrip(t *testing.T) {
 	if cursor != 20 || !j.Bool(body[fTruncated]) {
 		t.Fatalf("first page %+v", body)
 	}
-	second, err := eveMailList(t.Context(), a, mailListIn{LastMailID: cursor})
+	second, err := eveMailList(t.Context(), a, MailListIn{LastMailID: cursor})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestAssetsBlueprintsPageIsOneGet(t *testing.T) {
 	).AnyTimes()
 	client.EXPECT().Post(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, errWanted).AnyTimes()
 	a := toolSession(t, client, false)
-	got, err := eveAssetsBlueprints(t.Context(), a, assetsBlueprintsIn{Page: 2})
+	got, err := eveAssetsBlueprints(t.Context(), a, AssetsBlueprintsIn{Page: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestAssetsBlueprintsPageIsOneGet(t *testing.T) {
 func TestAssetsListOffsetWalk(t *testing.T) {
 	t.Parallel()
 	a := fixtureSession(t)
-	first, err := eveAssetsList(t.Context(), a, assetsListIn{Limit: 10})
+	first, err := eveAssetsList(t.Context(), a, AssetsListIn{Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestAssetsListOffsetWalk(t *testing.T) {
 	if total < 1 {
 		t.Fatalf("total %+v", body)
 	}
-	second, err := eveAssetsList(t.Context(), a, assetsListIn{Limit: 10, Offset: total})
+	second, err := eveAssetsList(t.Context(), a, AssetsListIn{Limit: 10, Offset: total})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestAssetsListOffsetWalk(t *testing.T) {
 func TestCalendarListTruncatedIsLabelled(t *testing.T) {
 	t.Parallel()
 	a := fixtureSession(t)
-	got, err := eveCalendarList(t.Context(), a, calendarListIn{Limit: 2})
+	got, err := eveCalendarList(t.Context(), a, CalendarListIn{Limit: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,17 +135,6 @@ func TestCalendarListTruncatedIsLabelled(t *testing.T) {
 	}
 	if j.Int(body[fNextCursor]) == 0 {
 		t.Fatal("missing next_cursor")
-	}
-}
-
-func TestClass4ToolHasNoPagingParam(t *testing.T) {
-	t.Parallel()
-	got := toolMaps(t, listedTools(t))["eve_character_skills"]
-	props := asMap(t, asMap(t, got["inputSchema"])["properties"])
-	for _, name := range []string{fPage, fOffset, fLastMailID, fFromEvent} {
-		if _, ok := props[name]; ok {
-			t.Fatalf("class-4 tool has %s", name)
-		}
 	}
 }
 

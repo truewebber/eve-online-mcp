@@ -9,19 +9,16 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-type contactsSetIn struct {
+type ContactsSetIn struct {
 	Names        []string `json:"names"                   jsonschema:"Exact character, corporation or alliance names."`
 	Standing     float64  `json:"standing"                jsonschema:"-10.0 to 10.0."`
 	Watched      *bool    `json:"watched,omitempty"       jsonschema:"Add to the watch list. Characters only."`
 	ConfirmToken string   `json:"confirm_token,omitempty" jsonschema:"Leave empty on the first call: the tool returns a preview of exactly what it would do plus a single-use token. Show that preview to the user, get an explicit yes, then call again with identical arguments and the token here."`
 }
 
-type contactsDeleteIn struct {
+type ContactsDeleteIn struct {
 	Names        []string `json:"names"                   jsonschema:"Exact contact names to remove."`
 	ConfirmToken string   `json:"confirm_token,omitempty" jsonschema:"Leave empty on the first call: the tool returns a preview of exactly what it would do plus a single-use token. Show that preview to the user, get an explicit yes, then call again with identical arguments and the token here."`
 }
@@ -38,20 +35,7 @@ type contactApplyResult struct {
 	fail     map[string]any
 }
 
-func registerContacts(s *mcp.Server) {
-	addTool(s, changing(&mcp.Tool{
-		Name:        write.ToolContactsSet,
-		Title:       "Set contacts",
-		Description: "Add or update contacts with a standing.\n\nA negative standing colours that player red in the overview. Treat it as a visible social act.",
-	}, effect{Destructive: true, OpenWorld: false}), sessionTool(eveContactsSet))
-	addTool(s, changing(&mcp.Tool{
-		Name:        write.ToolContactsDelete,
-		Title:       "Delete contacts",
-		Description: "Remove contacts from this character's contact list.\n\nDeleting a contact also clears any standing set on them. That is a visible social change, so confirm the names before the second call. It does not block or report anyone.",
-	}, effect{Destructive: true, OpenWorld: false}), sessionTool(eveContactsDelete))
-}
-
-func eveContactsSet(ctx context.Context, a *session.Session, in contactsSetIn) (any, error) {
+func eveContactsSet(ctx context.Context, a *actor, in ContactsSetIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveContactsSet", err)
@@ -141,7 +125,7 @@ func contactSetPreview(character string, plan contactPlan, standing float64, wat
 	return preview
 }
 
-func eveContactsDelete(ctx context.Context, a *session.Session, in contactsDeleteIn) (any, error) {
+func eveContactsDelete(ctx context.Context, a *actor, in ContactsDeleteIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveContactsDelete", err)
@@ -186,7 +170,7 @@ type contactResolved struct {
 	failure map[string]any
 }
 
-func resolveContacts(ctx context.Context, a *session.Session, namesIn []string) (contactResolved, error) {
+func resolveContacts(ctx context.Context, a *actor, namesIn []string) (contactResolved, error) {
 	only := []string{fCharacters, fCorporations, fAlliances}
 	resolutions, err := a.Resolver.ResolveNames(ctx, namesIn, nil, only)
 	if err != nil {
@@ -261,7 +245,7 @@ type contactApplyIn struct {
 	ops         []contactOp
 }
 
-func applyContactOps(ctx context.Context, a *session.Session, in contactApplyIn) (contactApplyResult, error) {
+func applyContactOps(ctx context.Context, a *actor, in contactApplyIn) (contactApplyResult, error) {
 	appliedU, appliedA := []int{}, []int{}
 	path := esiPath("characters", esiID(in.characterID), "contacts")
 	for _, op := range in.ops {
@@ -301,7 +285,7 @@ type contactOpRun struct {
 	op          contactOp
 }
 
-func runContactOp(ctx context.Context, a *session.Session, in contactOpRun) error {
+func runContactOp(ctx context.Context, a *actor, in contactOpRun) error {
 	var call func(context.Context, esi.Route, *int, map[string]any, any) (any, error)
 	if in.op.verb == vUpdate {
 		call = a.ESI.Put

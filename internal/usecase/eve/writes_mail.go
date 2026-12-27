@@ -8,23 +8,20 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-type mailMarkIn struct {
+type MailMarkIn struct {
 	MailID       int    `json:"mail_id"                 jsonschema:"Mail id from eve_mail_list."`
 	Read         *bool  `json:"read,omitempty"          jsonschema:"True marks it read, False marks it unread. Default true."`
 	ConfirmToken string `json:"confirm_token,omitempty" jsonschema:"Leave empty on the first call: the tool returns a preview of exactly what it would do plus a single-use token. Show that preview to the user, get an explicit yes, then call again with identical arguments and the token here."`
 }
 
-type mailDeleteIn struct {
+type MailDeleteIn struct {
 	MailID       int    `json:"mail_id"                 jsonschema:"Mail id from eve_mail_list."`
 	ConfirmToken string `json:"confirm_token,omitempty" jsonschema:"Leave empty on the first call: the tool returns a preview of exactly what it would do plus a single-use token. Show that preview to the user, get an explicit yes, then call again with identical arguments and the token here."`
 }
 
-type mailSendIn struct {
+type MailSendIn struct {
 	To           []string `json:"to"                      jsonschema:"Exact character, corporation or alliance names."`
 	Subject      string   `json:"subject"                 jsonschema:"Mail subject."`
 	Body         string   `json:"body"                    jsonschema:"Mail body text."`
@@ -32,7 +29,7 @@ type mailSendIn struct {
 	ConfirmToken string   `json:"confirm_token,omitempty" jsonschema:"Leave empty on the first call: the tool returns a preview of exactly what it would do plus a single-use token. Show that preview to the user, get an explicit yes, then call again with identical arguments and the token here."`
 }
 
-type mailComposeIn struct {
+type MailComposeIn struct {
 	To           []string `json:"to"                      jsonschema:"Exact character names, up to 50."`
 	ToGroup      string   `json:"to_group,omitempty"      jsonschema:"One corporation, alliance or mailing list name. EVE allows a single mailing group per mail, so this is one name, not a list."`
 	Subject      string   `json:"subject"                 jsonschema:"Mail subject, up to 1000 characters."`
@@ -55,36 +52,7 @@ type composeRecipients struct {
 	fail         map[string]any
 }
 
-func registerMailOrganize(s *mcp.Server) {
-	addTool(s, changing(&mcp.Tool{
-		Name:        write.ToolMailMark,
-		Title:       "Mark mail read or unread",
-		Description: "Change the read flag on one mail. This does not return the mail's contents — use eve_mail_read for that. Unread mail is what eve_mail_list can filter on; this is how a mail leaves that list.",
-	}, effect{Destructive: false, OpenWorld: false}), sessionTool(eveMailMark))
-	addTool(s, changing(&mcp.Tool{
-		Name:        write.ToolMailDelete,
-		Title:       "Delete mail",
-		Description: "Delete one mail. Permanent — deleted EVE mail cannot be recovered. The preview shows sender, subject and date so the user can confirm.",
-	}, effect{Destructive: true, OpenWorld: false}), sessionTool(eveMailDelete))
-}
-
-func registerMailSend(s *mcp.Server) {
-	addTool(s, changing(&mcp.Tool{
-		Name:        write.ToolMailSend,
-		Title:       "Send mail",
-		Description: "Send an in-game EVE mail from this character to other players.\n\nThe most consequential tool on this server. The mail cannot be recalled. Show the preview to the user word for word — the full body and the priced CSPA charge — and get an explicit yes before confirming. Capped at 5 mails per hour; eve_auth_status reports how many are left. If the user is in front of their client, eve_mail_compose does the same job and leaves the sending to them.",
-	}, effect{Destructive: true, OpenWorld: true}), sessionTool(eveMailSend))
-}
-
-func registerMailCompose(s *mcp.Server) {
-	addTool(s, changing(&mcp.Tool{
-		Name:        write.ToolMailCompose,
-		Title:       "Open mail draft in game",
-		Description: "Open a pre-filled mail in the player's client without sending it.\n\nThe safe half of mail: recipients, subject and body are filled in, the compose window opens in the running game client, and the Send button stays the player's. Nothing leaves the character, no CSPA charge is possible, and it does not count against the hourly send cap. Prefer it over eve_mail_send whenever the user is at their keyboard — eve_mail_send is for a mail that has to go out without them touching the client.\n\nNeeds the EVE client logged in on this character. There is no way to tell from here whether it is, so report that the window was requested, never that a mail was delivered.",
-	}, effect{Destructive: false, OpenWorld: false}), sessionTool(eveMailCompose))
-}
-
-func eveMailMark(ctx context.Context, a *session.Session, in mailMarkIn) (any, error) {
+func eveMailMark(ctx context.Context, a *actor, in MailMarkIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveMailMark", err)
@@ -115,7 +83,7 @@ func eveMailMark(ctx context.Context, a *session.Session, in mailMarkIn) (any, e
 	return map[string]any{fStatus: vDone, fMailID: in.MailID, fRead: read}, nil
 }
 
-func eveMailDelete(ctx context.Context, a *session.Session, in mailDeleteIn) (any, error) {
+func eveMailDelete(ctx context.Context, a *actor, in MailDeleteIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveMailDelete", err)
@@ -153,7 +121,7 @@ func eveMailDelete(ctx context.Context, a *session.Session, in mailDeleteIn) (an
 	return map[string]any{fStatus: vDone, "deleted_subject": mail[fSubject]}, nil
 }
 
-func eveMailSend(ctx context.Context, a *session.Session, in mailSendIn) (any, error) {
+func eveMailSend(ctx context.Context, a *actor, in MailSendIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveMailSend", err)
@@ -203,7 +171,7 @@ func eveMailSend(ctx context.Context, a *session.Session, in mailSendIn) (any, e
 	return map[string]any{fStatus: "sent", fMailID: mailID, "to": resolved.resolvedNames}, nil
 }
 
-func eveMailCompose(ctx context.Context, a *session.Session, in mailComposeIn) (any, error) {
+func eveMailCompose(ctx context.Context, a *actor, in MailComposeIn) (any, error) {
 	if err := rejectComposeBounds(in); err != nil {
 		return nil, err
 	}
@@ -249,7 +217,7 @@ func eveMailCompose(ctx context.Context, a *session.Session, in mailComposeIn) (
 	}, nil
 }
 
-func rejectComposeBounds(in mailComposeIn) error {
+func rejectComposeBounds(in MailComposeIn) error {
 	if len(in.To) == 0 {
 		return ValidationError{Field: "to", Invariant: invariantRequired}
 	}
@@ -316,7 +284,7 @@ func recipientType(category string) string {
 	}
 }
 
-func resolveMailRecipients(ctx context.Context, a *session.Session, to []string) (mailRecipients, error) {
+func resolveMailRecipients(ctx context.Context, a *actor, to []string) (mailRecipients, error) {
 	only := []string{fCharacters, fCorporations, fAlliances}
 	resolutions, err := a.Resolver.ResolveNames(ctx, to, nil, only)
 	if err != nil {
@@ -352,7 +320,7 @@ func resolveMailRecipients(ctx context.Context, a *session.Session, to []string)
 	return mailRecipients{recipients: recipients, resolvedNames: resolvedNames, characterIDs: characterIDs}, nil
 }
 
-func resolveComposeRecipients(ctx context.Context, a *session.Session, to []string, toGroup string) (composeRecipients, error) {
+func resolveComposeRecipients(ctx context.Context, a *actor, to []string, toGroup string) (composeRecipients, error) {
 	resolutions, err := a.Resolver.ResolveNames(ctx, to, nil, []string{fCharacters})
 	if err != nil {
 		return composeRecipients{}, wrap("resolveComposeRecipients", err)
@@ -416,7 +384,7 @@ func nameResolveFail(unknown []string, ambiguous []esi.NameResolution) map[strin
 	return ambiguousResult(parts)
 }
 
-func priceCSPA(ctx context.Context, a *session.Session, characterID int, ids []int) (float64, error) {
+func priceCSPA(ctx context.Context, a *actor, characterID int, ids []int) (float64, error) {
 	if len(ids) == 0 {
 		return 0, nil
 	}

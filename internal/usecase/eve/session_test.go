@@ -2,6 +2,7 @@ package eve
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -23,7 +24,7 @@ import (
 
 const fixturePilotName = "Fixture Pilot"
 
-func fixtureSession(t *testing.T) *session.Session {
+func fixtureSession(t *testing.T) *actor {
 	t.Helper()
 
 	return sessionOver(t, fixtureTransport(t))
@@ -39,7 +40,7 @@ func fixtureTransport(t *testing.T) nhttp.RoundTripper {
 	return &esitest.Fallback{Inner: tr}
 }
 
-func sessionOver(t *testing.T, transport nhttp.RoundTripper) *session.Session {
+func sessionOver(t *testing.T, transport nhttp.RoundTripper) *actor {
 	t.Helper()
 	client, err := esihttp.New(esi.Options{
 		BaseURL:    esi.DefaultBaseURL,
@@ -54,7 +55,29 @@ func sessionOver(t *testing.T, transport nhttp.RoundTripper) *session.Session {
 	return toolSession(t, client, true)
 }
 
-func toolSession(t *testing.T, esiClient esi.Client, refresh bool) *session.Session {
+var errInner = errors.New("dial tcp 10.0.0.1:5432: pgx-detail")
+
+func toolSession(t *testing.T, esiClient esi.Client, refresh bool) *actor {
+	t.Helper()
+
+	return writingSession(t, esiClient, refresh).actor
+}
+
+type writingActor struct {
+	actor     *actor
+	tools     *Tools
+	session   *session.Session
+	confirms  *mocks.MockConfirmRepository
+	mutations *mocks.MockMutationRepository
+}
+
+func (w writingActor) signedIn(t *testing.T) context.Context {
+	t.Helper()
+
+	return session.With(t.Context(), w.session)
+}
+
+func writingSession(t *testing.T, esiClient esi.Client, refresh bool) writingActor {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	logger := mocks.QuietLogger(ctrl)
@@ -91,16 +114,28 @@ func toolSession(t *testing.T, esiClient esi.Client, refresh bool) *session.Sess
 		mock.EXPECT().ForUser(gomock.Any()).Return(mock).AnyTimes()
 	}
 	runtime, err := session.Open(session.Options{
-		ESI: esiClient, SSO: ssoC, Characters: chars, Sessions: sess,
-		Mutations: muts, Confirms: confs, Logger: logger,
-		Clients:  mocks.NewMockOauthclientRepository(ctrl),
-		Logins:   mocks.NewMockLoginstateRepository(ctrl),
+		SSO: ssoC, Characters: chars, Sessions: sess, Logger: logger,
 		Codes:    mocks.NewMockAuthcodeRepository(ctrl),
 		WithinTx: func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	resolver, err := esihttp.NewResolver(esiClient, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools, err := New(Options{ESI: esiClient, Resolver: resolver, Confirms: confs, Mutations: muts, Logger: logger})
+	if err != nil {
+		t.Fatal(err)
+	}
+	signedIn := runtime.ForCharacter(id, sid)
+	a, err := tools.actorOf(signedIn)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	return runtime.ForCharacter(id, sid)
+	return writingActor{
+		actor: a, tools: tools, session: signedIn, confirms: confs, mutations: muts,
+	}
 }

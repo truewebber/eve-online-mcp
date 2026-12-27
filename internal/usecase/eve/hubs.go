@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
 const (
@@ -93,7 +92,7 @@ type namedHubSearch struct {
 	found   bool
 }
 
-func namedHub(ctx context.Context, a *session.Session, text string) (namedHubSearch, error) {
+func namedHub(ctx context.Context, a *actor, text string) (namedHubSearch, error) {
 	wanted := strings.TrimSpace(text)
 	if wanted == "" {
 		return namedHubSearch{}, nil

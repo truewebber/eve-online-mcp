@@ -72,14 +72,14 @@ type indexData struct {
 }
 
 func (h *API) indexBody() string {
-	endpoint := h.OAuth.ResourceURL()
+	endpoint := h.oauth.ResourceURL()
 	links, err := installLinks(endpoint)
 	if err != nil {
-		h.Logger.Error("http: install links", "err", err)
+		h.logger.Error("http: install links", "err", err)
 	}
-	body, err := renderIndex(indexData{Endpoint: endpoint, Install: links, ChatGPT: chatGPTPluginsURL, Repo: githubRepoURL})
+	body, err := renderIndex(indexData{Endpoint: endpoint, Install: links, ChatGPT: chatGPTPluginsURL, Repo: repoURL()})
 	if err != nil {
-		h.Logger.Error("http: index body", "err", err)
+		h.logger.Error("http: index body", "err", err)
 	}
 
 	return body

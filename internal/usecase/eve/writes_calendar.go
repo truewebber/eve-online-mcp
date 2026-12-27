@@ -5,26 +5,15 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-type calendarRespondIn struct {
+type CalendarRespondIn struct {
 	EventID      int    `json:"event_id"                jsonschema:"Event id from eve_calendar_list."`
 	Response     string `json:"response"                jsonschema:"accepted, declined, or tentative."`
 	ConfirmToken string `json:"confirm_token,omitempty" jsonschema:"Leave empty on the first call: the tool returns a preview of exactly what it would do plus a single-use token. Show that preview to the user, get an explicit yes, then call again with identical arguments and the token here."`
 }
 
-func registerCalendar(s *mcp.Server) {
-	addTool(s, changing(&mcp.Tool{
-		Name:        write.ToolCalendarRespond,
-		Title:       "Respond to calendar event",
-		Description: "Respond to a calendar event invitation on this character.\n\nThe organiser and other invitees see accepted, declined or tentative in-game. This only RSVPs; it does not create, edit or delete events. Confirm before sending an answer the player will have to live with.",
-	}, effect{Destructive: true, OpenWorld: false}), sessionTool(eveCalendarRespond))
-}
-
-func eveCalendarRespond(ctx context.Context, a *session.Session, in calendarRespondIn) (any, error) {
+func eveCalendarRespond(ctx context.Context, a *actor, in CalendarRespondIn) (any, error) {
 	response, err := requireEnum(fResponse, in.Response, vAccepted, vDeclined, vTentative)
 	if err != nil {
 		return nil, err

@@ -83,15 +83,14 @@ func openAtCCP(t *testing.T, clientSecret string) *ccpEnv {
 	httpClient := &nhttp.Client{Transport: eveOrESI{ccp: ccp, esi: &esitest.Fallback{Inner: recorded}}}
 	hs := httptest.NewUnstartedServer(nhttp.NotFoundHandler())
 	baseURL := url.URL{Scheme: "http", Host: hs.Listener.Addr().String()}
-	host := oauth.Host{
-		PublicURL:   baseURL.String(),
-		MCPPath:     "/mcp",
-		CallbackURL: baseURL.JoinPath("auth", "callback").String(),
+	host, err := oauth.NewHost(baseURL.String(), "/mcp", baseURL.JoinPath("auth", "callback").String())
+	if err != nil {
+		t.Fatal(err)
 	}
 	ssoClient, err := ssohttp.New(sso.Options{
 		ClientID:     eveClientID,
 		ClientSecret: clientSecret,
-		CallbackURL:  host.CallbackURL,
+		CallbackURL:  host.CallbackURL(),
 		UserAgent:    testUserAgent,
 		Scopes:       write.RequestedScopes(),
 	}, httpClient, logger)
@@ -100,10 +99,9 @@ func openAtCCP(t *testing.T, clientSecret string) *ccpEnv {
 	}
 	server := wire(t, wireIn{
 		db: db, host: host, httpClient: httpClient, logger: logger,
-		sso:   ssoClient,
-		oauth: oauth.Options{HMACKey: []byte(testHMACKey), LoopbackRedirects: true},
+		sso: ssoClient, loopbackRedirects: true,
 	})
-	hs.Config.Handler = mcpMux(t, server.oauth, host, logger)
+	hs.Config.Handler = mcpMux(t, server, logger)
 	hs.Start()
 	t.Cleanup(hs.Close)
 	e := &ccpEnv{

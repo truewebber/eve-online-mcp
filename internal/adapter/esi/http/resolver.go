@@ -66,7 +66,7 @@ func NewResolver(c esi.Client, logger log.Logger) (*Resolver, error) {
 	}, nil
 }
 
-func (r *Resolver) ForUser(c esi.Client) *Resolver {
+func (r *Resolver) ForUser(c esi.Client) esi.Resolver {
 	return &Resolver{esi: c, names: r.names, blobs: r.blobs, prices: r.prices, logger: r.logger}
 }
 
@@ -245,19 +245,6 @@ func (r *Resolver) ReferencePrices(ctx context.Context) (map[int]map[string]floa
 	r.prices.at = time.Now()
 
 	return prices, nil
-}
-
-func (r *Resolver) ReferencePrice(ctx context.Context, typeID int) float64 {
-	prices, err := r.ReferencePrices(ctx)
-	if err != nil {
-		return 0
-	}
-	entry := prices[typeID]
-	if entry["average"] != 0 {
-		return entry["average"]
-	}
-
-	return entry["adjusted"]
 }
 
 // OrderBook reads the orders of one item in one region, up to hubOrderPages pages.

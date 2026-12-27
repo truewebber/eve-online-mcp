@@ -7,7 +7,7 @@ import (
 )
 
 func Instructions() string {
-	return eve.Instructions + eve.CorpInstructions
+	return instructions + corpInstructions
 }
 
 // Tools are fixed until the process exits. A redeploy drops the connection,
@@ -22,6 +22,15 @@ func ServerOptions() *mcp.ServerOptions {
 	}
 }
 
-func Register(s *mcp.Server) {
-	eve.Register(s)
+func Register(s *mcp.Server, tools *eve.Tools) {
+	registerAccount(s, tools)
+	registerCharacter(s, tools)
+	registerAssets(s, tools)
+	registerWallet(s, tools)
+	registerIndustry(s, tools)
+	registerMarket(s, tools)
+	registerSocial(s, tools)
+	registerUniverse(s, tools)
+	registerCorp(s, tools)
+	registerWrites(s, tools)
 }

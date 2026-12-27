@@ -19,7 +19,7 @@ func openRepo(t *testing.T) *Repo {
 	t.Helper()
 	db := pgtest.Open(t, mocks.QuietLogger(gomock.NewController(t)))
 
-	return New(db.Pool())
+	return pgtest.Repo(t, New, db.Pool())
 }
 
 func TestTakeOnce(t *testing.T) {
@@ -118,5 +118,12 @@ func TestHasUnexpiredIsACodeOfThatCharacterTheSweepWouldKeep(t *testing.T) {
 	}
 	if got, err := repo.HasUnexpired(ctx, 8); err != nil || got {
 		t.Fatalf("after the exchange took the code: unexpired %v err %v", got, err)
+	}
+}
+
+func TestNewRefusesNoPool(t *testing.T) {
+	t.Parallel()
+	if repo, err := New(nil); !errors.Is(err, errPoolRequired) || repo != nil {
+		t.Fatalf("repo %v err %v", repo, err)
 	}
 }

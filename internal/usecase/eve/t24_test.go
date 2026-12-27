@@ -21,7 +21,7 @@ const testRecipient = "Tritanium"
 func TestCalendarListCursorRoundTrip(t *testing.T) {
 	t.Parallel()
 	a := fixtureSession(t)
-	first, err := eveCalendarList(t.Context(), a, calendarListIn{Limit: esiCursorPage})
+	first, err := eveCalendarList(t.Context(), a, CalendarListIn{Limit: esiCursorPage})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestCalendarListCursorRoundTrip(t *testing.T) {
 	if cursor != 9050 {
 		t.Fatalf("next_cursor %v", body[fNextCursor])
 	}
-	second, err := eveCalendarList(t.Context(), a, calendarListIn{FromEvent: cursor})
+	second, err := eveCalendarList(t.Context(), a, CalendarListIn{FromEvent: cursor})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestCalendarListAttendeesOneGetPerEvent(t *testing.T) {
 		},
 	).AnyTimes()
 	a := toolSession(t, client, false)
-	if _, err := eveCalendarList(t.Context(), a, calendarListIn{}); err != nil {
+	if _, err := eveCalendarList(t.Context(), a, CalendarListIn{}); err != nil {
 		t.Fatal(err)
 	}
 	if attendeeGets(paths) != 0 {
@@ -71,7 +71,7 @@ func TestCalendarListAttendeesOneGetPerEvent(t *testing.T) {
 	}
 	paths = nil
 	attendees := true
-	if _, err := eveCalendarList(t.Context(), a, calendarListIn{Attendees: &attendees}); err != nil {
+	if _, err := eveCalendarList(t.Context(), a, CalendarListIn{Attendees: &attendees}); err != nil {
 		t.Fatal(err)
 	}
 	if attendeeGets(paths) != 2 {
@@ -94,18 +94,15 @@ func TestMailComposePostsNewmailNotMail(t *testing.T) {
 			return true, nil
 		},
 	)
-	a := toolSession(t, client, false)
-	confs, ok := a.Confirms.(*mocks.MockConfirmRepository)
-	if !ok {
-		t.Fatal("confirms")
-	}
+	writing := writingSession(t, client, false)
+	a, confs := writing.actor, writing.confirms
 	var stored confirm.Confirm
 	confs.EXPECT().Put(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, c confirm.Confirm) error {
 		stored = c
 
 		return nil
 	})
-	preview, err := eveMailCompose(t.Context(), a, mailComposeIn{
+	preview, err := eveMailCompose(t.Context(), a, MailComposeIn{
 		To: []string{testRecipient}, Subject: "hi", Body: "there",
 	})
 	if err != nil {
@@ -117,10 +114,7 @@ func TestMailComposePostsNewmailNotMail(t *testing.T) {
 	}
 	confs.EXPECT().Get(gomock.Any(), token).Return(&stored, nil)
 	confs.EXPECT().Delete(gomock.Any(), token).Return(nil)
-	muts, ok := a.Mutations.(*mocks.MockMutationRepository)
-	if !ok {
-		t.Fatal("mutations")
-	}
+	muts := writing.mutations
 	muts.EXPECT().Append(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, m mutation.Mutation) error {
 		if m.Tool != "eve_mail_compose" || m.Capability != "openwindow" {
 			t.Fatalf("mutation %+v", m)
@@ -128,7 +122,7 @@ func TestMailComposePostsNewmailNotMail(t *testing.T) {
 
 		return nil
 	})
-	got, err := eveMailCompose(t.Context(), a, mailComposeIn{
+	got, err := eveMailCompose(t.Context(), a, MailComposeIn{
 		To: []string{testRecipient}, Subject: "hi", Body: "there", ConfirmToken: token,
 	})
 	if err != nil {
@@ -163,7 +157,7 @@ func TestMailSendCSPAExceedsMintsNoToken(t *testing.T) {
 		},
 	)
 	a := toolSession(t, client, false)
-	_, err := eveMailSend(t.Context(), a, mailSendIn{To: []string{testRecipient}, Subject: "x", Body: "y"})
+	_, err := eveMailSend(t.Context(), a, MailSendIn{To: []string{testRecipient}, Subject: "x", Body: "y"})
 	var exceeds CSPAExceedsError
 	if !errors.As(err, &exceeds) || exceeds.Cost != 10000 {
 		t.Fatalf("%v", err)
@@ -188,7 +182,7 @@ func TestMailSendCSPAUnpricedMintsNoToken(t *testing.T) {
 		},
 	)
 	a := toolSession(t, client, false)
-	_, err := eveMailSend(t.Context(), a, mailSendIn{To: []string{testRecipient}, Subject: "x", Body: "y", ApprovedCost: 1})
+	_, err := eveMailSend(t.Context(), a, MailSendIn{To: []string{testRecipient}, Subject: "x", Body: "y", ApprovedCost: 1})
 	if !errors.Is(err, ErrCSPAUnpriced) {
 		t.Fatalf("%v", err)
 	}
@@ -196,7 +190,7 @@ func TestMailSendCSPAUnpricedMintsNoToken(t *testing.T) {
 
 func TestOpenWindowNewmailIsError(t *testing.T) {
 	t.Parallel()
-	_, err := eveUIOpenWindow(t.Context(), nil, openWindowIn{Window: "newmail", Target: "1"})
+	_, err := eveUIOpenWindow(t.Context(), nil, UIOpenWindowIn{Window: "newmail", Target: "1"})
 	var v ValidationError
 	if !errors.As(err, &v) {
 		t.Fatalf("%v", err)

@@ -19,7 +19,7 @@ func openRepo(t *testing.T) *Repo {
 	t.Helper()
 	db := pgtest.Open(t, mocks.QuietLogger(gomock.NewController(t)))
 
-	return New(db.Pool())
+	return pgtest.Repo(t, New, db.Pool())
 }
 
 func TestPutGetTake(t *testing.T) {
@@ -85,5 +85,12 @@ func TestDeleteExpired(t *testing.T) {
 	n, err := repo.DeleteExpired(ctx)
 	if err != nil || n < 1 {
 		t.Fatalf("purge %d %v", n, err)
+	}
+}
+
+func TestNewRefusesNoPool(t *testing.T) {
+	t.Parallel()
+	if repo, err := New(nil); !errors.Is(err, errPoolRequired) || repo != nil {
+		t.Fatalf("repo %v err %v", repo, err)
 	}
 }

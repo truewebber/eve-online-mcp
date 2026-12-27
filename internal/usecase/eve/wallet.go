@@ -8,12 +8,9 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-type walletHistIn struct {
+type WalletHistoryIn struct {
 	Kind           string `json:"kind,omitempty"            jsonschema:"'journal' is every ISK movement. 'transactions' is market trades. 'both' returns each in its own section. Default journal."`
 	RefType        string `json:"ref_type,omitempty"        jsonschema:"Journal only: keep just one reason code, e.g. 'bounty_prizes'."`
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
@@ -21,15 +18,7 @@ type walletHistIn struct {
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-func registerWallet(s *mcp.Server) {
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_wallet_history",
-		Title:       "Wallet history",
-		Description: "Where the ISK went: journal entries and market trades, with totals by category.\n\nThe current balance is not here — eve_character_overview already carries it. ESI keeps roughly the last 30 days. The by_category summary is computed over the whole window, not just the returned rows.\n\nReturns: period, totals, by_category[], and journal[] / transactions[] depending on kind.",
-	}), sessionTool(walletHistory))
-}
-
-func walletHistory(ctx context.Context, a *session.Session, in walletHistIn) (any, error) {
+func walletHistory(ctx context.Context, a *actor, in WalletHistoryIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -89,7 +78,7 @@ type journalQuery struct {
 	conciseMode   bool
 }
 
-func journalSection(ctx context.Context, a *session.Session, in journalQuery) (map[string]any, error) {
+func journalSection(ctx context.Context, a *actor, in journalQuery) (map[string]any, error) {
 	result, err := a.ESI.GetAllPages(ctx, esiPath("characters", esiID(in.cid), "wallet", "journal"), &in.cid, nil, pagesShort)
 	if err != nil {
 		return nil, wrap("journalSection", err)
@@ -249,7 +238,7 @@ type txQuery struct {
 	conciseMode   bool
 }
 
-func transactionSection(ctx context.Context, a *session.Session, in txQuery) (map[string]any, error) {
+func transactionSection(ctx context.Context, a *actor, in txQuery) (map[string]any, error) {
 	result, err := a.ESI.GetCursorPages(ctx, in.path, esi.CursorQuery{
 		CharacterID: &in.cid, CursorParam: "from_id", CursorKey: "transaction_id",
 		BatchSize: txLookback, MaxPages: txPages,
@@ -273,7 +262,7 @@ type txSummary struct {
 	conciseMode   bool
 }
 
-func summarizeTransactions(ctx context.Context, a *session.Session, in txSummary) (map[string]any, error) {
+func summarizeTransactions(ctx context.Context, a *actor, in txSummary) (map[string]any, error) {
 	entries := j.Maps(in.data)
 	if len(entries) == 0 {
 		return map[string]any{fTransactions: []any{}, fNote: "No market trades in the retained window.", fDataAge: in.stale}, nil
