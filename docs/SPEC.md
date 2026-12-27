@@ -577,8 +577,10 @@ the model a reason not to try the other twelve tools one by one.
   and one call measures the way from at most 25 systems. When the hub
   has no orders for a side, that side is empty, never filled from the
   region, and the answer carries a note that points at `whole_region`.
-  With `quantity` the same orders are walked, best price first, into
-  `buy_now` and `sell_now` (TOOLS.md, Conventions).
+  Volumes count the orders within `price_band_pct` percent of the best
+  price of their side, 10 unless given; `beyond_band` says what lies
+  outside. With `quantity` the orders in the band are walked, best
+  price first, into `buy_now` and `sell_now` (TOOLS.md, Conventions).
   Station and region names shown come from ESI by id, never from code.
   PLEX (type `44992`) trades only in region `19000001`. Its orders and
   price history are always read there, with no hub filter; `hub`,
