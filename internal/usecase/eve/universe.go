@@ -112,11 +112,12 @@ func eveUniverseSearch(ctx context.Context, a *session.Session, in universeSearc
 		return nil, err
 	}
 	if slices.Contains(wanted, kindStation) {
-		hub, isHub, err := namedHub(ctx, a, in.Query)
+		named, err := namedHub(ctx, a, in.Query)
 		if err != nil {
 			return nil, err
 		}
-		if isHub {
+		if named.found {
+			hub := named.station
 			hit.hub = &hub
 			others := slices.DeleteFunc(hit.raw[kindStation], func(id int) bool { return id == hub.Hub.StationID })
 			hit.raw[kindStation] = append([]int{hub.Hub.StationID}, others...)

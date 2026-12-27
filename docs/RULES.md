@@ -199,11 +199,36 @@ implemented (`domain/user/pgx`). A package named `store` that talks
 to every table is every domain's repository glued together — that is
 not an adapter. ESI and SSO are adapters; the database is not.
 
-`service` and `usecase` still speak only their own types: the service
-type is the service's representation, the usecase type is the usecase
-contract. Crossing a boundary is a map, not a leak. A signature we do
-not own (generated OpenAPI, an SDK callback) lives in `service`.
-`int`, `string` and other language builtins are not a layer's types.
+**A type does not leave its layer.** Everything a `usecase` or
+`service` package exports is written in that package's own types:
+function parameters, results, and the fields of exported structs.
+
+- `func (s *Session) Character(ctx) (*Character, error)` is right.
+- `func (s *Session) Character(ctx) (*sso.CharacterToken, error)` is a
+  leak: whoever calls it now depends on the SSO adapter.
+
+To pass data up, copy it into your own type.
+
+**Inside the package there is no such limit.** A usecase calls its
+repositories and clients and works with the types they return. A
+service does the same with its transport: an HTTP service works with
+`net/http` and the generated OpenAPI types, a gRPC service would work
+with its `pb` files. Those libraries are the service's dependencies,
+as repositories are a usecase's.
+
+**A package keeps its dependencies to itself.** It takes them in its
+constructor, and the constructor names their contracts: that is
+normal. It holds them in unexported fields. Nobody takes them from it.
+
+**A stable type travels across layers.** The standard library is
+stable by default: `int`, `string`, `time.Time`. We may declare our
+own. A type is stable because we agreed it is, and a stable type is
+not a domain.
+
+An illustration, not a contract: no such type exists and none is
+agreed. Imagine an `IPAddress` in `gopkg` with its own way to store
+and print an address. Once we call it stable, it travels across
+layers the way `time.Time` does.
 
 ## 12. SQL is declared
 

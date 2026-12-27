@@ -168,7 +168,8 @@ func marketPlace(ctx context.Context, a *session.Session, in marketPriceIn, type
 		return marketPlaceResult{}, err
 	}
 	hub, given := hubByKey(key)
-	out, priced, err := pricedRegion(ctx, a, in.Region, askedHub{hub: hub, given: given})
+	picked, err := pricedRegion(ctx, a, in.Region, askedHub{hub: hub, given: given})
+	out, priced := picked.place, picked.hub
 	if err != nil || out.names != nil || boolDef(in.WholeRegion, false) {
 		return out, err
 	}
@@ -190,9 +191,14 @@ type askedHub struct {
 	given bool
 }
 
-// pricedRegion returns the region to read and the hub to price in it: the hub asked, else the region's own,
-// else Jita when no region is asked either. A nil hub means the asked region has none.
-func pricedRegion(ctx context.Context, a *session.Session, region string, asked askedHub) (marketPlaceResult, *tradeHub, error) {
+// pricedPlace is the region to read and the hub to price in it. A nil hub means the asked region has none.
+type pricedPlace struct {
+	place marketPlaceResult
+	hub   *tradeHub
+}
+
+// pricedRegion picks the hub asked, else the region's own, else Jita when no region is asked either.
+func pricedRegion(ctx context.Context, a *session.Session, region string, asked askedHub) (pricedPlace, error) {
 	if strings.TrimSpace(region) == "" {
 		hub := asked.hub
 		if !asked.given {
@@ -200,31 +206,31 @@ func pricedRegion(ctx context.Context, a *session.Session, region string, asked 
 		}
 		name, err := a.Resolver.Name(ctx, hub.RegionID, nil)
 		if err != nil {
-			return marketPlaceResult{}, nil, wrap("pricedRegion", err)
+			return pricedPlace{}, wrap("pricedRegion", err)
 		}
 
-		return marketPlaceResult{regionID: hub.RegionID, regionName: name}, &hub, nil
+		return pricedPlace{place: marketPlaceResult{regionID: hub.RegionID, regionName: name}, hub: &hub}, nil
 	}
 	r, err := resolveNamed(ctx, a, region, []string{"regions"})
 	if err != nil {
-		return marketPlaceResult{}, nil, err
+		return pricedPlace{}, err
 	}
 	if r.Chosen == nil {
-		return marketPlaceResult{names: []string{region}}, nil, nil
+		return pricedPlace{place: marketPlaceResult{names: []string{region}}, hub: nil}, nil
 	}
 	out := marketPlaceResult{regionID: r.Chosen.ID, regionName: r.Chosen.Name}
 	if asked.given {
 		if asked.hub.RegionID != out.regionID {
-			return marketPlaceResult{}, nil, ValidationError{Field: fHub, Invariant: fmt.Sprintf("contradicts region: %s is not in %s; give one of the two", asked.hub.ShortName, out.regionName)}
+			return pricedPlace{}, ValidationError{Field: fHub, Invariant: fmt.Sprintf("contradicts region: %s is not in %s; give one of the two", asked.hub.ShortName, out.regionName)}
 		}
 
-		return out, &asked.hub, nil
+		return pricedPlace{place: out, hub: &asked.hub}, nil
 	}
 	if own, has := hubOfRegion(out.regionID); has {
-		return out, &own, nil
+		return pricedPlace{place: out, hub: &own}, nil
 	}
 
-	return out, nil, nil
+	return pricedPlace{place: out, hub: nil}, nil
 }
 
 type quoteView struct {

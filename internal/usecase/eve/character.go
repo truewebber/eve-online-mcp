@@ -111,8 +111,9 @@ func filterCharacterSkills(skills []map[string]any, names map[int]string, search
 		if name == "" {
 			name = fmt.Sprintf("#%d", j.Int(skill["skill_id"]))
 		}
-		level, active := skillLevels(skill)
-		if active < level {
+		levels := skillLevelsOf(skill)
+		level := levels.trained
+		if levels.active < level {
 			capped++
 		}
 		if !keepCharacterSkill(name, level, needle, trainedOnly) {
@@ -120,7 +121,7 @@ func filterCharacterSkills(skills []map[string]any, names map[int]string, search
 		}
 		rows = append(rows, map[string]any{
 			fSkill: name, "level": roman(level),
-			"skillpoints": skill["skillpoints_in_skill"], "active_level": roman(active),
+			"skillpoints": skill["skillpoints_in_skill"], "active_level": roman(levels.active),
 		})
 	}
 
@@ -186,37 +187,45 @@ func eveCharacterSkillQueue(ctx context.Context, a *session.Session, _ empty) (a
 	return out, nil
 }
 
-func skillLevels(skill map[string]any) (int, int) {
-	trained := j.Int(skill[esiTrainedLevel])
-	if skill[esiActiveLevel] == nil {
-		return trained, trained
-	}
-
-	return trained, j.Int(skill[esiActiveLevel])
+type skillLevels struct {
+	trained int
+	active  int
 }
 
-func skillSubscription(skills []map[string]any) (string, int, bool) {
+func skillLevelsOf(skill map[string]any) skillLevels {
+	trained := j.Int(skill[esiTrainedLevel])
+	if skill[esiActiveLevel] == nil {
+		return skillLevels{trained: trained, active: trained}
+	}
+
+	return skillLevels{trained: trained, active: j.Int(skill[esiActiveLevel])}
+}
+
+type subscription struct {
+	kind   string
+	capped int
+}
+
+func skillSubscription(skills []map[string]any) (subscription, bool) {
 	if len(skills) == 0 {
-		return "", 0, false
+		return subscription{}, false
 	}
 	capped := 0
 	for _, skill := range skills {
-		trained, active := skillLevels(skill)
-		if active < trained {
+		if levels := skillLevelsOf(skill); levels.active < levels.trained {
 			capped++
 		}
 	}
 	if capped > 0 {
-		return vAlpha, capped, true
+		return subscription{kind: vAlpha, capped: capped}, true
 	}
 
-	return vOmega, 0, true
+	return subscription{kind: vOmega, capped: 0}, true
 }
 
 func applySkillSubscription(out map[string]any, data any) {
-	kind, _, ok := skillSubscription(j.Maps(j.Map(data)[esiSkills]))
-	if ok {
-		out[fSubscription] = kind
+	if sub, ok := skillSubscription(j.Maps(j.Map(data)[esiSkills])); ok {
+		out[fSubscription] = sub.kind
 	}
 }
 

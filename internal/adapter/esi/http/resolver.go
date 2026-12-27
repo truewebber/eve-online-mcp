@@ -285,33 +285,27 @@ func (r *Resolver) OrderBook(ctx context.Context, typeID, regionID int) (esi.Ord
 	return esi.OrderBook{Orders: orders, Incomplete: result.Truncated, DataAge: result.StaleNote()}, nil
 }
 
-// gateJumps is a cached answer of Jumps.
-type gateJumps struct {
-	jumps     int
-	connected bool
-}
-
-// Jumps counts the gate jumps of the shortest route between two systems; the bool is false when no route exists.
+// Jumps counts the gate jumps of the shortest route between two systems.
 // Gates do not move, so an answer is kept like other static data.
-func (r *Resolver) Jumps(ctx context.Context, origin, destination int) (int, bool, error) {
+func (r *Resolver) Jumps(ctx context.Context, origin, destination int) (esi.GateDistance, error) {
 	key := fmt.Sprintf("jumps:%d:%d", origin, destination)
-	if cached, ok := r.blob(key, staticBlobAge).(gateJumps); ok {
-		return cached.jumps, cached.connected, nil
+	if cached, ok := r.blob(key, staticBlobAge).(esi.GateDistance); ok {
+		return cached, nil
 	}
 	route, err := r.esi.Post(ctx, esi.Path("route", esi.ID(origin), esi.ID(destination)), nil, nil, map[string]any{"preference": "Shorter"})
 	if failed, ok := errors.AsType[esi.Error](err); ok && failed.Status == nhttp.StatusNotFound {
 		route, err = nil, nil
 	}
 	if err != nil {
-		return 0, false, wrap("Jumps", err)
+		return esi.GateDistance{}, wrap("Jumps", err)
 	}
-	answer := gateJumps{jumps: 0, connected: false}
+	answer := esi.GateDistance{Jumps: 0, Connected: false}
 	if systems := len(j.Slice(j.Map(route)["route"])); systems > 0 {
-		answer = gateJumps{jumps: systems - 1, connected: true}
+		answer = esi.GateDistance{Jumps: systems - 1, Connected: true}
 	}
 	r.putBlob(key, answer)
 
-	return answer.jumps, answer.connected, nil
+	return answer, nil
 }
 
 func uniquePositive(ids []int) map[int]struct{} {

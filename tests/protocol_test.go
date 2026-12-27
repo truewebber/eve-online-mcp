@@ -27,7 +27,7 @@ func TestInitializeAndToolsList(t *testing.T) {
 func TestMCPUnauthorized(t *testing.T) {
 	t.Parallel()
 	e := openEnv(t)
-	req, err := nhttp.NewRequestWithContext(t.Context(), nhttp.MethodPost, e.server.URL+"/mcp", strings.NewReader(
+	req, err := nhttp.NewRequestWithContext(t.Context(), nhttp.MethodPost, endpoint(t, e.server, "/mcp").String(), strings.NewReader(
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`,
 	))
 	if err != nil {

@@ -13,6 +13,8 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
 )
 
+const ageStateSQL = `UPDATE login_states SET created_at = now() - interval '20 minutes' WHERE state = $1`
+
 func openRepo(t *testing.T) *Repo {
 	t.Helper()
 	db := pgtest.Open(t, mocks.QuietLogger(gomock.NewController(t)))
@@ -59,7 +61,7 @@ func TestGetExpires(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	_, err := repo.pool.Exec(ctx, `UPDATE login_states SET created_at = now() - interval '20 minutes' WHERE state = 'st'`)
+	_, err := repo.pool.Exec(ctx, ageStateSQL, "st")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +79,7 @@ func TestDeleteExpired(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.pool.Exec(ctx, `UPDATE login_states SET created_at = now() - interval '20 minutes' WHERE state = 'old'`); err != nil {
+	if _, err := repo.pool.Exec(ctx, ageStateSQL, "old"); err != nil {
 		t.Fatal(err)
 	}
 	n, err := repo.DeleteExpired(ctx)

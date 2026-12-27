@@ -13,10 +13,11 @@ import (
 )
 
 func (s *Server) VerifyAccess(ctx context.Context, token string, _ *http.Request) (*mcpauth.TokenInfo, error) {
-	info, ref, err := s.verifyAccess(token)
+	verified, err := s.verifyAccess(token)
 	if err != nil {
 		return nil, err
 	}
+	info, ref := verified.info, verified.ref
 	if err := s.requireLive(ctx, ref); err != nil {
 		return nil, mcpauth.ErrInvalidToken
 	}

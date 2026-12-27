@@ -33,7 +33,7 @@ func (s *Server) exchangeCode(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	exchanged, err := s.runtime.Redeem(r.Context(), session.ParkedGrant{
+	opened, err := s.runtime.Redeem(r.Context(), session.ParkedGrant{
 		Code:         ac.Value,
 		CharacterID:  ac.CharacterID,
 		RefreshToken: ac.RefreshToken,
@@ -52,6 +52,5 @@ func (s *Server) exchangeCode(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	s.writeTokens(w, int(exchanged.Session.CharacterID), exchanged.Session.ID, exchanged.Session.ValidTil)
-	s.runtime.RevokeAtCCP(r.Context(), exchanged.Revoked.Tokens)
+	s.writeTokens(w, int(opened.CharacterID), opened.SessionID, opened.ValidTil)
 }

@@ -26,10 +26,14 @@ type Session struct {
 	RevokedAt    *time.Time
 }
 
-// Tokens cleared from unrevoked rows, to revoke at CCP after the commit.
+type Cleared struct {
+	CharacterID  int64
+	RefreshToken string
+}
+
 type Revoked struct {
-	IDs    []int64
-	Tokens []string
+	IDs     []int64
+	Cleared []Cleared
 }
 
 //go:generate go tool go.uber.org/mock/mockgen -destination=../../mocks/session.go -package=mocks -mock_names=Repository=MockSessionRepository github.com/truewebber/eve-online-mcp/internal/domain/session Repository
@@ -40,6 +44,7 @@ type Repository interface {
 	ExpireValidTil(ctx context.Context) (Revoked, error)
 	PurgeRevoked(ctx context.Context) (int64, error)
 	LiveByID(ctx context.Context, id int64) (*Session, error)
+	HasLive(ctx context.Context, characterID int64) (bool, error)
 	LockForRefresh(ctx context.Context, id int64, fn func(string) (string, error)) error
 	LockCharacter(ctx context.Context, characterID int64) error
 }

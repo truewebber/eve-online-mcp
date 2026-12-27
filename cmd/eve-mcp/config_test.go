@@ -12,6 +12,7 @@ import (
 const (
 	testHMACKeyHex = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
 	testListen     = "127.0.0.1:8765"
+	testPublicURL  = "http://127.0.0.1:8765"
 	testInternal   = "127.0.0.1:8766"
 	testDatabase   = "postgres://127.0.0.1:5432/eve_mcp"
 )
@@ -20,7 +21,7 @@ func validConfig() config {
 	return config{
 		Listen:         testListen,
 		InternalListen: testInternal,
-		PublicURL:      "http://" + testListen,
+		PublicURL:      testPublicURL,
 		DatabaseURL:    testDatabase,
 		HMACKey:        testHMACKeyHex,
 	}
@@ -240,7 +241,7 @@ func TestRedirectAllowListOfTheEnvironmentReachesTheOAuthServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Listen, c.InternalListen, c.PublicURL = testListen, testInternal, "http://"+testListen
+	c.Listen, c.InternalListen, c.PublicURL = testListen, testInternal, testPublicURL
 	c.DatabaseURL, c.HMACKey = testDatabase, testHMACKeyHex
 	ready(t, &c)
 	opts := oauthOptions(c)

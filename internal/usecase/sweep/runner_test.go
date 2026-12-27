@@ -2,6 +2,7 @@ package sweep
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -43,12 +44,21 @@ const (
 	testRedirect     = "http://localhost/cb"
 )
 
-func openRunner(t *testing.T) (*Runner, *postgres.DB, *mocks.MockSSOClient) {
+var errCCPDown = errors.New("CCP is down")
+
+type openedRunner struct {
+	runner *Runner
+	db     *postgres.DB
+	sso    *mocks.MockSSOClient
+}
+
+func openRunner(t *testing.T) openedRunner {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	logger := mocks.QuietLogger(ctrl)
 	db := pgtest.Open(t, logger)
 	sso := mocks.NewMockSSOClient(ctrl)
+	sso.EXPECT().ForgetAccess(gomock.Any()).AnyTimes()
 	pool := db.Pool()
 
 	lock, err := NewPoolLock(pool)
@@ -70,7 +80,7 @@ func openRunner(t *testing.T) (*Runner, *postgres.DB, *mocks.MockSSOClient) {
 		t.Fatal(err)
 	}
 
-	return r, db, sso
+	return openedRunner{runner: r, db: db, sso: sso}
 }
 
 func seedCharacter(t *testing.T, db *postgres.DB, id int64) {
@@ -84,7 +94,8 @@ func seedCharacter(t *testing.T, db *postgres.DB, id int64) {
 
 func TestExpireSessionRevokesAtCCP(t *testing.T) {
 	t.Parallel()
-	r, db, sso := openRunner(t)
+	opened := openRunner(t)
+	r, db, sso := opened.runner, opened.db, opened.sso
 	ctx := t.Context()
 	seedCharacter(t, db, 31)
 	row, err := r.sessions.Create(ctx, dbsession.Session{
@@ -110,7 +121,8 @@ func TestExpireSessionRevokesAtCCP(t *testing.T) {
 
 func TestFailedCCPRevokeLeavesSessionRevoked(t *testing.T) {
 	t.Parallel()
-	r, db, sso := openRunner(t)
+	opened := openRunner(t)
+	r, db, sso := opened.runner, opened.db, opened.sso
 	ctx := t.Context()
 	seedCharacter(t, db, 32)
 	row, err := r.sessions.Create(ctx, dbsession.Session{
@@ -122,7 +134,7 @@ func TestFailedCCPRevokeLeavesSessionRevoked(t *testing.T) {
 	if _, err := db.Pool().Exec(ctx, ageValidTilSQL, row.ID); err != nil {
 		t.Fatal(err)
 	}
-	sso.EXPECT().Revoke(gomock.Any(), "rt-fail")
+	sso.EXPECT().Revoke(gomock.Any(), "rt-fail").Return(errCCPDown)
 	r.Once(ctx)
 	var tokenGone, marked bool
 	if err := db.Pool().QueryRow(ctx, sessionRowSQL, row.ID).Scan(&tokenGone, &marked); err != nil {
@@ -135,7 +147,8 @@ func TestFailedCCPRevokeLeavesSessionRevoked(t *testing.T) {
 
 func TestAbandonedAuthCodeRevokedBeforeDelete(t *testing.T) {
 	t.Parallel()
-	r, db, sso := openRunner(t)
+	opened := openRunner(t)
+	r, db, sso := opened.runner, opened.db, opened.sso
 	ctx := t.Context()
 	if err := r.codes.Put(ctx, authcode.Code{
 		Value: "parked", CharacterID: 1, RefreshToken: "rt-code",
@@ -158,11 +171,11 @@ func TestAbandonedAuthCodeRevokedBeforeDelete(t *testing.T) {
 
 func TestAdjacentRowsSurvive(t *testing.T) {
 	t.Parallel()
-	r, db, sso := openRunner(t)
+	opened := openRunner(t)
+	r, db, sso := opened.runner, opened.db, opened.sso
 	ctx := t.Context()
 	live := seedAdjacent(t, r, db)
 	sso.EXPECT().Revoke(gomock.Any(), "rt-exp")
-	sso.EXPECT().Revoke(gomock.Any(), "rt-code")
 	r.Once(ctx)
 	assertAdjacentKept(t, r, db, live)
 	assertAdjacentGone(t, r)
@@ -298,7 +311,8 @@ func assertAdjacentGone(t *testing.T, r *Runner) {
 
 func TestLockHeldSkipsWork(t *testing.T) {
 	t.Parallel()
-	r, db, sso := openRunner(t)
+	opened := openRunner(t)
+	r, db, sso := opened.runner, opened.db, opened.sso
 	ctx := t.Context()
 	seedCharacter(t, db, 35)
 	row, err := r.sessions.Create(ctx, dbsession.Session{
@@ -343,7 +357,8 @@ func TestLockHeldSkipsWork(t *testing.T) {
 
 func TestTwoSweepersDoTheWorkOnce(t *testing.T) {
 	t.Parallel()
-	r1, db, sso := openRunner(t)
+	opened := openRunner(t)
+	r1, db, sso := opened.runner, opened.db, opened.sso
 	logger := mocks.QuietLogger(gomock.NewController(t))
 	pool := db.Pool()
 	lock, err := NewPoolLock(pool)

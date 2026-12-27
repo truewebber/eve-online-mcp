@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,6 +24,11 @@ import (
 const (
 	pkceVerifier  = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 	pkceChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+
+	liveRefreshTokenSQL = `SELECT refresh_token FROM sessions WHERE character_id = $1 AND revoked_at IS NULL`
+	liveSessionIDSQL    = `SELECT id FROM sessions WHERE character_id = $1 AND revoked_at IS NULL`
+	ageValidTilSQL      = `UPDATE sessions SET valid_til = now() - interval '1 day' WHERE id = $1`
+	countCodesSQL       = `SELECT count(*) FROM auth_codes`
 )
 
 func postToken(ctx context.Context, s *Server, vals url.Values) *httptest.ResponseRecorder {
@@ -84,15 +88,7 @@ func TestConcurrentExchangesReplace(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	var revoked atomic.Int64
-	ctrl := gomock.NewController(t)
-	m := mocks.NewMockSSOClient(ctrl)
-	m.EXPECT().PrepareLogin(gomock.Any()).Return(&sso.PreparedLogin{}, nil).AnyTimes()
-	m.EXPECT().AccessToken(gomock.Any(), gomock.Any()).Return(&sso.CharacterToken{AccessToken: "at"}, nil).AnyTimes()
-	m.EXPECT().Revoke(gomock.Any(), gomock.Any()).Do(func(_ context.Context, _ string) {
-		revoked.Add(1)
-	}).AnyTimes()
-	s := testServerSSO(t, db, m)
+	s := testServerSSO(t, db, ssoNotExpectingRevoke(t))
 
 	var wg sync.WaitGroup
 	errc := make(chan int, 2)
@@ -155,7 +151,8 @@ func TestRevokedSIDIsUnauthorized(t *testing.T) {
 	s := testServer(t, db)
 	payload := exchangeOK(t, s, db, characterID, "kick", "rt-kick")
 	raw := tokenPayload(t, payload)
-	info, ref, err := s.verifyAccess(raw)
+	access1, err := s.verifyAccess(raw)
+	info, ref := access1.info, access1.ref
 	if err != nil || info == nil {
 		t.Fatalf("verify %v", err)
 	}
@@ -184,12 +181,13 @@ func TestExpiredUnrevokedDoesNotBlockSignIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Pool().Exec(ctx, `UPDATE sessions SET valid_til = now() - interval '1 day' WHERE id = $1`, old.ID); err != nil {
+	if _, err := db.Pool().Exec(ctx, ageValidTilSQL, old.ID); err != nil {
 		t.Fatal(err)
 	}
 	s := testServer(t, db)
 	payload := exchangeOK(t, s, db, characterID, "day31", "new-rt")
-	_, ref, err := s.verifyAccess(tokenPayload(t, payload))
+	access2, err := s.verifyAccess(tokenPayload(t, payload))
+	ref := access2.ref
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +212,8 @@ func TestRuntimeRebuildsGrantOnNewSID(t *testing.T) {
 	}
 	s := testServer(t, db)
 	first := exchangeOK(t, s, db, characterID, "sid-a", "rt-a")
-	_, a, err := s.verifyAccess(tokenPayload(t, first))
+	access3, err := s.verifyAccess(tokenPayload(t, first))
+	a := access3.ref
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +222,8 @@ func TestRuntimeRebuildsGrantOnNewSID(t *testing.T) {
 		t.Fatalf("sid %d", runtimeA.SessionID)
 	}
 	second := exchangeOK(t, s, db, characterID, "sid-b", "rt-b")
-	_, b, err := s.verifyAccess(tokenPayload(t, second))
+	access4, err := s.verifyAccess(tokenPayload(t, second))
+	b := access4.ref
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +236,17 @@ func TestRuntimeRebuildsGrantOnNewSID(t *testing.T) {
 	}
 }
 
-func TestCCPRevokeAfterCommit(t *testing.T) {
+func ssoNotExpectingRevoke(t *testing.T) *mocks.MockSSOClient {
+	t.Helper()
+	m := mocks.NewMockSSOClient(gomock.NewController(t))
+	m.EXPECT().PrepareLogin(gomock.Any()).Return(&sso.PreparedLogin{}, nil).AnyTimes()
+	m.EXPECT().AccessToken(gomock.Any(), gomock.Any()).Return(&sso.CharacterToken{AccessToken: "at"}, nil).AnyTimes()
+	m.EXPECT().ForgetAccess(gomock.Any()).AnyTimes()
+
+	return m
+}
+
+func TestAReplacedGrantIsForgottenAfterTheCommitAndNotRevokedAtCCP(t *testing.T) {
 	t.Parallel()
 	db := openDB(t)
 	ctx := context.Background()
@@ -246,62 +256,23 @@ func TestCCPRevokeAfterCommit(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	seen := make(chan string, 1)
-	ctrl := gomock.NewController(t)
-	m := mocks.NewMockSSOClient(ctrl)
-	m.EXPECT().PrepareLogin(gomock.Any()).Return(&sso.PreparedLogin{}, nil).AnyTimes()
-	m.EXPECT().AccessToken(gomock.Any(), gomock.Any()).Return(&sso.CharacterToken{AccessToken: "at"}, nil).AnyTimes()
-	m.EXPECT().Revoke(gomock.Any(), gomock.Any()).Do(func(_ context.Context, tok string) {
-		var n int
-		if err := db.Pool().QueryRow(ctx, `
-			SELECT count(*) FROM sessions
-			WHERE character_id = $1 AND revoked_at IS NULL`, characterID).Scan(&n); err != nil || n != 1 {
-			t.Errorf("revoke before commit: n=%d err=%v", n, err)
+	m := mocks.NewMockSSOClient(gomock.NewController(t))
+	m.EXPECT().ForgetAccess("rt-first").Do(func(string) {
+		var live string
+		if err := db.Pool().QueryRow(ctx, liveRefreshTokenSQL, characterID).Scan(&live); err != nil || live != "rt-second" {
+			t.Errorf("forgotten before the commit: live %q err %v", live, err)
 		}
-		seen <- tok
-	}).AnyTimes()
+	})
 	s := testServerSSO(t, db, m)
-	exchangeOK(t, s, db, characterID, "first", "rt-first")
-	exchangeOK(t, s, db, characterID, "second", "rt-second")
-	select {
-	case tok := <-seen:
-		if tok != "rt-first" {
-			t.Fatalf("revoked %q", tok)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("CCP revoke not observed")
-	}
-	if _, err := s.runtime.Sessions.LiveByID(ctx, liveSID(t, db, characterID)); err != nil {
-		t.Fatalf("row must stay live after a failing-looking revoke: %v", err)
-	}
-}
-
-func TestFailingCCPRevokeLeavesRowRevoked(t *testing.T) {
-	t.Parallel()
-	db := openDB(t)
-	ctx := context.Background()
-	const characterID int64 = 506
-	if err := characters(t, db).Upsert(ctx, character.Character{
-		ID: characterID, Name: janeDoe, OwnerHash: "h",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	ctrl := gomock.NewController(t)
-	m := mocks.NewMockSSOClient(ctrl)
-	m.EXPECT().PrepareLogin(gomock.Any()).Return(&sso.PreparedLogin{}, nil).AnyTimes()
-	m.EXPECT().AccessToken(gomock.Any(), gomock.Any()).Return(&sso.CharacterToken{AccessToken: "at"}, nil).AnyTimes()
-	m.EXPECT().Revoke(gomock.Any(), gomock.Any()).Do(func(context.Context, string) {
-		// CCP failed; we still dropped the predecessor locally.
-	}).AnyTimes()
-	s := testServerSSO(t, db, m)
-	first := exchangeOK(t, s, db, characterID, "keep", "rt-keep")
-	_, pred, err := s.verifyAccess(tokenPayload(t, first))
+	first := exchangeOK(t, s, db, characterID, "first", "rt-first")
+	access5, err := s.verifyAccess(tokenPayload(t, first))
+	pred := access5.ref
 	if err != nil {
 		t.Fatal(err)
 	}
-	exchangeOK(t, s, db, characterID, "next", "rt-next")
+	exchangeOK(t, s, db, characterID, "second", "rt-second")
 	if _, err := s.runtime.Sessions.LiveByID(ctx, pred.SessionID); err == nil {
-		t.Fatal("predecessor must be revoked even if CCP revoke is a no-op")
+		t.Fatal("the predecessor is still live")
 	}
 }
 
@@ -341,9 +312,7 @@ func TestScopeDriftRevokesThen401(t *testing.T) {
 func liveSID(t *testing.T, db *postgres.DB, characterID int64) int64 {
 	t.Helper()
 	var id int64
-	err := db.Pool().QueryRow(context.Background(), `
-		SELECT id FROM sessions
-		WHERE character_id = $1 AND revoked_at IS NULL`, characterID).Scan(&id)
+	err := db.Pool().QueryRow(context.Background(), liveSessionIDSQL, characterID).Scan(&id)
 	if err != nil {
 		t.Fatal(err)
 	}

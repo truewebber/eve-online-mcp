@@ -50,5 +50,6 @@ type Client interface {
 	PrepareLogin(scopes []string) (*PreparedLogin, error)
 	ExchangeCode(ctx context.Context, code, verifier string) (*CharacterToken, error)
 	AccessToken(ctx context.Context, refreshToken string) (*CharacterToken, error)
-	Revoke(ctx context.Context, refreshToken string)
+	Revoke(ctx context.Context, refreshToken string) error
+	ForgetAccess(refreshToken string)
 }

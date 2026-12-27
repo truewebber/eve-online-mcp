@@ -7,35 +7,29 @@ import (
 	"time"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
-	"github.com/truewebber/eve-online-mcp/internal/domain/authcode"
-	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	"github.com/truewebber/eve-online-mcp/internal/domain/loginstate"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
+	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-type Callback struct {
-	Redirect string
-	Token    *sso.CharacterToken
-}
-
-func (s *Server) CompleteCallback(ctx context.Context, code, eveState string) (Callback, error) {
+func (s *Server) CompleteCallback(ctx context.Context, code, eveState string) (string, error) {
 	st, err := s.logins.Take(ctx, eveState)
 	if errors.Is(err, loginstate.ErrNotFound) {
-		return Callback{}, ErrUnknownLogin
+		return "", ErrUnknownLogin
 	}
 	if err != nil {
-		return Callback{}, unavailable(err)
+		return "", unavailable(err)
 	}
 	token, err := s.login.ExchangeCode(ctx, code, st.PKCEVerifier)
 	if err != nil {
-		return Callback{}, s.returnToClient(st, classifySSO(err))
+		return "", s.returnToClient(st.RedirectURI, st.MCPState, classifySSO(err))
 	}
-	loc, err := s.finishMCP(ctx, st, token)
+	loc, err := s.finishMCP(ctx, st.MCPState, signedIn(st, token))
 	if err != nil {
-		return Callback{}, s.returnToClient(st, err)
+		return "", s.returnToClient(st.RedirectURI, st.MCPState, err)
 	}
 
-	return Callback{Redirect: loc, Token: token}, nil
+	return loc, nil
 }
 
 // RefuseCallback answers CCP's error at the EVE callback: the error response
@@ -70,8 +64,8 @@ func (e ReturnError) Error() string { return e.err.Error() }
 
 func (e ReturnError) Unwrap() error { return e.err }
 
-func (s *Server) returnToClient(st *loginstate.Login, err error) error {
-	loc, buildErr := s.authResponse(st.RedirectURI, st.MCPState, paramError, authErrorCode(err))
+func (s *Server) returnToClient(redirectURI, state string, err error) error {
+	loc, buildErr := s.authResponse(redirectURI, state, paramError, authErrorCode(err))
 	if buildErr != nil {
 		return err
 	}
@@ -111,62 +105,35 @@ func (s *Server) authResponse(redirectURI, state, key, value string) (string, er
 	return u.String(), nil
 }
 
-func (s *Server) finishMCP(ctx context.Context, p *loginstate.Login, token *sso.CharacterToken) (string, error) {
-	if missing := write.MissingScopes(token.Scopes); len(missing) > 0 {
-		s.logger.Info("oauth: short grant", "character", token.CharacterName, "missing", missing)
+func signedIn(st *loginstate.Login, token *sso.CharacterToken) session.SignedIn {
+	return session.SignedIn{
+		Code:          randomID(authCodeBytes),
+		ExpiresAt:     time.Now().Add(codeTTL),
+		CharacterID:   int64(token.CharacterID),
+		CharacterName: token.CharacterName,
+		OwnerHash:     token.OwnerHash,
+		RefreshToken:  token.RefreshToken,
+		Scopes:        token.Scopes,
+		MCPClientID:   st.MCPClientID,
+		RedirectURI:   st.RedirectURI,
+		CodeChallenge: st.CodeChallenge,
+	}
+}
+
+func (s *Server) finishMCP(ctx context.Context, state string, in session.SignedIn) (string, error) {
+	if missing := write.MissingScopes(in.Scopes); len(missing) > 0 {
+		s.logger.Info("oauth: short grant", "character", in.CharacterName, "missing", missing)
 
 		return "", ShortGrantError{Missing: missing}
 	}
-	if err := s.revokeOnOwnerHashChange(ctx, token); err != nil {
-		return "", err
-	}
-	if err := s.runtime.Characters.Upsert(ctx, character.Character{
-		ID: int64(token.CharacterID), Name: token.CharacterName, OwnerHash: token.OwnerHash,
-	}); err != nil {
+	if err := s.runtime.Park(ctx, in); err != nil {
 		return "", unavailable(err)
 	}
-	scopes := token.Scopes
-	if scopes == nil {
-		scopes = []string{}
-	}
-	code := randomID(authCodeBytes)
-	if err := s.codes.Put(ctx, authcode.Code{
-		Value:         code,
-		CharacterID:   int64(token.CharacterID),
-		RefreshToken:  token.RefreshToken,
-		Scopes:        scopes,
-		MCPClientID:   p.MCPClientID,
-		RedirectURI:   p.RedirectURI,
-		CodeChallenge: p.CodeChallenge,
-		ExpiresAt:     time.Now().Add(codeTTL),
-	}); err != nil {
-		return "", unavailable(err)
-	}
-	loc, err := s.authResponse(p.RedirectURI, p.MCPState, paramCode, code)
+	loc, err := s.authResponse(in.RedirectURI, state, paramCode, in.Code)
 	if err != nil {
 		return "", err
 	}
-	s.logger.Info("oauth: mcp authorized", "character", token.CharacterName, "character_id", token.CharacterID)
+	s.logger.Info("oauth: mcp authorized", "character", in.CharacterName, "character_id", in.CharacterID)
 
 	return loc, nil
-}
-
-func (s *Server) revokeOnOwnerHashChange(ctx context.Context, token *sso.CharacterToken) error {
-	existing, err := s.runtime.Characters.Get(ctx, int64(token.CharacterID))
-	if errors.Is(err, character.ErrNotFound) {
-		return nil
-	}
-	if err != nil {
-		return unavailable(err)
-	}
-	if existing.OwnerHash == token.OwnerHash {
-		return nil
-	}
-	revoked, err := s.runtime.Sessions.RevokeAllForCharacter(ctx, int64(token.CharacterID))
-	if err != nil {
-		return unavailable(err)
-	}
-	s.runtime.RevokeAtCCP(ctx, revoked.Tokens)
-
-	return nil
 }

@@ -71,6 +71,18 @@ func (mr *MockSSOClientMockRecorder) ExchangeCode(ctx, code, verifier any) *gomo
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExchangeCode", reflect.TypeOf((*MockSSOClient)(nil).ExchangeCode), ctx, code, verifier)
 }
 
+// ForgetAccess mocks base method.
+func (m *MockSSOClient) ForgetAccess(refreshToken string) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "ForgetAccess", refreshToken)
+}
+
+// ForgetAccess indicates an expected call of ForgetAccess.
+func (mr *MockSSOClientMockRecorder) ForgetAccess(refreshToken any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ForgetAccess", reflect.TypeOf((*MockSSOClient)(nil).ForgetAccess), refreshToken)
+}
+
 // PrepareLogin mocks base method.
 func (m *MockSSOClient) PrepareLogin(scopes []string) (*sso.PreparedLogin, error) {
 	m.ctrl.T.Helper()
@@ -87,9 +99,11 @@ func (mr *MockSSOClientMockRecorder) PrepareLogin(scopes any) *gomock.Call {
 }
 
 // Revoke mocks base method.
-func (m *MockSSOClient) Revoke(ctx context.Context, refreshToken string) {
+func (m *MockSSOClient) Revoke(ctx context.Context, refreshToken string) error {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "Revoke", ctx, refreshToken)
+	ret := m.ctrl.Call(m, "Revoke", ctx, refreshToken)
+	ret0, _ := ret[0].(error)
+	return ret0
 }
 
 // Revoke indicates an expected call of Revoke.

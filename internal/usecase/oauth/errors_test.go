@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
 
@@ -58,7 +57,7 @@ func TestAuthorizeThatCannotPrepareTheLoginTellsTheClientAndDoesNotLeak(t *testi
 	if strings.Contains(string(body)+loc, errPrepareSSO.Error()) {
 		t.Fatalf("leaked: %s %s", loc, body)
 	}
-	want := "http://localhost:1/cb?error=server_error&iss=" + url.QueryEscape(s.Base()) + "&state=st"
+	want := "http://localhost:1/cb?error=server_error&iss=http%3A%2F%2F127.0.0.1%3A8765&state=st"
 	if rec.Code != http.StatusFound || loc != want {
 		t.Fatalf("status %d, Location %s, want %s", rec.Code, loc, want)
 	}

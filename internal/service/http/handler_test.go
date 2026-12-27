@@ -243,6 +243,8 @@ func apiOver(t *testing.T, parts apiParts) *API {
 		t.Fatal(err)
 	}
 	host := oauth.Host{PublicURL: parts.publicURL, MCPPath: "/mcp", CallbackURL: callback}
+	sessions := mocks.NewMockSessionRepository(ctrl)
+	sessions.EXPECT().LockCharacter(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	runtime, err := session.Open(session.Options{
 		Mutations:  mocks.NewMockMutationRepository(ctrl),
 		ESI:        esiC,
@@ -250,7 +252,7 @@ func apiOver(t *testing.T, parts apiParts) *API {
 		Logins:     parts.logins,
 		Characters: parts.chars,
 		Codes:      parts.codes,
-		Sessions:   mocks.NewMockSessionRepository(ctrl),
+		Sessions:   sessions,
 		Clients:    parts.clients,
 		Confirms:   mocks.NewMockConfirmRepository(ctrl),
 		WithinTx:   func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) },

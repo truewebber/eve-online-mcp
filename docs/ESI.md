@@ -154,7 +154,7 @@ the SSO). Documented in the official SSO guide.
 |---|---|---|
 | `GET https://login.eveonline.com/v2/oauth/authorize` | browser login, PKCE S256 | [Authorization code flow](https://developers.eveonline.com/docs/services/sso/) · [Web based SSO flow](https://docs.esi.evetech.net/docs/sso/web_based_sso_flow.html) |
 | `POST https://login.eveonline.com/v2/oauth/token` | code → tokens; refresh | [Token exchange](https://docs.esi.evetech.net/docs/sso/web_based_sso_flow.html) · [Refreshing tokens](https://docs.esi.evetech.net/docs/sso/refreshing_access_tokens.html) |
-| `POST https://login.eveonline.com/v2/oauth/revoke` | revoke refresh token (`eve_auth_logout`) | [SSO guide](https://developers.eveonline.com/docs/services/sso/) |
+| `POST https://login.eveonline.com/v2/oauth/revoke` | revoke a refresh token; ends every grant of its character, so it is sent only when the character is left with no sign-in: `eve_auth_logout` and the sweeps (SPEC §3.1) | [Revoking refresh tokens](https://docs.esi.evetech.net/docs/sso/revoking_refresh_tokens.html) |
 | `GET https://login.eveonline.com/oauth/jwks` | keys to validate EVE JWTs | [Validating JWT tokens](https://docs.esi.evetech.net/docs/sso/validating_eve_jwt.html) |
 
 ## 6. Rules that apply to every row

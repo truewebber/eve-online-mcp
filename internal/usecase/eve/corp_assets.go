@@ -6,7 +6,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	"github.com/truewebber/eve-online-mcp/internal/j"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
@@ -19,7 +18,7 @@ func eveCorpAssetsList(ctx context.Context, a *session.Session, in corpAssetsLis
 	if err != nil {
 		return nil, err
 	}
-	result, err := a.ESI.GetAllPages(ctx, esiPath("corporations", esiID(corp.CorporationID), "assets"), &corp.Token.CharacterID, nil, pagesCorpAssets)
+	result, err := a.ESI.GetAllPages(ctx, esiPath("corporations", esiID(corp.CorporationID), "assets"), &corp.Character.CharacterID, nil, pagesCorpAssets)
 	if err != nil {
 		return nil, wrap("eveCorpAssetsList", err)
 	}
@@ -37,7 +36,7 @@ func eveCorpAssetsList(ctx context.Context, a *session.Session, in corpAssetsLis
 	if err != nil {
 		return nil, wrap("eveCorpAssetsList", err)
 	}
-	placeNames, err := a.Resolver.Names(ctx, valuesOf(roots), &corp.Token.CharacterID)
+	placeNames, err := a.Resolver.Names(ctx, valuesOf(roots), &corp.Character.CharacterID)
 	if err != nil {
 		return nil, wrap("eveCorpAssetsList", err)
 	}
@@ -154,7 +153,7 @@ func eveCorpAssetsFind(ctx context.Context, a *session.Session, in corpAssetsFin
 	if err != nil {
 		return nil, err
 	}
-	result, err := a.ESI.GetAllPages(ctx, esiPath("corporations", esiID(corp.CorporationID), "assets"), &corp.Token.CharacterID, nil, pagesCorpAssets)
+	result, err := a.ESI.GetAllPages(ctx, esiPath("corporations", esiID(corp.CorporationID), "assets"), &corp.Character.CharacterID, nil, pagesCorpAssets)
 	if err != nil {
 		return nil, wrap("eveCorpAssetsFind", err)
 	}
@@ -169,7 +168,7 @@ func eveCorpAssetsFind(ctx context.Context, a *session.Session, in corpAssetsFin
 	}
 	divs := corpDivisions(ctx, a, corp)
 	roots := rootLocations(items)
-	placeNames, err := a.Resolver.Names(ctx, corpAssetFindPlaceIDs(matches, roots), &corp.Token.CharacterID)
+	placeNames, err := a.Resolver.Names(ctx, corpAssetFindPlaceIDs(matches, roots), &corp.Character.CharacterID)
 	if err != nil {
 		return nil, wrap("eveCorpAssetsFind", err)
 	}
@@ -277,7 +276,7 @@ func eveCorpBlueprints(ctx context.Context, a *session.Session, in corpBlueprint
 	if err != nil {
 		return nil, err
 	}
-	result, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "blueprints"), &corp.Token.CharacterID, esiPageQuery(in.Page, nil), nil)
+	result, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "blueprints"), &corp.Character.CharacterID, esiPageQuery(in.Page, nil), nil)
 	if err != nil {
 		return nil, wrap("eveCorpBlueprints", err)
 	}
@@ -310,7 +309,7 @@ type corpNameMaps struct {
 	types, places map[int]string
 }
 
-func corpBlueprintNames(ctx context.Context, a *session.Session, corp *character.Corporation, bps []map[string]any) (corpNameMaps, error) {
+func corpBlueprintNames(ctx context.Context, a *session.Session, corp *session.Corporation, bps []map[string]any) (corpNameMaps, error) {
 	typeIDs := make([]int, 0, len(bps))
 	placeIDs := make([]int, 0, len(bps))
 	for _, b := range bps {
@@ -321,7 +320,7 @@ func corpBlueprintNames(ctx context.Context, a *session.Session, corp *character
 	if err != nil {
 		return corpNameMaps{}, wrap("corpBlueprintNames", err)
 	}
-	placeNames, err := a.Resolver.Names(ctx, placeIDs, &corp.Token.CharacterID)
+	placeNames, err := a.Resolver.Names(ctx, placeIDs, &corp.Character.CharacterID)
 	if err != nil {
 		return corpNameMaps{}, wrap("corpBlueprintNames", err)
 	}

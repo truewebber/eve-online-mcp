@@ -272,13 +272,13 @@ func (s *Server) ServeAuthorize(w http.ResponseWriter, r *http.Request) {
 	record := loginstate.Login{MCPClientID: mcpClient, RedirectURI: redirect, MCPState: state, CodeChallenge: challenge}
 	prep, err := s.login.PrepareLogin(nil)
 	if err != nil {
-		s.authorizeFailed(w, r, record, err)
+		s.authorizeFailed(w, r, record.RedirectURI, record.MCPState, err)
 
 		return
 	}
 	record.State, record.PKCEVerifier, record.Scopes = prep.State, prep.Verifier, prep.Scopes
 	if err := s.logins.Put(r.Context(), record); err != nil {
-		s.authorizeFailed(w, r, record, err)
+		s.authorizeFailed(w, r, record.RedirectURI, record.MCPState, err)
 
 		return
 	}
@@ -310,8 +310,8 @@ func (s *Server) ServeToken(w http.ResponseWriter, r *http.Request) {
 
 // authorizeFailed reports a failure to a client whose redirect_uri has
 // passed the allow-list.
-func (s *Server) authorizeFailed(w http.ResponseWriter, r *http.Request, record loginstate.Login, err error) {
-	loc, buildErr := s.authResponse(record.RedirectURI, record.MCPState, paramError, codeServerError)
+func (s *Server) authorizeFailed(w http.ResponseWriter, r *http.Request, redirectURI, state string, err error) {
+	loc, buildErr := s.authResponse(redirectURI, state, paramError, codeServerError)
 	if buildErr != nil {
 		s.writeOAuthError(w, err)
 

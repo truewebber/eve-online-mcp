@@ -2,8 +2,6 @@ package httpsvc
 
 import (
 	"errors"
-	"fmt"
-	"html"
 	"net/http"
 
 	"github.com/truewebber/gopkg/log"
@@ -68,23 +66,13 @@ func (h *API) GetAuthCallback(w http.ResponseWriter, r *http.Request, _ GetAuthC
 
 		return
 	}
-	cb, err := h.OAuth.CompleteCallback(r.Context(), code, state)
+	toClient, err := h.OAuth.CompleteCallback(r.Context(), code, state)
 	if err != nil {
 		h.writeErr(w, r, err)
 
 		return
 	}
-	if cb.Redirect != "" {
-		http.Redirect(w, r, cb.Redirect, http.StatusFound)
-
-		return
-	}
-	page(w, "EVE MCP", headNoIndex, fmt.Sprintf(`
-			<h1>%s is authorized</h1>
-			<p class=dim>%d scopes · character #%d</p>
-			<p>You can close this tab. Cursor and Claude Code can now read this character.</p>
-			<p><a class=btn href="/">Back to status</a></p>`,
-		html.EscapeString(cb.Token.CharacterName), len(cb.Token.Scopes), cb.Token.CharacterID))
+	http.Redirect(w, r, toClient, http.StatusFound) //nolint:gosec // G710: the target is the redirect_uri stored at authorize, after the allow-list
 }
 
 func (h *API) GetProtectedResourceMetadata(w http.ResponseWriter, r *http.Request) {

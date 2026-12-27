@@ -25,7 +25,12 @@ type confirmBox struct {
 	rows   []write.Mutation
 }
 
-func testGuard(t *testing.T) (*write.Guard, *confirmBox) {
+type guardWithBox struct {
+	guard *write.Guard
+	box   *confirmBox
+}
+
+func testGuard(t *testing.T) guardWithBox {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	box := &confirmBox{tokens: map[string]write.Confirm{}}
@@ -42,7 +47,7 @@ func testGuard(t *testing.T) (*write.Guard, *confirmBox) {
 		t.Fatal(err)
 	}
 
-	return g, box
+	return guardWithBox{guard: g, box: box}
 }
 
 func (b *confirmBox) put(_ context.Context, c write.Confirm) error {
@@ -123,7 +128,8 @@ func recordMail(t *testing.T, g *write.Guard, args map[string]any) {
 func TestAuthorizePreviewAndConfirm(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	g, _ := testGuard(t)
+	guarded := testGuard(t)
+	g := guarded.guard
 	args := map[string]any{"destination": testDestination}
 	preview := map[string]any{"will_set": testDestination}
 	scopes := write.Capabilities()["waypoint"].Scopes
@@ -153,7 +159,8 @@ func TestAuthorizePreviewAndConfirm(t *testing.T) {
 func TestConfirmToolMismatchKeepsToken(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	g, _ := testGuard(t)
+	guarded := testGuard(t)
+	g := guarded.guard
 	args := map[string]any{"destination": testDestination}
 	scopes := append([]string{}, write.Capabilities()["waypoint"].Scopes...)
 	scopes = append(scopes, write.Capabilities()[write.CapMailSend].Scopes...)
@@ -179,7 +186,8 @@ func TestConfirmToolMismatchKeepsToken(t *testing.T) {
 func TestConfirmDigestMismatchDiscards(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	g, _ := testGuard(t)
+	guarded := testGuard(t)
+	g := guarded.guard
 	scopes := write.Capabilities()["waypoint"].Scopes
 	out, err := g.Authorize(ctx, authz("eve_ui_set_waypoint", "waypoint", map[string]any{"d": testDestination}, nil, "", scopes))
 	if err != nil {
@@ -203,7 +211,8 @@ func TestConfirmDigestMismatchDiscards(t *testing.T) {
 func TestConfirmExpiry(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	g, box := testGuard(t)
+	guarded := testGuard(t)
+	g, box := guarded.guard, guarded.box
 	args := map[string]any{"d": testDestination}
 	out, err := g.Authorize(ctx, authz("eve_ui_set_waypoint", "waypoint", args, nil, "", write.Capabilities()["waypoint"].Scopes))
 	if err != nil {
@@ -226,7 +235,8 @@ func TestConfirmExpiry(t *testing.T) {
 func TestSixthMailIsBlocked(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	g, _ := testGuard(t)
+	guarded := testGuard(t)
+	g := guarded.guard
 	scopes := write.Capabilities()[write.CapMailSend].Scopes
 	before := write.MailCapRejections.Load()
 	for range 5 {
@@ -248,7 +258,8 @@ func TestSixthMailIsBlocked(t *testing.T) {
 func TestPreviewDoesNotRecord(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	g, box := testGuard(t)
+	guarded := testGuard(t)
+	g, box := guarded.guard, guarded.box
 	scopes := write.Capabilities()["waypoint"].Scopes
 	_, err := g.Authorize(ctx, authz("eve_ui_set_waypoint", "waypoint", map[string]any{"d": testDestination}, nil, "", scopes))
 	if err != nil {
@@ -261,7 +272,8 @@ func TestPreviewDoesNotRecord(t *testing.T) {
 
 func TestRecordFailedESI(t *testing.T) {
 	t.Parallel()
-	g, box := testGuard(t)
+	guarded := testGuard(t)
+	g, box := guarded.guard, guarded.box
 	if err := g.Record(context.Background(), write.Record{
 		Tool: write.ToolMailSend, Capability: write.CapMailSend,
 		Args:    map[string]any{"subject": "Fleet tonight", "body": "secret body", "recipients": []any{1, 2}},
@@ -287,7 +299,8 @@ func TestRecordFailedESI(t *testing.T) {
 
 func TestRecordOmitsMailBody(t *testing.T) {
 	t.Parallel()
-	g, box := testGuard(t)
+	guarded := testGuard(t)
+	g, box := guarded.guard, guarded.box
 	recordMail(t, g, map[string]any{
 		"subject": "Fleet tonight", "body": "do not store this body",
 		"recipients": []any{map[string]any{"id": 1}, map[string]any{"id": 2}},
@@ -306,7 +319,8 @@ func TestRecordOmitsMailBody(t *testing.T) {
 
 func TestCheckCapabilityUnknownOnly(t *testing.T) {
 	t.Parallel()
-	g, _ := testGuard(t)
+	guarded := testGuard(t)
+	g := guarded.guard
 	if err := g.CheckCapability("waypoint"); err != nil {
 		t.Fatalf("known capability: %v", err)
 	}
@@ -320,7 +334,8 @@ func TestCheckCapabilityUnknownOnly(t *testing.T) {
 func TestStatusHasNoAuditOrBudget(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	g, _ := testGuard(t)
+	guarded := testGuard(t)
+	g := guarded.guard
 	st := g.Status(ctx)
 	for _, key := range []string{"write_mode", "disabled_capabilities", "write_budget_per_hour", "writes_last_hour"} {
 		if _, ok := st[key]; ok {

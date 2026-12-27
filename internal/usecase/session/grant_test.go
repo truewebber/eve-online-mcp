@@ -121,9 +121,7 @@ func TestRebuildGrantClearsAccess(t *testing.T) {
 	}, nil)
 	runtime := testRuntime(t, db, m)
 	sess := runtime.ForCharacter(int(characterID), a.ID)
-	sess.grant.set(&sso.CharacterToken{
-		RefreshToken: "ra", AccessToken: "at-a", AccessExpiresAt: time.Now().Add(time.Hour),
-	})
+	sess.grant = &grantState{refresh: "ra", access: "at-a", expiry: time.Now().Add(time.Hour)}
 	sess.RebuildGrant(b.ID)
 	if sess.SessionID != b.ID {
 		t.Fatalf("sid %d", sess.SessionID)

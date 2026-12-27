@@ -141,12 +141,12 @@ func eveUIOpenWindow(ctx context.Context, a *session.Session, in openWindowIn) (
 }
 
 func resolveDestination(ctx context.Context, a *session.Session, name string, characterID int) (map[string]any, error) {
-	hub, isHub, err := namedHub(ctx, a, name)
+	named, err := namedHub(ctx, a, name)
 	if err != nil {
 		return nil, err
 	}
-	if isHub {
-		return map[string]any{"id": hub.Hub.StationID, fName: hub.Name, fKind: kindStation}, nil
+	if named.found {
+		return map[string]any{"id": named.station.Hub.StationID, fName: named.station.Name, fKind: kindStation}, nil
 	}
 	order := []string{fStations, fSystems}
 	resolved, err := a.Resolver.ResolveNames(ctx, []string{name}, order, order)
@@ -205,11 +205,12 @@ func resolveEntity(ctx context.Context, a *session.Session, name string, charact
 	}
 	match := resolved[strings.ToLower(strings.TrimSpace(name))]
 	if kind == windowInfo {
-		hub, isHub, err := namedHub(ctx, a, name)
+		named, err := namedHub(ctx, a, name)
 		if err != nil {
 			return nil, err
 		}
-		if isHub {
+		if named.found {
+			hub := named.station
 			out := map[string]any{"id": hub.Hub.StationID, fName: hub.Name, fKind: kindStation}
 			if also := hubNameAlsoMeans(name, hub, match); also != "" {
 				out["ambiguity"] = also

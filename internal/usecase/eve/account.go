@@ -62,8 +62,8 @@ func eveAuthStatus(ctx context.Context, a *session.Session, _ empty) (any, error
 	}
 	sort.Strings(outward)
 	policy["outward_facing_capabilities"] = outward
-	if live, err := a.Live(ctx); err == nil {
-		policy["session_expires_at"] = live.ValidTil.UTC().Format(time.RFC3339)
+	if expiresAt, err := a.ExpiresAt(ctx); err == nil {
+		policy["session_expires_at"] = expiresAt.UTC().Format(time.RFC3339)
 	}
 	writes := write.AllWriteScopeSet()
 	corps := write.CorpScopeSet()

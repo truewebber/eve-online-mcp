@@ -8,31 +8,31 @@ import (
 
 func TestSkillSubscriptionAlphaWhenAnySkillCapped(t *testing.T) {
 	t.Parallel()
-	kind, capped, ok := skillSubscription([]map[string]any{
+	sub, ok := skillSubscription([]map[string]any{
 		{esiTrainedLevel: 5, esiActiveLevel: 5},
 		{esiTrainedLevel: 4, esiActiveLevel: 2},
 	})
-	if !ok || kind != vAlpha || capped != 1 {
-		t.Fatalf("kind %q capped %d ok %v", kind, capped, ok)
+	if !ok || sub.kind != vAlpha || sub.capped != 1 {
+		t.Fatalf("subscription %+v ok %v", sub, ok)
 	}
 }
 
 func TestSkillSubscriptionOmegaWhenLevelsMatch(t *testing.T) {
 	t.Parallel()
-	kind, capped, ok := skillSubscription([]map[string]any{
+	sub, ok := skillSubscription([]map[string]any{
 		{esiTrainedLevel: 5, esiActiveLevel: 5},
 		{esiTrainedLevel: 1},
 	})
-	if !ok || kind != vOmega || capped != 0 {
-		t.Fatalf("kind %q capped %d ok %v", kind, capped, ok)
+	if !ok || sub.kind != vOmega || sub.capped != 0 {
+		t.Fatalf("subscription %+v ok %v", sub, ok)
 	}
 }
 
 func TestSkillSubscriptionEmptyIsUnknown(t *testing.T) {
 	t.Parallel()
-	kind, capped, ok := skillSubscription(nil)
-	if ok || kind != "" || capped != 0 {
-		t.Fatalf("kind %q capped %d ok %v", kind, capped, ok)
+	sub, ok := skillSubscription(nil)
+	if ok || sub.kind != "" || sub.capped != 0 {
+		t.Fatalf("subscription %+v ok %v", sub, ok)
 	}
 }
 

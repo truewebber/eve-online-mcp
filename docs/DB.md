@@ -116,12 +116,13 @@ instead of replacing it. This is the failure that shows up on day 31,
 not on day 1.
 
 Revoking also **clears the grant**: the statement that sets `revoked_at`
-sets `refresh_token` to NULL in the same breath, and the value it read is
-what gets revoked at CCP after the commit (SPEC §3.1). A revoked row is
-history — who connected, from where, when — and history has no use for
-account access. The CCP call stays best effort: if it fails we have
-already stopped holding the token, which is the half that shows up in a
-database backup.
+sets `refresh_token` to NULL in the same breath, and returns the value
+it read with the row's `character_id`. That value is what CCP is asked
+to revoke after the commit, and only when the character is left with no
+sign-in (below). A revoked row is history — who connected, from where,
+when — and history has no use for account access. The CCP call stays
+best effort: if it fails or is not made we have already stopped holding
+the token, which is the half that shows up in a database backup.
 
 **Expiry is not revocation until the sweep says so.** A row past
 `valid_til` is not live, so nothing authenticates against it, but it
@@ -136,7 +137,9 @@ enforced (AUTH.md, leak audit 4).
 (SPEC §3.1). Two exchanges for one character arriving together would
 each revoke only the predecessors their own snapshot sees and then both
 insert, and the second would collide with the first's fresh row on
-`sessions_one_live`.
+`sessions_one_live`. Logout takes the same lock, and so does the
+callback for the transaction that upserts `characters` and inserts the
+`auth_codes` row: a logout sees either none of a sign-in or its code.
 
 **Locking rule.** The EVE token refresh runs `SELECT … FOR UPDATE` on
 the session row — CCP may rotate the refresh token on every exchange,
@@ -151,6 +154,14 @@ token at `login.eveonline.com` happens after the commit, best effort
 (SPEC §3.1): an HTTP round trip inside a transaction holds row locks
 for its whole duration, and a rollback after a successful revoke would
 leave a live row whose grant is already dead.
+
+**CCP-side revoke is for a character with no sign-in left.** One revoke
+ends every grant CCP holds for the character (SPEC §3.2), so after the
+commit two questions are asked, and the request is sent only when both
+answers are no: does the character have a live session, and does it have
+an `auth_codes` row with `expires_at >= now()`. A sign-in that replaces
+a session never asks: the answer is the session it has just created.
+SPEC §3.1 has the table of events.
 
 ### `oauth_clients`
 
@@ -206,7 +217,9 @@ Deleted on redemption; TTL 2 min.
 
 The token exchange is one transaction: verify PKCE → revoke the
 character's unrevoked sessions → insert the new session → delete the
-code. The predecessor's CCP refresh token is revoked after the commit.
+code. The predecessor's refresh token is cleared from its row and is not
+revoked at CCP: that revoke would end the grant that has just moved into
+the new session (SPEC §3.1).
 
 ### `confirm_tokens` — consumable
 
@@ -289,16 +302,17 @@ request path.
 | Table | Rule |
 |---|---|
 | `login_states` | delete where `expires_at < now()` |
-| `auth_codes` | where `expires_at < now()`: revoke the parked refresh token at CCP, then delete |
+| `auth_codes` | where `expires_at < now()`: delete, then revoke the parked refresh token at CCP unless the character has a live session or an unexpired code |
 | `confirm_tokens` | delete where `expires_at < now()` |
-| `sessions` — expire | where `revoked_at IS NULL AND valid_til < now()`: set `revoked_at`, clear `refresh_token`, revoke it at CCP |
+| `sessions` — expire | where `revoked_at IS NULL AND valid_til < now()`: set `revoked_at`, clear `refresh_token`, revoke it at CCP unless the character has an unexpired code |
 | `sessions` — purge | delete where `revoked_at < now() - 90 days` |
 | `mutations` | delete where `created_at < now() - 90 days` |
 | `oauth_clients` | soft-delete registrations older than 30 days that never produced a session, **and delete rows soft-deleted more than 30 days ago** |
 
 Two of these talk to CCP, and both do it the same way: the row is
-revoked locally in one transaction, and the token read there is sent to
-`login.eveonline.com` afterwards, best effort, logged on failure and
+revoked or deleted locally in one transaction, and the token read there
+is sent to `login.eveonline.com` afterwards, when the character has no
+sign-in left (`sessions`, above), best effort, logged on failure and
 never retried — the column is already NULL, and re-holding a secret to
 enable a retry would undo the point. Both are batched per run so one
 sweep cannot turn into a thousand serial HTTP calls.
@@ -306,7 +320,9 @@ sweep cannot turn into a thousand serial HTTP calls.
 An abandoned handshake is the reason `auth_codes` is on that list at
 all: a code nobody redeemed still parked a live grant, and deleting the
 row without telling CCP would leave a refresh token alive at CCP that
-nothing on this side can ever use or revoke.
+nothing on this side can ever use or revoke. For a character that is
+signed in, that is what happens until its session ends: the revoke sent
+then ends the abandoned grant too.
 
 `oauth_clients` is the only table an unauthenticated caller can grow, so
 its sweep has to actually remove rows. A soft delete alone would leave

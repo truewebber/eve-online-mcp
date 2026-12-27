@@ -23,6 +23,8 @@ const (
 		SELECT tool, summary, outcome, esi_status, error
 		FROM mutations WHERE character_id = $1 ORDER BY id`
 	firstIDSQL = `SELECT id FROM mutations WHERE character_id = $1 ORDER BY id LIMIT 1`
+
+	seedCharacterSQL = `INSERT INTO characters (character_id, name, owner_hash) VALUES ($1, 'P', 'h')`
 )
 
 var errOverCap = errors.New("mail cap")
@@ -31,8 +33,7 @@ func openRepo(t *testing.T) *Repo {
 	t.Helper()
 	db := pgtest.Open(t, mocks.QuietLogger(gomock.NewController(t)))
 	ctx := t.Context()
-	if _, err := db.Pool().Exec(ctx, `
-		INSERT INTO characters (character_id, name, owner_hash) VALUES ($1, 'P', 'h')`, characterID); err != nil {
+	if _, err := db.Pool().Exec(ctx, seedCharacterSQL, characterID); err != nil {
 		t.Fatal(err)
 	}
 

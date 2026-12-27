@@ -73,7 +73,12 @@ func (b *logBook) only(t *testing.T) logLine {
 	return b.lines[0]
 }
 
-func recordingLogger(ctrl *gomock.Controller) (*mocks.MockLogger, *logBook) {
+type bookedLogger struct {
+	logger *mocks.MockLogger
+	book   *logBook
+}
+
+func recordingLogger(ctrl *gomock.Controller) bookedLogger {
 	book := &logBook{}
 	l := mocks.NewMockLogger(ctrl)
 	for n := range logArgsMax + 1 {
@@ -85,7 +90,7 @@ func recordingLogger(ctrl *gomock.Controller) (*mocks.MockLogger, *logBook) {
 		l.EXPECT().Error(gomock.Any(), args...).Do(func(msg string, kv ...any) { book.add("error", msg, kv) }).AnyTimes()
 	}
 
-	return l, book
+	return bookedLogger{logger: l, book: book}
 }
 
 type registerDesk struct {
@@ -97,7 +102,8 @@ type registerDesk struct {
 func openRegisterDesk(t *testing.T, extra ...string) registerDesk {
 	t.Helper()
 	ctrl := gomock.NewController(t)
-	logger, book := recordingLogger(ctrl)
+	booked := recordingLogger(ctrl)
+	logger, book := booked.logger, booked.book
 	clients := mocks.NewMockOauthclientRepository(ctrl)
 	clients.EXPECT().Get(gomock.Any(), gomock.Any()).Return(nil, errNoClient).AnyTimes()
 	server := mockServerOver(t, ctrl, mocks.NewMockSSOClient(ctrl), serverParts{clients: clients, logger: logger, extra: extra})

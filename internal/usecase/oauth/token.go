@@ -99,7 +99,12 @@ func (s *Server) parseRefresh(raw string) (issued, error) {
 	return claimsToIssued(claims)
 }
 
-func (s *Server) verifyAccess(token string) (*mcpauth.TokenInfo, issued, error) {
+type verifiedAccess struct {
+	info *mcpauth.TokenInfo
+	ref  issued
+}
+
+func (s *Server) verifyAccess(token string) (verifiedAccess, error) {
 	tok, err := jwt.Parse(token, func(t *jwt.Token) (any, error) {
 		if t.Method != jwt.SigningMethodHS256 {
 			return nil, errBadAlg
@@ -108,30 +113,33 @@ func (s *Server) verifyAccess(token string) (*mcpauth.TokenInfo, issued, error) 
 		return s.hmacKey, nil
 	}, jwt.WithAudience(s.ResourceURL()), jwt.WithIssuer(s.Base()), jwt.WithLeeway(jwtLeeway))
 	if err != nil || !tok.Valid {
-		return nil, issued{}, mcpauth.ErrInvalidToken
+		return verifiedAccess{}, mcpauth.ErrInvalidToken
 	}
 	claims, ok := tok.Claims.(jwt.MapClaims)
 	if !ok {
-		return nil, issued{}, mcpauth.ErrInvalidToken
+		return verifiedAccess{}, mcpauth.ErrInvalidToken
 	}
 	if claims["typ"] == typRefresh {
-		return nil, issued{}, mcpauth.ErrInvalidToken
+		return verifiedAccess{}, mcpauth.ErrInvalidToken
 	}
 	ref, err := claimsToIssued(claims)
 	if err != nil {
-		return nil, issued{}, mcpauth.ErrInvalidToken
+		return verifiedAccess{}, mcpauth.ErrInvalidToken
 	}
 	exp, ok := claims["exp"].(float64)
 	if !ok {
-		return nil, issued{}, mcpauth.ErrInvalidToken
+		return verifiedAccess{}, mcpauth.ErrInvalidToken
 	}
 
-	return &mcpauth.TokenInfo{
-		Scopes:     []string{scopeEve},
-		Expiration: time.Unix(int64(exp), 0),
-		UserID:     strconv.Itoa(ref.CharacterID),
-		Extra:      map[string]any{claimSID: ref.SessionID},
-	}, ref, nil
+	return verifiedAccess{
+		info: &mcpauth.TokenInfo{
+			Scopes:     []string{scopeEve},
+			Expiration: time.Unix(int64(exp), 0),
+			UserID:     strconv.Itoa(ref.CharacterID),
+			Extra:      map[string]any{claimSID: ref.SessionID},
+		},
+		ref: ref,
+	}, nil
 }
 
 func claimsToIssued(claims jwt.MapClaims) (issued, error) {

@@ -7,7 +7,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/j"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
@@ -246,16 +245,16 @@ func eveCorpOverview(ctx context.Context, a *session.Session, _ empty) (any, err
 	return keepEmpty(out, fRoles, "available_tools"), nil
 }
 
-func corpOverviewIdentity(ctx context.Context, a *session.Session, corp *character.Corporation) (map[string]any, error) {
+func corpOverviewIdentity(ctx context.Context, a *session.Session, corp *session.Corporation) (map[string]any, error) {
 	public := corp.Public
 	ids := idsFrom(public["alliance_id"], public["ceo_id"])
-	n, err := a.Resolver.Names(ctx, ids, &corp.Token.CharacterID)
+	n, err := a.Resolver.Names(ctx, ids, &corp.Character.CharacterID)
 	if err != nil {
 		return nil, wrap("corpOverviewIdentity", err)
 	}
 
 	return merge(map[string]any{
-		fCharacter: corp.CharacterName(), fCorporation: corp.CorporationName,
+		fCharacter: corp.Character.CharacterName, fCorporation: corp.CorporationName,
 		"ticker": corp.Ticker, "corporation_id": corp.CorporationID,
 		"corporation_kind": map[bool]string{true: "npc", false: "player"}[corp.IsNPC()],
 		"member_count":     public["member_count"], "ceo": n[j.Int(public["ceo_id"])],
@@ -281,11 +280,11 @@ func corpOverviewAttachDivisions(out map[string]any, divs map[string]map[int]str
 	out["hangar_divisions"] = hdiv
 }
 
-func corpOverviewAttachWallets(ctx context.Context, a *session.Session, corp *character.Corporation, divs map[string]map[int]string, out map[string]any) {
+func corpOverviewAttachWallets(ctx context.Context, a *session.Session, corp *session.Corporation, divs map[string]map[int]string, out map[string]any) {
 	if !corpCan(corp, fWallets, fWallets) {
 		return
 	}
-	wallets, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "wallets"), &corp.Token.CharacterID, nil, nil)
+	wallets, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "wallets"), &corp.Character.CharacterID, nil, nil)
 	if err != nil {
 		out["wallets_note"] = sectionNote(a, "corp wallets", err)
 
@@ -298,21 +297,21 @@ func corpOverviewAttachWallets(ctx context.Context, a *session.Session, corp *ch
 	out[fDataAge] = wallets.StaleNote()
 }
 
-func corpOverviewNextStep(a *session.Session, corp *character.Corporation, out map[string]any) {
+func corpOverviewNextStep(a *session.Session, corp *session.Corporation, out map[string]any) {
 	var missing []string
 	for _, sc := range write.CorpReadScopes() {
-		if !a.HasGranted(corp.Token.Scopes, sc) {
+		if !a.HasGranted(corp.Character.Scopes, sc) {
 			missing = append(missing, sc)
 		}
 	}
 	if len(missing) > 0 {
-		out["next_step"] = fmt.Sprintf("%s's token is missing %d corporation scopes. Add those permissions on the EVE developer application and re-authenticate the MCP server.", corp.CharacterName(), len(missing))
+		out["next_step"] = fmt.Sprintf("%s's token is missing %d corporation scopes. Add those permissions on the EVE developer application and re-authenticate the MCP server.", corp.Character.CharacterName, len(missing))
 	} else if len(j.Slice(out["available_tools"])) <= 1 {
 		out["next_step"] = "This character has no corp roles that ESI honours. Someone with Director / Accountant / Factory_Manager / Station_Manager granted everywhere has to authorize instead."
 	}
 }
 
-func openCorp(ctx context.Context, a *session.Session, scopeKey, roleKey, what string) (*character.Corporation, error) {
+func openCorp(ctx context.Context, a *session.Session, scopeKey, roleKey, what string) (*session.Corporation, error) {
 	corp, err := a.ResolveCorporation(ctx)
 	if err != nil {
 		return nil, wrap("openCorp", err)
@@ -320,7 +319,7 @@ func openCorp(ctx context.Context, a *session.Session, scopeKey, roleKey, what s
 	if err := a.RequirePlayerCorp(corp); err != nil {
 		return nil, wrap("openCorp", err)
 	}
-	if err := a.RequireGranted(corp.CharacterName(), corp.Token.Scopes, corpScope(scopeKey), what); err != nil {
+	if err := a.RequireGranted(corp.Character.CharacterName, corp.Character.Scopes, corpScope(scopeKey), what); err != nil {
 		return nil, wrap("openCorp", err)
 	}
 	if roleKey != "" {
@@ -333,22 +332,22 @@ func openCorp(ctx context.Context, a *session.Session, scopeKey, roleKey, what s
 	return corp, nil
 }
 
-func who(corp *character.Corporation) map[string]any {
+func who(corp *session.Corporation) map[string]any {
 	var ticker any
 	if corp.Ticker != "" {
 		ticker = corp.Ticker
 	}
 
-	return map[string]any{fCharacter: corp.CharacterName(), fCorporation: corp.CorporationName, "ticker": ticker}
+	return map[string]any{fCharacter: corp.Character.CharacterName, fCorporation: corp.CorporationName, "ticker": ticker}
 }
 
-func corpCan(corp *character.Corporation, scopeKey, roleKey string) bool {
-	have := slices.Contains(corp.Token.Scopes, corpScope(scopeKey))
+func corpCan(corp *session.Corporation, scopeKey, roleKey string) bool {
+	have := slices.Contains(corp.Character.Scopes, corpScope(scopeKey))
 
 	return have && corp.HasRole(corpRole(roleKey)...)
 }
 
-func rolesForDisplay(corp *character.Corporation) map[string]any {
+func rolesForDisplay(corp *session.Corporation) map[string]any {
 	if _, ok := corp.Roles[roleDirector]; ok {
 		return map[string]any{
 			fRoles:      []string{roleDirector},
@@ -391,7 +390,7 @@ func rolesForDisplay(corp *character.Corporation) map[string]any {
 	return out
 }
 
-func availableCorpTools(corp *character.Corporation) []string {
+func availableCorpTools(corp *session.Corporation) []string {
 	catalog := []struct{ name, scope, role string }{
 		{"eve_corp_assets_list", fAssets, fAssets},
 		{"eve_corp_assets_find", fAssets, fAssets},
@@ -406,7 +405,7 @@ func availableCorpTools(corp *character.Corporation) []string {
 	}
 	out := []string{"eve_corp_overview"}
 	have := map[string]struct{}{}
-	for _, s := range corp.Token.Scopes {
+	for _, s := range corp.Character.Scopes {
 		have[s] = struct{}{}
 	}
 	for _, c := range catalog {
@@ -425,12 +424,12 @@ func availableCorpTools(corp *character.Corporation) []string {
 	return out
 }
 
-func corpDivisions(ctx context.Context, a *session.Session, corp *character.Corporation) map[string]map[int]string {
+func corpDivisions(ctx context.Context, a *session.Session, corp *session.Corporation) map[string]map[int]string {
 	empty := map[string]map[int]string{fWallet: {}, fHangar: {}}
 	if !corpCan(corp, "divisions", "divisions") {
 		return empty
 	}
-	result, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "divisions"), &corp.Token.CharacterID, nil, nil)
+	result, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "divisions"), &corp.Character.CharacterID, nil, nil)
 	if err != nil {
 		a.Logger.Error("eve: corporation divisions", "err", err)
 

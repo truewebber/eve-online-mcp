@@ -184,12 +184,12 @@ type askedLocation struct {
 }
 
 func locationAsked(ctx context.Context, a *session.Session, text string) (askedLocation, error) {
-	found, isHub, err := namedHub(ctx, a, text)
+	named, err := namedHub(ctx, a, text)
 	if err != nil {
 		return askedLocation{}, err
 	}
-	if isHub {
-		return askedLocation{hub: &found.Hub, nameContains: ""}, nil
+	if named.found {
+		return askedLocation{hub: &named.station.Hub, nameContains: ""}, nil
 	}
 
 	return askedLocation{hub: nil, nameContains: strings.ToLower(strings.TrimSpace(text))}, nil

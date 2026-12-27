@@ -18,13 +18,13 @@ func eveCorpOrders(ctx context.Context, a *session.Session, in corpOrdersIn) (an
 	if err != nil {
 		return nil, err
 	}
-	result, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "orders"), &corp.Token.CharacterID, esiPageQuery(in.Page, nil), nil)
+	result, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "orders"), &corp.Character.CharacterID, esiPageQuery(in.Page, nil), nil)
 	if err != nil {
 		return nil, wrap("eveCorpOrders", err)
 	}
 	divs := corpDivisions(ctx, a, corp)
 	out, err := formatOrders(ctx, a, orderView{
-		character: corp.CharacterName(), cid: corp.Token.CharacterID, data: result.Data, stale: result.StaleNote(),
+		character: corp.Character.CharacterName, cid: corp.Character.CharacterID, data: result.Data, stale: result.StaleNote(),
 		limit: limitOr(in.Limit, limitLong), conciseMode: concise(in.ResponseFormat), walletNames: divs[fWallet],
 	})
 	if err != nil {
@@ -42,12 +42,12 @@ func eveCorpContracts(ctx context.Context, a *session.Session, in corpContractsI
 	if err != nil {
 		return nil, err
 	}
-	result, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "contracts"), &corp.Token.CharacterID, esiPageQuery(in.Page, nil), nil)
+	result, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "contracts"), &corp.Character.CharacterID, esiPageQuery(in.Page, nil), nil)
 	if err != nil {
 		return nil, wrap("eveCorpContracts", err)
 	}
 	out, err := formatContracts(ctx, a, contractView{
-		character: corp.CharacterName(), cid: corp.Token.CharacterID, data: result.Data, stale: result.StaleNote(),
+		character: corp.Character.CharacterName, cid: corp.Character.CharacterID, data: result.Data, stale: result.StaleNote(),
 		outstandingOnly: boolDef(in.OutstandingOnly, true), page: in.Page, totalPages: result.PageCount(),
 		limit: limitOr(in.Limit, limitDefault), conciseMode: concise(in.ResponseFormat), corp: true,
 	})
@@ -67,7 +67,7 @@ func eveCorpKillmails(ctx context.Context, a *session.Session, in corpKillmailsI
 		return nil, err
 	}
 	out, err := formatKillmails(ctx, a, killmailView{
-		character: corp.CharacterName(), characterID: corp.Token.CharacterID, corpID: corp.CorporationID,
+		character: corp.Character.CharacterName, characterID: corp.Character.CharacterID, corpID: corp.CorporationID,
 		path: esiPath("corporations", esiID(corp.CorporationID), "killmails", "recent"),
 		page: in.Page, limit: limitOr(in.Limit, limitKillmails), conciseMode: concise(in.ResponseFormat),
 	})
@@ -86,7 +86,7 @@ func eveCorpStructures(ctx context.Context, a *session.Session, in corpStructure
 	if err != nil {
 		return nil, err
 	}
-	result, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "structures"), &corp.Token.CharacterID, esiPageQuery(in.Page, nil), nil)
+	result, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "structures"), &corp.Character.CharacterID, esiPageQuery(in.Page, nil), nil)
 	if err != nil {
 		return nil, wrap("eveCorpStructures", err)
 	}
@@ -94,7 +94,7 @@ func eveCorpStructures(ctx context.Context, a *session.Session, in corpStructure
 	if len(structures) == 0 {
 		return merge(who(corp), merge(map[string]any{fStructures: []any{}, fNote: "This corporation owns no Upwell structures."}, pageByNumber(nil, in.Page, result.PageCount(), limitOr(in.Limit, limitDefault)).fields)), nil
 	}
-	names, err := a.Resolver.Names(ctx, corpStructureIDs(structures), &corp.Token.CharacterID)
+	names, err := a.Resolver.Names(ctx, corpStructureIDs(structures), &corp.Character.CharacterID)
 	if err != nil {
 		return nil, wrap("eveCorpStructures", err)
 	}

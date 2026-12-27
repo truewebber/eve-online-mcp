@@ -46,7 +46,8 @@ func TestHMACStableAcrossOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	info, _, err := s2.verifyAccess(tok)
+	access1, err := s2.verifyAccess(tok)
+	info := access1.info
 	if err != nil || info.UserID != "2112625428" {
 		t.Fatalf("cross-process jwt: %+v err %v", info, err)
 	}
@@ -179,7 +180,8 @@ func exchangeOKCases(s *Server, put func(*testing.T, string, time.Time), verifie
 			if !ok || raw == "" {
 				t.Fatalf("access_token %+v", payload)
 			}
-			info, ref, err := s.verifyAccess(raw)
+			access2, err := s.verifyAccess(raw)
+			info, ref := access2.info, access2.ref
 			if err != nil || info.UserID != "2112625428" || ref.SessionID == 0 {
 				t.Fatalf("jwt %+v ref %+v err %v", info, ref, err)
 			}

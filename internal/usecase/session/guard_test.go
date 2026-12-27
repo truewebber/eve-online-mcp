@@ -20,7 +20,12 @@ func authz(args map[string]any, token string, scopes []string) write.Authz {
 	return write.Authz{Tool: write.ToolMailSend, Capability: write.CapMailSend, Args: args, Token: token, Scopes: scopes}
 }
 
-func openGuardRuntime(t *testing.T) (*Session, *Session) {
+type guardRuntime struct {
+	runtime *Session
+	session *Session
+}
+
+func openGuardRuntime(t *testing.T) guardRuntime {
 	t.Helper()
 	ctx := context.Background()
 	logger := mocks.QuietLogger(gomock.NewController(t))
@@ -39,7 +44,7 @@ func openGuardRuntime(t *testing.T) (*Session, *Session) {
 		t.Fatal(err)
 	}
 
-	return runtime, runtime.ForCharacter(1, row.ID)
+	return guardRuntime{runtime: runtime, session: runtime.ForCharacter(1, row.ID)}
 }
 
 func recordOK(t *testing.T, g *write.Guard, args map[string]any) {
@@ -54,7 +59,8 @@ func recordOK(t *testing.T, g *write.Guard, args map[string]any) {
 func TestGuardMailCapUsesMutations(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	_, sess := openGuardRuntime(t)
+	opened := openGuardRuntime(t)
+	sess := opened.session
 	g := sess.Guard
 	scopes := write.Capabilities()[write.CapMailSend].Scopes
 	for range 5 {
@@ -73,7 +79,8 @@ func TestGuardMailCapUsesMutations(t *testing.T) {
 func TestConcurrentFifthMailWriteBlocked(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	runtime, sess := openGuardRuntime(t)
+	opened := openGuardRuntime(t)
+	runtime, sess := opened.runtime, opened.session
 	g := sess.Guard
 	scopes := write.Capabilities()[write.CapMailSend].Scopes
 	for range 4 {
@@ -134,7 +141,8 @@ func TestConcurrentFifthMailWriteBlocked(t *testing.T) {
 func TestFailedESIWriteRecorded(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	runtime, sess := openGuardRuntime(t)
+	opened := openGuardRuntime(t)
+	runtime, sess := opened.runtime, opened.session
 	if err := sess.Guard.Record(ctx, write.Record{
 		Tool: "eve_ui_set_waypoint", Capability: "waypoint",
 		Args:    map[string]any{"destination_id": 30000142},
@@ -151,7 +159,8 @@ func TestFailedESIWriteRecorded(t *testing.T) {
 func TestRefusalBeforeESINotRecorded(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	runtime, sess := openGuardRuntime(t)
+	opened := openGuardRuntime(t)
+	runtime, sess := opened.runtime, opened.session
 	g := sess.Guard
 	scopes := write.Capabilities()[write.CapMailSend].Scopes
 	for range 5 {

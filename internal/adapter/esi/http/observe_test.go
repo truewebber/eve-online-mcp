@@ -13,7 +13,8 @@ import (
 
 func TestObserverSeesHashParamPattern(t *testing.T) {
 	t.Parallel()
-	c, obs := observedClient(t, nhttp.StatusOK, `{"ok":true}`)
+	observed := observedClient(t, nhttp.StatusOK, `{"ok":true}`)
+	c, obs := observed.client, observed.observer
 	obs.EXPECT().Request(nhttp.MethodGet, nhttp.StatusOK, "/killmails/{id}/{id}", gomock.Any())
 	if _, err := c.Get(t.Context(), esi.Path("killmails", esi.ID(1), esi.Param("deadbeef")), nil, nil, nil); err != nil {
 		t.Fatal(err)
@@ -22,7 +23,8 @@ func TestObserverSeesHashParamPattern(t *testing.T) {
 
 func TestObserverSeesTemplatedPath(t *testing.T) {
 	t.Parallel()
-	c, obs := observedClient(t, nhttp.StatusOK, `{"ok":true}`)
+	observed := observedClient(t, nhttp.StatusOK, `{"ok":true}`)
+	c, obs := observed.client, observed.observer
 	obs.EXPECT().Request(nhttp.MethodGet, nhttp.StatusOK, "/characters/{id}/skills", gomock.Any())
 	if _, err := c.Get(t.Context(), esi.Path("characters", esi.ID(7), "skills"), nil, nil, nil); err != nil {
 		t.Fatal(err)
@@ -31,7 +33,8 @@ func TestObserverSeesTemplatedPath(t *testing.T) {
 
 func TestObserverSeesErrorStatus(t *testing.T) {
 	t.Parallel()
-	c, obs := observedClient(t, nhttp.StatusNotFound, `{"error":"no"}`)
+	observed := observedClient(t, nhttp.StatusNotFound, `{"error":"no"}`)
+	c, obs := observed.client, observed.observer
 	obs.EXPECT().Request(nhttp.MethodGet, nhttp.StatusNotFound, "/characters/{id}/skills", gomock.Any())
 	if _, err := c.Get(t.Context(), esi.Path("characters", esi.ID(7), "skills"), nil, nil, nil); err == nil {
 		t.Fatal("want ESI error")
@@ -83,7 +86,12 @@ func TestObserverSeesNetworkFailure(t *testing.T) {
 	}
 }
 
-func observedClient(t *testing.T, status int, body string) (*Client, *mocks.MockESIObserver) {
+type observedESI struct {
+	client   *Client
+	observer *mocks.MockESIObserver
+}
+
+func observedClient(t *testing.T, status int, body string) observedESI {
 	t.Helper()
 	srv := httptest.NewServer(nhttp.HandlerFunc(func(w nhttp.ResponseWriter, _ *nhttp.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -99,5 +107,5 @@ func observedClient(t *testing.T, status int, body string) (*Client, *mocks.Mock
 	opts := testOptions(srv.URL)
 	opts.Observe = obs
 
-	return mustClient(t, opts, srv.Client()), obs
+	return observedESI{client: mustClient(t, opts, srv.Client()), observer: obs}
 }

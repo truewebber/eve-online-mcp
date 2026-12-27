@@ -24,6 +24,7 @@ import (
 	dbsession "github.com/truewebber/eve-online-mcp/internal/domain/session"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/j"
+	"github.com/truewebber/eve-online-mcp/internal/usecase/grant"
 )
 
 const (
@@ -85,6 +86,7 @@ type Session struct {
 	Resolver    *esihttp.Resolver
 	Guard       *write.Guard
 	Logger      log.Logger
+	grants      *grant.Revoker
 	grantMu     sync.Mutex
 	grant       *grantState
 }
@@ -98,6 +100,12 @@ func Open(opts Options) (*Session, error) {
 		return nil, wrap("Open", err)
 	}
 	guard, err := write.NewGuard(guardPersist{mutations: opts.Mutations, confirms: opts.Confirms}, 0, 0, opts.Logger)
+	if err != nil {
+		return nil, wrap("Open", err)
+	}
+	grants, err := grant.NewRevoker(grant.Options{
+		SSO: opts.SSO, Sessions: opts.Sessions, Codes: opts.Codes, Logger: opts.Logger,
+	})
 	if err != nil {
 		return nil, wrap("Open", err)
 	}
@@ -115,6 +123,7 @@ func Open(opts Options) (*Session, error) {
 		Resolver:   resolver,
 		Guard:      guard,
 		Logger:     opts.Logger,
+		grants:     grants,
 		grant:      &grantState{},
 	}
 	s.ESI = opts.ESI.ForUser(ssoTokens{s: s})
@@ -201,6 +210,7 @@ func (s *Session) ForCharacter(characterID int, sessionID int64) *Session {
 		Resolver:    s.Resolver,
 		Guard:       guard,
 		Logger:      s.Logger,
+		grants:      s.grants,
 		grant:       &grantState{},
 	}
 	out.ESI = opts.ESI.ForUser(ssoTokens{s: out})
@@ -209,18 +219,7 @@ func (s *Session) ForCharacter(characterID int, sessionID int64) *Session {
 	return out
 }
 
-func (s *Session) DomainToken(tok *sso.CharacterToken) *character.Token {
-	if tok == nil {
-		return nil
-	}
-
-	return &character.Token{
-		CharacterID: tok.CharacterID, CharacterName: tok.CharacterName,
-		Scopes: tok.Scopes, OwnerHash: tok.OwnerHash,
-	}
-}
-
-func (s *Session) Character(ctx context.Context) (*sso.CharacterToken, error) {
+func (s *Session) Character(ctx context.Context) (*Character, error) {
 	if s.CharacterID == 0 || s.SessionID == 0 {
 		return nil, wrap("Character", ErrNoSession)
 	}
@@ -236,29 +235,27 @@ func (s *Session) Character(ctx context.Context) (*sso.CharacterToken, error) {
 		return nil, wrap("Character", err)
 	}
 
-	return &sso.CharacterToken{
+	return &Character{
 		CharacterID:   int(ident.ID),
 		CharacterName: ident.Name,
-		RefreshToken:  row.RefreshToken,
-		Scopes:        row.Scopes,
 		OwnerHash:     ident.OwnerHash,
-		AddedAt:       float64(ident.CreatedAt.Unix()),
+		Scopes:        row.Scopes,
 	}, nil
 }
 
-func (s *Session) Live(ctx context.Context) (*dbsession.Session, error) {
+func (s *Session) ExpiresAt(ctx context.Context) (time.Time, error) {
 	if s.SessionID == 0 {
-		return nil, wrap("Live", ErrNoSession)
+		return time.Time{}, wrap("ExpiresAt", ErrNoSession)
 	}
 	row, err := s.Sessions.LiveByID(ctx, s.SessionID)
 	if err != nil {
-		return nil, wrap("Live", err)
+		return time.Time{}, wrap("ExpiresAt", err)
 	}
 
-	return row, nil
+	return row.ValidTil, nil
 }
 
-func (s *Session) RequireScope(token *sso.CharacterToken, scope, what string) error {
+func (s *Session) RequireScope(token *Character, scope, what string) error {
 	return s.RequireGranted(token.CharacterName, token.Scopes, scope, what)
 }
 
@@ -270,7 +267,7 @@ func (s *Session) RequireGranted(characterName string, scopes []string, scope, w
 	return wrap("RequireScope", fmt.Errorf("%w: %s %s %s", ErrMissingScope, characterName, scope, what))
 }
 
-func (s *Session) HasScope(token *sso.CharacterToken, scope string) bool {
+func (s *Session) HasScope(token *Character, scope string) bool {
 	return s.HasGranted(token.Scopes, scope)
 }
 
@@ -278,7 +275,7 @@ func (s *Session) HasGranted(scopes []string, scope string) bool {
 	return slices.Contains(scopes, scope)
 }
 
-func (s *Session) ResolveCorporation(ctx context.Context) (*character.Corporation, error) {
+func (s *Session) ResolveCorporation(ctx context.Context) (*Corporation, error) {
 	token, err := s.Character(ctx)
 	if err != nil {
 		return nil, err
@@ -316,14 +313,14 @@ func (s *Session) ResolveCorporation(ctx context.Context) (*character.Corporatio
 		name = fmt.Sprintf("Corporation #%d", corpID)
 	}
 
-	return &character.Corporation{
-		Token: s.DomainToken(token), CorporationID: corpID, CorporationName: name,
+	return &Corporation{
+		Character: *token, CorporationID: corpID, CorporationName: name,
 		Ticker: j.Str(public["ticker"]), Public: public,
 		Roles: roles, RolesAtHQ: hq, RolesAtBase: base, RolesAtOther: other,
 	}, nil
 }
 
-func (s *Session) RequirePlayerCorp(corp *character.Corporation) error {
+func (s *Session) RequirePlayerCorp(corp *Corporation) error {
 	if !corp.IsNPC() {
 		return nil
 	}
@@ -331,7 +328,7 @@ func (s *Session) RequirePlayerCorp(corp *character.Corporation) error {
 	return wrap("RefuseNPCCorp", fmt.Errorf("%w: %s [%s] #%d", ErrNPCCorp, corp.CorporationName, corp.Ticker, corp.CorporationID))
 }
 
-func (s *Session) RequireCorpRole(corp *character.Corporation, needed []string, what string) error {
+func (s *Session) RequireCorpRole(corp *Corporation, needed []string, what string) error {
 	if len(needed) == 0 || corp.HasRole(needed...) {
 		return nil
 	}

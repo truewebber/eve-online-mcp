@@ -14,32 +14,41 @@ import (
 )
 
 const (
+	seedCharacterSQL = `INSERT INTO characters (character_id, name, owner_hash) VALUES (1, 'P', 'h')`
+	seedSessionSQL   = `
+		INSERT INTO sessions (character_id, refresh_token, scopes, mcp_client_id, valid_til)
+		VALUES (1, 'rt', '{}', 'c', now() + interval '30 days')
+		RETURNING id`
+	expireTokenSQL = `UPDATE confirm_tokens SET expires_at = now() - interval '1 minute' WHERE token = $1`
+
 	toolWaypoint = "eve_ui_set_waypoint"
 	toolMail     = "eve_mail_send"
 )
 
-func openRepo(t *testing.T) (*Repo, int64) {
+type seededRepo struct {
+	repo      *Repo
+	sessionID int64
+}
+
+func openRepo(t *testing.T) seededRepo {
 	t.Helper()
 	db := pgtest.Open(t, mocks.QuietLogger(gomock.NewController(t)))
 	ctx := context.Background()
-	if _, err := db.Pool().Exec(ctx, `
-		INSERT INTO characters (character_id, name, owner_hash) VALUES (1, 'P', 'h')`); err != nil {
+	if _, err := db.Pool().Exec(ctx, seedCharacterSQL); err != nil {
 		t.Fatal(err)
 	}
 	var sid int64
-	if err := db.Pool().QueryRow(ctx, `
-		INSERT INTO sessions (character_id, refresh_token, scopes, mcp_client_id, valid_til)
-		VALUES (1, 'rt', '{}', 'c', now() + interval '30 days')
-		RETURNING id`).Scan(&sid); err != nil {
+	if err := db.Pool().QueryRow(ctx, seedSessionSQL).Scan(&sid); err != nil {
 		t.Fatal(err)
 	}
 
-	return New(db.Pool()), sid
+	return seededRepo{repo: New(db.Pool()), sessionID: sid}
 }
 
 func TestPutGetDelete(t *testing.T) {
 	t.Parallel()
-	repo, sid := openRepo(t)
+	seeded := openRepo(t)
+	repo, sid := seeded.repo, seeded.sessionID
 	ctx := context.Background()
 	if err := repo.Put(ctx, confirm.Confirm{
 		Value: "peek", SessionID: sid, Tool: toolWaypoint, ArgsDigest: "ab",
@@ -60,7 +69,8 @@ func TestPutGetDelete(t *testing.T) {
 
 func TestTakeOnceAndExpiry(t *testing.T) {
 	t.Parallel()
-	repo, sid := openRepo(t)
+	seeded := openRepo(t)
+	repo, sid := seeded.repo, seeded.sessionID
 	ctx := context.Background()
 	if err := repo.Put(ctx, confirm.Confirm{
 		Value: "fresh", SessionID: sid, Tool: toolMail, ArgsDigest: "deadbeef",
@@ -79,7 +89,7 @@ func TestTakeOnceAndExpiry(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.pool.Exec(ctx, `UPDATE confirm_tokens SET expires_at = now() - interval '1 minute' WHERE token = 'old'`); err != nil {
+	if _, err := repo.pool.Exec(ctx, expireTokenSQL, "old"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := repo.Take(ctx, "old"); !errors.Is(err, confirm.ErrNotFound) {
@@ -89,7 +99,8 @@ func TestTakeOnceAndExpiry(t *testing.T) {
 
 func TestCountAndDeleteExpired(t *testing.T) {
 	t.Parallel()
-	repo, sid := openRepo(t)
+	seeded := openRepo(t)
+	repo, sid := seeded.repo, seeded.sessionID
 	ctx := context.Background()
 	if err := repo.Put(ctx, confirm.Confirm{
 		Value: "a", SessionID: sid, Tool: "t", ArgsDigest: "d",
@@ -100,7 +111,7 @@ func TestCountAndDeleteExpired(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatalf("count %d %v", n, err)
 	}
-	if _, err := repo.pool.Exec(ctx, `UPDATE confirm_tokens SET expires_at = now() - interval '1 minute' WHERE token = 'a'`); err != nil {
+	if _, err := repo.pool.Exec(ctx, expireTokenSQL, "a"); err != nil {
 		t.Fatal(err)
 	}
 	purged, err := repo.DeleteExpired(ctx)

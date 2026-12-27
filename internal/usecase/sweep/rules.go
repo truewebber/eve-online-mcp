@@ -1,6 +1,10 @@
 package sweep
 
-import "context"
+import (
+	"context"
+
+	"github.com/truewebber/eve-online-mcp/internal/usecase/grant"
+)
 
 func (r *Runner) expireLoginStates(ctx context.Context) int64 {
 	n, err := r.logins.DeleteExpired(ctx)
@@ -20,7 +24,11 @@ func (r *Runner) expireAuthCodes(ctx context.Context) int64 {
 
 		return 0
 	}
-	r.revokeAtCCP(ctx, swept.Tokens)
+	parked := make([]grant.Cleared, 0, len(swept.Cleared))
+	for _, c := range swept.Cleared {
+		parked = append(parked, grant.Cleared(c))
+	}
+	r.grants.Revoke(ctx, parked)
 
 	return swept.Count
 }
@@ -43,7 +51,11 @@ func (r *Runner) expireSessions(ctx context.Context) int64 {
 
 		return 0
 	}
-	r.revokeAtCCP(ctx, revoked.Tokens)
+	expired := make([]grant.Cleared, 0, len(revoked.Cleared))
+	for _, c := range revoked.Cleared {
+		expired = append(expired, grant.Cleared(c))
+	}
+	r.grants.Revoke(ctx, expired)
 
 	return int64(len(revoked.IDs))
 }
@@ -88,10 +100,4 @@ func (r *Runner) purgeClients(ctx context.Context) clientPurge {
 	}
 
 	return clientPurge{Soft: soft, Hard: hard}
-}
-
-func (r *Runner) revokeAtCCP(ctx context.Context, tokens []string) {
-	for _, tok := range tokens {
-		r.sso.Revoke(ctx, tok)
-	}
 }

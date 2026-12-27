@@ -25,14 +25,13 @@ const (
 	underClaude  = "Claude and Claude Code"
 	underCursor  = "Cursor and Grok Build"
 	underChatGPT = "ChatGPT and Codex"
-
-	exampleConfig = "eyJ1cmwiOiJodHRwczovL2V2ZS1tY3AuZXhhbXBsZS9tY3AifQ%3D%3D"
 )
 
 // indexPage is the page a browser gets at "/" of an instance whose PUBLIC_URL is https://eve-mcp.example.
 func indexPage(t *testing.T) string {
 	t.Helper()
-	mux, _ := instance(t)
+	served := instance(t)
+	mux := served.mux
 
 	return getDiscovery(t, mux, "/", "text/html")
 }
@@ -63,8 +62,8 @@ func TestIndexLinksOpenEachClientWithThisInstancesEndpoint(t *testing.T) {
 	for label, want := range map[string]string{
 		addToClaude: "https://claude.ai/customize/connectors?connectorName=EVE+Online" +
 			"&connectorUrl=https%3A%2F%2Feve-mcp.example%2Fmcp&modal=add-custom-connector",
-		addToCursor:   "https://cursor.com/install-mcp?config=" + exampleConfig + "&name=eve",
-		addToLMStudio: "https://lmstudio.ai/install-mcp?config=" + exampleConfig + "&name=eve",
+		addToCursor:   "https://cursor.com/install-mcp?config=eyJ1cmwiOiJodHRwczovL2V2ZS1tY3AuZXhhbXBsZS9tY3AifQ%3D%3D&name=eve",
+		addToLMStudio: "https://lmstudio.ai/install-mcp?config=eyJ1cmwiOiJodHRwczovL2V2ZS1tY3AuZXhhbXBsZS9tY3AifQ%3D%3D&name=eve",
 		addToVSCode: "https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522eve%2522" +
 			"%252C%2522type%2522%253A%2522http%2522%252C%2522url%2522%253A%2522https%253A%252F%252Feve-mcp.example%252Fmcp%2522%257D",
 	} {

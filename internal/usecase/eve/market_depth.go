@@ -70,11 +70,11 @@ func countedOrders(ctx context.Context, a *session.Session, orders []esi.MarketO
 
 				continue
 			}
-			jumps, connected, err := a.Resolver.Jumps(ctx, o.SystemID, hub.SystemID)
+			route, err := a.Resolver.Jumps(ctx, o.SystemID, hub.SystemID)
 			if err != nil {
 				return countedBook{}, wrap("countedOrders", err)
 			}
-			distance = gateDistance{jumps: jumps, connected: connected}
+			distance = gateDistance{jumps: route.Jumps, connected: route.Connected}
 			measured[o.SystemID] = distance
 		}
 		if distance.connected && distance.jumps <= reach.jumps {

@@ -43,7 +43,8 @@ func wantRegistered(t *testing.T, mux *http.ServeMux, callback string) {
 
 func TestInstanceWithNothingConfiguredAcceptsNoCallback(t *testing.T) {
 	t.Parallel()
-	mux, _ := instanceWithoutLoopback(t)
+	served := instanceWithoutLoopback(t)
+	mux := served.mux
 	for _, callback := range []string{"http://localhost:3118/callback", vscodeLoopback, claudeCallback, cursorAppCallback} {
 		wantRefused(t, mux, callback)
 	}
@@ -51,7 +52,8 @@ func TestInstanceWithNothingConfiguredAcceptsNoCallback(t *testing.T) {
 
 func TestInstanceWithNothingListedRefusesAHostedCallback(t *testing.T) {
 	t.Parallel()
-	mux, _ := instance(t)
+	served := instance(t)
+	mux := served.mux
 	for _, callback := range []string{claudeCallback, cursorCallback, "https://cursor.com/agents/mcp/oauth/callback"} {
 		wantRefused(t, mux, callback)
 	}
@@ -66,7 +68,8 @@ func TestInstanceWithLoopbackSwitchedOnAcceptsLocalClients(t *testing.T) {
 		"http://127.0.0.1:33389/mcp-oauth-callback",
 		"http://[::1]:5555/callback",
 	}
-	mux, clients := instance(t)
+	served := instance(t)
+	mux, clients := served.mux, served.clients
 	clients.EXPECT().Upsert(gomock.Any(), gomock.Any()).Return(nil).Times(len(local))
 	for _, callback := range local {
 		wantRegistered(t, mux, callback)
@@ -89,7 +92,8 @@ func TestListedHostedCallbackRegistersAndStartsASignIn(t *testing.T) {
 
 func TestListedURIIsMatchedAsAWholeString(t *testing.T) {
 	t.Parallel()
-	mux, _ := instance(t, claudeCallback, cursorCallback)
+	served := instance(t, claudeCallback, cursorCallback)
+	mux := served.mux
 	for _, callback := range []string{
 		claudeCallback + "/extra",
 		claudeCallback + "?next=1",
@@ -119,7 +123,8 @@ func TestNativeAppSchemeCanBeListedAndReceivesTheSignInResult(t *testing.T) {
 
 func TestWithoutTheLoopbackSwitchOnlyAListedLoopbackCallbackIsAccepted(t *testing.T) {
 	t.Parallel()
-	mux, clients := instanceWithoutLoopback(t, cursorLoopback)
+	served := instanceWithoutLoopback(t, cursorLoopback)
+	mux, clients := served.mux, served.clients
 	wantRefused(t, mux, "http://localhost:3118/callback")
 	wantRefused(t, mux, "http://localhost:8787/callback/")
 	clients.EXPECT().Upsert(gomock.Any(), gomock.Any()).Return(nil)
@@ -128,7 +133,8 @@ func TestWithoutTheLoopbackSwitchOnlyAListedLoopbackCallbackIsAccepted(t *testin
 
 func TestLoopbackRuleAcceptsNothingThatOnlyLooksLocal(t *testing.T) {
 	t.Parallel()
-	mux, _ := instance(t)
+	served := instance(t)
+	mux := served.mux
 	for _, callback := range []string{
 		"https://localhost:3118/callback",
 		"http://localhost.evil.example/callback",
@@ -142,7 +148,8 @@ func TestLoopbackRuleAcceptsNothingThatOnlyLooksLocal(t *testing.T) {
 
 func TestRegistrationKeepsOnlyTheCallbacksTheInstanceAccepts(t *testing.T) {
 	t.Parallel()
-	mux, clients := instance(t)
+	served := instance(t)
+	mux, clients := served.mux, served.clients
 	clients.EXPECT().Upsert(gomock.Any(), gomock.Any()).Return(nil)
 	got := register(t, mux, vscodeCallback, vscodeLoopback)
 	if got.Status != http.StatusCreated || !slices.Equal(got.RedirectURIs, []string{vscodeLoopback}) {
@@ -164,7 +171,8 @@ func redirectLines(doc string) string {
 
 func TestLLMsTxtSaysWhatThisInstanceAcceptsAndNamesNoVendorItDoesNotList(t *testing.T) {
 	t.Parallel()
-	mux, _ := instance(t, chatGPTCallback)
+	served := instance(t, chatGPTCallback)
+	mux := served.mux
 	about := redirectLines(getCrawlerDoc(t, mux, "/llms.txt", "text/plain"))
 	if !strings.Contains(about, loopbackIsAllowed) || !strings.Contains(about, "  - "+chatGPTCallback) {
 		t.Fatalf("llms.txt says about redirects:\n%s", about)
@@ -178,7 +186,8 @@ func TestLLMsTxtSaysWhatThisInstanceAcceptsAndNamesNoVendorItDoesNotList(t *test
 
 func TestLLMsTxtOfAnInstanceWithoutTheLoopbackSwitchDoesNotPromiseIt(t *testing.T) {
 	t.Parallel()
-	mux, _ := instanceWithoutLoopback(t)
+	served := instanceWithoutLoopback(t)
+	mux := served.mux
 	doc := getCrawlerDoc(t, mux, "/llms.txt", "text/plain")
 	if about := redirectLines(doc); strings.Contains(about, "loopback") || strings.Contains(about, "localhost") {
 		t.Fatalf("llms.txt promises loopback:\n%s", about)
@@ -219,7 +228,8 @@ func TestEveryCallbackTheDocumentListsRegistersOnAnInstanceGivenItsValue(t *test
 			t.Fatalf("the table lacks %s: %v", known, listed)
 		}
 	}
-	mux, clients := instanceWithoutLoopback(t, copyReadyValue(t, doc)...)
+	served := instanceWithoutLoopback(t, copyReadyValue(t, doc)...)
+	mux, clients := served.mux, served.clients
 	clients.EXPECT().Upsert(gomock.Any(), gomock.Any()).Return(nil).Times(len(listed))
 	for _, callback := range listed {
 		wantRegistered(t, mux, callback)

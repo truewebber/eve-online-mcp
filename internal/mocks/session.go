@@ -71,6 +71,21 @@ func (mr *MockSessionRepositoryMockRecorder) ExpireValidTil(ctx any) *gomock.Cal
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExpireValidTil", reflect.TypeOf((*MockSessionRepository)(nil).ExpireValidTil), ctx)
 }
 
+// HasLive mocks base method.
+func (m *MockSessionRepository) HasLive(ctx context.Context, characterID int64) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasLive", ctx, characterID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasLive indicates an expected call of HasLive.
+func (mr *MockSessionRepositoryMockRecorder) HasLive(ctx, characterID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasLive", reflect.TypeOf((*MockSessionRepository)(nil).HasLive), ctx, characterID)
+}
+
 // LiveByID mocks base method.
 func (m *MockSessionRepository) LiveByID(ctx context.Context, id int64) (*session.Session, error) {
 	m.ctrl.T.Helper()

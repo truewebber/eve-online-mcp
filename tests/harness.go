@@ -116,18 +116,33 @@ func openEnv(t *testing.T) *env {
 		MCPPath:     "/mcp",
 		CallbackURL: baseURL.JoinPath("auth", "callback").String(),
 	}
-	runtime, oauthServer := wire(t, wireIn{db: db, host: host, httpClient: httpClient, logger: logger})
-	characterID, sessionID := seedCharacter(t, runtime)
-	token, err := oauthServer.IssueAccess(characterID, sessionID)
+	server := wire(t, wireIn{
+		db: db, host: host, httpClient: httpClient, logger: logger,
+		sso:   fixtureSSO(t, host, httpClient, logger),
+		oauth: oauth.Options{HMACKey: []byte(testHMACKey)},
+	})
+	seeded := seedCharacter(t, server.runtime)
+	token, err := server.oauth.IssueAccess(seeded.characterID, seeded.sessionID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	hs.Config.Handler = mcpMux(t, oauthServer, host, logger)
+	hs.Config.Handler = mcpMux(t, server.oauth, host, logger)
 	hs.Start()
 	t.Cleanup(hs.Close)
-	sess := connect(t, hs.URL+"/mcp", token)
+	sess := connect(t, endpoint(t, hs, "/mcp").String(), token)
 
 	return &env{server: hs, client: sess, token: token, sent: sent}
+}
+
+func endpoint(t *testing.T, server *httptest.Server, path string) *url.URL {
+	t.Helper()
+	u, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = path
+
+	return u
 }
 
 func openThrowaway(t *testing.T, logger log.Logger) *postgres.DB {
@@ -151,9 +166,16 @@ type wireIn struct {
 	host       oauth.Host
 	httpClient *nhttp.Client
 	logger     log.Logger
+	sso        sso.Client
+	oauth      oauth.Options
 }
 
-func wire(t *testing.T, in wireIn) (*session.Session, *oauth.Server) {
+type wired struct {
+	runtime *session.Session
+	oauth   *oauth.Server
+}
+
+func wire(t *testing.T, in wireIn) wired {
 	t.Helper()
 	pool := in.db.Pool()
 	esiClient, err := esihttp.New(esi.Options{
@@ -165,16 +187,7 @@ func wire(t *testing.T, in wireIn) (*session.Session, *oauth.Server) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ssoClient, err := ssohttp.New(sso.Options{
-		ClientID:    "test-eve-client",
-		CallbackURL: in.host.CallbackURL,
-		UserAgent:   testUserAgent,
-		Scopes:      write.RequestedScopes(),
-	}, in.httpClient, in.logger)
-	if err != nil {
-		t.Fatal(err)
-	}
-	opts := session.Options{
+	runtime, err := session.Open(session.Options{
 		Characters: characterpgx.New(pool),
 		Sessions:   sessionpgx.New(pool),
 		Clients:    oauthclientpgx.New(pool),
@@ -186,7 +199,30 @@ func wire(t *testing.T, in wireIn) (*session.Session, *oauth.Server) {
 			return postgres.WithinTx(ctx, pool, fn)
 		},
 		ESI:    esiClient,
+		SSO:    in.sso,
 		Logger: in.logger,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	oauthServer, err := oauth.Open(in.host, runtime, in.oauth, in.logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return wired{runtime: runtime, oauth: oauthServer}
+}
+
+func fixtureSSO(t *testing.T, host oauth.Host, httpClient *nhttp.Client, logger log.Logger) sso.Client {
+	t.Helper()
+	ssoClient, err := ssohttp.New(sso.Options{
+		ClientID:    "test-eve-client",
+		CallbackURL: host.CallbackURL,
+		UserAgent:   testUserAgent,
+		Scopes:      write.RequestedScopes(),
+	}, httpClient, logger)
+	if err != nil {
+		t.Fatal(err)
 	}
 	ssoMock := mocks.NewMockSSOClient(gomock.NewController(t))
 	ssoMock.EXPECT().PrepareLogin(gomock.Any()).DoAndReturn(ssoClient.PrepareLogin).AnyTimes()
@@ -198,25 +234,22 @@ func wire(t *testing.T, in wireIn) (*session.Session, *oauth.Server) {
 		AccessToken:     testAccessToken,
 		AccessExpiresAt: time.Now().Add(time.Hour),
 	}, nil).AnyTimes()
-	ssoMock.EXPECT().Revoke(gomock.Any(), gomock.Any()).AnyTimes()
+	ssoMock.EXPECT().Revoke(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	ssoMock.EXPECT().ForgetAccess(gomock.Any()).AnyTimes()
 	ssoMock.EXPECT().ExchangeCode(gomock.Any(), gomock.Any(), gomock.Any()).Return(&sso.CharacterToken{
 		CharacterID: esitest.FixtureCharacterID, CharacterName: fixtureName,
 		RefreshToken: testRefreshToken, Scopes: write.RequestedScopes(),
 	}, nil).AnyTimes()
-	opts.SSO = ssoMock
-	runtime, err := session.Open(opts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	oauthServer, err := oauth.Open(in.host, runtime, oauth.Options{HMACKey: []byte(testHMACKey)}, in.logger)
-	if err != nil {
-		t.Fatal(err)
-	}
 
-	return runtime, oauthServer
+	return ssoMock
 }
 
-func seedCharacter(t *testing.T, runtime *session.Session) (int, int64) {
+type seededCharacter struct {
+	characterID int
+	sessionID   int64
+}
+
+func seedCharacter(t *testing.T, runtime *session.Session) seededCharacter {
 	t.Helper()
 	ctx := t.Context()
 	id := esitest.FixtureCharacterID
@@ -236,7 +269,7 @@ func seedCharacter(t *testing.T, runtime *session.Session) (int, int64) {
 		t.Fatal(err)
 	}
 
-	return id, row.ID
+	return seededCharacter{characterID: id, sessionID: row.ID}
 }
 
 func mcpMux(t *testing.T, oauthServer *oauth.Server, host oauth.Host, logger log.Logger) nhttp.Handler {

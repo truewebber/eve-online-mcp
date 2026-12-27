@@ -27,7 +27,7 @@ const (
 	revokeCeiling   = 100
 	sweepExpiredSQL = `
 		WITH doomed AS (
-			SELECT code, refresh_token
+			SELECT code, character_id, refresh_token
 			FROM auth_codes
 			WHERE expires_at < now()
 			ORDER BY expires_at
@@ -37,7 +37,12 @@ const (
 		DELETE FROM auth_codes a
 		USING doomed
 		WHERE a.code = doomed.code
-		RETURNING doomed.refresh_token`
+		RETURNING doomed.character_id, doomed.refresh_token`
+	hasUnexpiredSQL = `
+		SELECT EXISTS (
+			SELECT 1 FROM auth_codes
+			WHERE character_id = $1 AND expires_at >= now()
+		)`
 )
 
 type Repo struct {
@@ -102,13 +107,14 @@ func (r *Repo) SweepExpired(ctx context.Context) (authcode.Swept, error) {
 	defer rows.Close()
 	out := authcode.Swept{}
 	for rows.Next() {
+		var characterID int64
 		var token string
-		if err := rows.Scan(&token); err != nil {
+		if err := rows.Scan(&characterID, &token); err != nil {
 			return authcode.Swept{}, wrap("SweepExpired", err)
 		}
 		out.Count++
 		if token != "" {
-			out.Tokens = append(out.Tokens, token)
+			out.Cleared = append(out.Cleared, authcode.Cleared{CharacterID: characterID, RefreshToken: token})
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -116,6 +122,15 @@ func (r *Repo) SweepExpired(ctx context.Context) (authcode.Swept, error) {
 	}
 
 	return out, nil
+}
+
+func (r *Repo) HasUnexpired(ctx context.Context, characterID int64) (bool, error) {
+	var unexpired bool
+	if err := postgres.Q(ctx, r.pool).QueryRow(ctx, hasUnexpiredSQL, characterID).Scan(&unexpired); err != nil {
+		return false, wrap("HasUnexpired", err)
+	}
+
+	return unexpired, nil
 }
 
 type scanner interface {

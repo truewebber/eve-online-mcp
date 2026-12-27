@@ -45,7 +45,8 @@ func Path(elem ...any) Route {
 	raw := make([]string, len(elem))
 	pat := make([]string, len(elem))
 	for i, e := range elem {
-		raw[i], pat[i] = segment(e)
+		seg := segmentOf(e)
+		raw[i], pat[i] = seg.raw, seg.pattern
 	}
 
 	return Route{raw: "/" + strings.Join(raw, "/"), pattern: "/" + strings.Join(pat, "/")}
@@ -63,15 +64,20 @@ func staticRoute(elem []any) (Route, bool) {
 	return Route{raw: s, pattern: s}, true
 }
 
-func segment(e any) (string, string) {
+type segment struct {
+	raw     string
+	pattern string
+}
+
+func segmentOf(e any) segment {
 	switch x := e.(type) {
 	case Arg:
-		return url.PathEscape(x.value), idPattern
+		return segment{raw: url.PathEscape(x.value), pattern: idPattern}
 	case string:
 		esc := url.PathEscape(x)
 
-		return esc, esc
+		return segment{raw: esc, pattern: esc}
 	default:
-		return url.PathEscape(fmt.Sprint(e)), idPattern
+		return segment{raw: url.PathEscape(fmt.Sprint(e)), pattern: idPattern}
 	}
 }

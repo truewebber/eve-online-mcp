@@ -22,21 +22,26 @@ const (
 	otherIsRefused     = "- A hosted client with any other redirect URI is refused at registration until the instance operator adds it."
 )
 
+type servedInstance struct {
+	mux     *http.ServeMux
+	clients *mocks.MockOauthclientRepository
+}
+
 // instance is a server with ALLOW_LOOPBACK_REDIRECTS=true and the given EXTRA_REDIRECT_URIS, behind its public routes.
-func instance(t *testing.T, extra ...string) (*http.ServeMux, *mocks.MockOauthclientRepository) {
+func instance(t *testing.T, extra ...string) servedInstance {
 	t.Helper()
 
 	return instanceOf(t, apiParts{extra: extra, loopback: true})
 }
 
 // instanceWithoutLoopback is the same server with ALLOW_LOOPBACK_REDIRECTS not set.
-func instanceWithoutLoopback(t *testing.T, extra ...string) (*http.ServeMux, *mocks.MockOauthclientRepository) {
+func instanceWithoutLoopback(t *testing.T, extra ...string) servedInstance {
 	t.Helper()
 
 	return instanceOf(t, apiParts{extra: extra})
 }
 
-func instanceOf(t *testing.T, allowList apiParts) (*http.ServeMux, *mocks.MockOauthclientRepository) {
+func instanceOf(t *testing.T, allowList apiParts) servedInstance {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	clients := mocks.NewMockOauthclientRepository(ctrl)
@@ -48,7 +53,7 @@ func instanceOf(t *testing.T, allowList apiParts) (*http.ServeMux, *mocks.MockOa
 		extra: allowList.extra, loopback: allowList.loopback,
 	}), mux)
 
-	return mux, clients
+	return servedInstance{mux: mux, clients: clients}
 }
 
 // listedRedirects are the redirect URIs a document lists as this instance's own.
@@ -96,7 +101,8 @@ func register(t *testing.T, mux *http.ServeMux, redirects ...string) registratio
 
 func TestLLMsTxtListsTheRedirectsThisInstanceAllowsAndTheyRegister(t *testing.T) {
 	t.Parallel()
-	mux, clients := instance(t, chatGPTCallback, vscodeCallback)
+	served := instance(t, chatGPTCallback, vscodeCallback)
+	mux, clients := served.mux, served.clients
 	clients.EXPECT().Upsert(gomock.Any(), gomock.Any()).Return(nil).Times(2)
 	for _, target := range []string{"/llms.txt", "/llms-full.txt"} {
 		doc := getCrawlerDoc(t, mux, target, "text/plain")
@@ -119,7 +125,8 @@ func TestLLMsTxtListsTheRedirectsThisInstanceAllowsAndTheyRegister(t *testing.T)
 
 func TestLLMsTxtOfAnInstanceWithoutExtraRedirectsListsNone(t *testing.T) {
 	t.Parallel()
-	mux, _ := instance(t)
+	served := instance(t)
+	mux := served.mux
 	doc := getCrawlerDoc(t, mux, "/llms.txt", "text/plain")
 	if strings.Contains(doc, listsExactURIs) || len(listedRedirects(doc)) != 0 {
 		t.Fatalf("lists redirects it does not allow:\n%.1500s", doc)

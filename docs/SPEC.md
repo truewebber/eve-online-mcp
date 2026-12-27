@@ -207,17 +207,60 @@ that file in the same commit.
   session whose `valid_til` has passed is not live, but it still
   occupies the partial unique index (DB.md); a sign-in that only
   revoked *live* predecessors would collide with it on the 31st day.
-- **The CCP revoke happens after the commit.** The database work of the
-  exchange — consume the code, revoke the predecessor row, insert the
-  new session — is one transaction. Telling CCP to drop the
-  predecessor's refresh token is a network call and runs after that
-  transaction commits, best effort, failures logged and dropped. A
-  revoke inside the transaction would hold row locks for the length of
-  an HTTP round trip and, on rollback, would leave a live session row
-  whose grant is already dead.
+- **CCP is asked to revoke only when the character is left with no
+  sign-in.** One revoke at CCP ends every grant the application holds
+  for the character, not one token (§3.2). A character has one session
+  at a time, so the grant a revoke can hurt is always that of another
+  sign-in of the same character. The request is sent only when, after
+  the transaction that ended a session or deleted an authorization
+  code, the character has no live session and no unexpired `auth_codes`
+  row — a sign-in between the EVE login and the token exchange:
+
+  | Event | Sent to CCP |
+  |---|---|
+  | a sign-in replaces the previous session; the `owner_hash` changed | never: it would end the token the new session has just received |
+  | `eve_auth_logout`; the sweep of expired sessions | unless the character has an unexpired code: it would end the parked grant, and the new session would fail on its first call |
+  | the sweep of abandoned `auth_codes` rows | unless the character has a live session or an unexpired code: it would end that grant |
+  | CCP answered `invalid_grant`; the session lacks a required scope (§3.5) | never |
+
+  When the rule holds, one request is sent for each token that was
+  cleared. The token is cleared from its row and the pod drops the
+  access token cached for it in every case, also when nothing is sent.
+  A token cleared without a revoke stays valid at CCP until the next
+  revoke for that character, at sign-out or when its session expires;
+  the server no longer has it and never gave it to anyone.
+
+  The rule sees a sign-in from the moment its code is in `auth_codes`,
+  and only at the moment it asks. Two gaps are left open:
+
+  - Between CCP's answer to the EVE login and the character lock the
+    callback takes (below). The character is not known until CCP
+    answers, so the lock cannot be taken earlier, and verifying the
+    answer may fetch CCP's keys over the network.
+  - Between the two questions the rule asks and its request to CCP. A
+    code parked in between is not seen.
+
+  A revoke that lands in either gap ends the grant of the sign-in in
+  progress. Its session takes `invalid_grant` on the first call and is
+  revoked (§3.5), and the player signs in once more. Closing the gaps
+  takes the character lock held across the request to CCP and a check
+  of the new grant at CCP before the callback redirects; neither is
+  done.
+- **The CCP revoke happens after the commit.** The database work — in
+  the exchange: consume the code, revoke the predecessor row, insert
+  the new session — is one transaction. The request to CCP is a network
+  call and runs after that transaction commits, best effort: a failure
+  is logged with the status, never with the token, and is not retried.
+  A revoke inside the transaction would hold row locks for the length
+  of an HTTP round trip and, on rollback, would leave a live session
+  row whose grant is already dead.
 - **The exchange serialises on the character.** Its first statement is
   `pg_advisory_xact_lock` keyed by `character_id`; logout takes the same
-  lock. Two exchanges for one character arriving together would
+  lock, and so does the callback, which writes the `characters` row and
+  the `auth_codes` row in one transaction. A sign-out therefore sees
+  either nothing of a sign-in or its code, never the character revived
+  and the code still missing — it would soft-delete the character under
+  a session that is about to exist. Two exchanges for one character arriving together would
   otherwise each revoke the predecessors *their* snapshot can see and
   then both insert, so the second collides with the first's fresh row on
   the partial unique index (DB.md) — a `500` on a sign-in, reachable by
@@ -274,11 +317,21 @@ with no error a player could act on: a host who forgot one scope in the
 application registration would have a service that can never be signed
 into and never says why.
 
-Multiple refresh-token streams for one character are expected to
-coexist at CCP (a new sign-in does not invalidate the previous stream),
-which is why the predecessor's token is revoked explicitly. If that
-assumption ever proves wrong, the symptom is a sign-in that kills
-itself, and the fix is to stop revoking the predecessor at CCP.
+Several grants of one character coexist at CCP: a new sign-in does not
+end the previous one, and each refresh token keeps working. A revoke
+does not keep them apart: revoking one refresh token ends every grant
+the application holds for that character. CCP's documentation says
+neither; both were measured on 2026-12-27 with three logins of one
+character from one browser, with the same scopes, on an application
+with a secret. That is why a predecessor's token is never revoked at
+CCP (§3.1). If a revoke somewhere ends one token only, the cost is a
+replaced token that stays valid at CCP until the player removes the
+application there.
+
+The revoke request carries the client credentials once: HTTP Basic with
+`CLIENT_SECRET`, `client_id` in the form without one. CCP answers `400`
+when it gets both, and `200` for a token it does not know. Any status
+but `200` is a failure.
 
 ### 3.3 Identity model — the character is the user
 
@@ -304,9 +357,13 @@ itself, and the fix is to stop revoking the predecessor at CCP.
   EVE logins, no `character` parameter anywhere: a session always reads
   and acts as its one character. Another character = another MCP server
   entry in the client, its own sign-in, its own identity.
-- Logout: `eve_auth_logout` (no arguments) revokes the session and
-  soft-deletes the character row, then revokes the refresh token at CCP
-  after the commit (§3.1). The connection is dead until a fresh sign-in.
+- Logout: `eve_auth_logout` (no arguments) revokes the session,
+  soft-deletes the character row and, after the commit, asks CCP to
+  revoke the refresh token (§3.1). The connection is dead until a fresh
+  sign-in. While another sign-in of the character is parked in
+  `auth_codes`, the row is not soft-deleted and CCP is not asked: that
+  sign-in becomes a session at its token exchange, and a session of a
+  soft-deleted character answers nothing.
 
 ### 3.4 Session resolution
 
@@ -335,10 +392,10 @@ The runtime therefore records the `sid` it was built from, and a request
 carrying a different one rebuilds the grant half before doing anything
 else. Skipping that is how a successful sign-in kills itself: the
 character signs in from Claude, a pod still holding Cursor's grant
-serves the next call, refreshes with the predecessor's refresh token —
-which the exchange already revoked at CCP (§3.1) — takes `invalid_grant`
-and, by §3.5, revokes a session. The player lands back in the browser,
-and the next pod does it again.
+serves the next call with it — the grant of a session the exchange has
+revoked and whose token it has cleared (§3.1) — and the verdict on that
+dead grant, by §3.5, revokes a session. The player lands back in the
+browser, and the next pod does it again.
 
 Which session that revoke lands on is not a choice either: an
 authorization verdict is charged to the `sid` of the request that
@@ -796,7 +853,7 @@ internal/
     esi/                ESI contract (Client, Result, name types);
                         http/ implements it (resolver, name cache, bucket)
     sso/                SSO contract (Client, CharacterToken);
-                        http/ implements it (PKCE, token, JWKS)
+                        http/ implements it (PKCE, token, revoke, JWKS)
   postgres/             pool only (Open, Pool, Close); pgtest/ for tests
   domain/               entity + contract; implementation nested
     character/          identity + repository; pgx/ implements it
@@ -812,6 +869,7 @@ internal/
     session/            per-character runtime (Session, resolution)
     oauth/              MCP authorization server + sessions
     eve/                all MCP tools + instructions
+    grant/              when CCP is asked to revoke a grant (§3.1)
     sweep/              expiry, client purge, abandoned grants
   service/              transport; depends on usecase only
     http/               generated OpenAPI + handlers + both listeners
@@ -820,7 +878,8 @@ tests/                  everything that is not a unit test: tool-
                         definition rules, read-tool smoke, protocol;
                         the catalogue check lands here later.
                         Recorded ESI fixtures live with the esitest
-                        transport (`adapter/esi/http/esitest`)
+                        transport (`adapter/esi/http/esitest`); the
+                        fake CCP login host is `adapter/sso/http/ssotest`
 ```
 
 Import direction: `service → usecase → adapter | domain`; domain imports
@@ -969,8 +1028,8 @@ Remaining, in dependency order:
    on the session, `valid_til` 30 d, creation-only metadata, partial
    unique "one live per character"); `sid` claim in access + refresh
    tokens; the exchange takes `pg_advisory_xact_lock` on the character
-   first, revokes every predecessor with `revoked_at IS NULL`, clears
-   their token, and calls CCP's revoke after the commit; confirm tokens
+   first, revokes every predecessor with `revoked_at IS NULL` and clears
+   their token, which is not revoked at CCP (§3.1); confirm tokens
    carry `session_id` with `ON DELETE CASCADE` (§4.1). `FOR UPDATE`
    moves from `characters` to `sessions`, with the post-lock re-read.
 3. **The runtime is keyed by both** (§3.4): per-character state under
@@ -1011,9 +1070,10 @@ Remaining, in dependency order:
    allowance one from T09 alongside it (§11).
 9. **Sweeps** (DB.md): the runner under `pg_try_advisory_lock`, and the
    three rules that did not exist before — expiring sessions past
-   `valid_til` (set `revoked_at`, clear the token, tell CCP), hard
-   deletion of long-soft-deleted `oauth_clients`, and revoking the
-   parked grant of an abandoned `auth_codes` row before deleting it.
+   `valid_til` (set `revoked_at`, clear the token, ask CCP to revoke it
+   on the terms of §3.1), hard deletion of long-soft-deleted
+   `oauth_clients`, and deleting an abandoned `auth_codes` row with a
+   revoke of its parked grant on the same terms.
    Without the first, a player who signs in once leaves a usable EVE
    grant in the database forever and the 30-day lifetime is a claim
    about our JWTs only.

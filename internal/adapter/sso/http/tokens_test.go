@@ -30,8 +30,12 @@ func TestAccessCacheMissEmptyRefresh(t *testing.T) {
 	}
 }
 
-func TestRevokeEmptyIsNoop(t *testing.T) {
+func TestForgetAccessDropsTheCachedAccessToken(t *testing.T) {
 	t.Parallel()
 	c := mustSSO(t, testSSOOptions(), &nhttp.Client{})
-	c.Revoke(t.Context(), "")
+	c.access.put("rt", accessMem{AccessToken: "at", AccessExpiresAt: time.Now().Add(time.Hour)})
+	c.ForgetAccess("rt")
+	if mem, ok := c.access.live("rt", refreshMargin); ok {
+		t.Fatalf("still cached: %+v", mem)
+	}
 }
