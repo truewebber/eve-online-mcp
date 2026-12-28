@@ -238,7 +238,6 @@ func TestSixthMailIsBlocked(t *testing.T) {
 	guarded := testGuard(t)
 	g := guarded.guard
 	scopes := write.Capabilities()[write.CapMailSend].Scopes
-	before := write.MailCapRejections.Load()
 	for range 5 {
 		recordMail(t, g, nil)
 	}
@@ -249,9 +248,6 @@ func TestSixthMailIsBlocked(t *testing.T) {
 	}
 	if !strings.Contains(blocked.Msg, "rolling hour") {
 		t.Fatalf("want actionable message, got %q", blocked.Msg)
-	}
-	if write.MailCapRejections.Load() != before+1 {
-		t.Fatalf("rejections %d want %d", write.MailCapRejections.Load(), before+1)
 	}
 }
 

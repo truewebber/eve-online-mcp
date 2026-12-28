@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/truewebber/gopkg/log"
@@ -28,9 +27,6 @@ var (
 	ErrUnknownCapability = errors.New("write: unknown capability")
 	ErrMissingWriteScope = errors.New("write: missing write scope")
 )
-
-// MailCapRejections is the SPEC §11 counter for the mail-cap refusal.
-var MailCapRejections atomic.Int64 //nolint:gochecknoglobals // SPEC §11: increment next to the refusal.
 
 type BlockedError struct {
 	Msg string
@@ -262,8 +258,6 @@ func (g *Guard) checkMailCap(ctx context.Context) error {
 		return wrap("checkMailCap", err)
 	}
 	if n >= MailCap {
-		MailCapRejections.Add(1)
-
 		return mailCapBlocked()
 	}
 
@@ -279,7 +273,6 @@ func (g *Guard) holdMailCap(ctx context.Context) error {
 		if relErr := hold.Release(ErrMailCap); relErr != nil {
 			g.logger.Error("write: mail-cap hold", "err", relErr)
 		}
-		MailCapRejections.Add(1)
 
 		return mailCapBlocked()
 	}

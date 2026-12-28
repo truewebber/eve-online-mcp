@@ -67,7 +67,7 @@ func TestEveryReasonHasItsOwnSentence(t *testing.T) {
 		if reason == eve.ReasonValidation {
 			continue
 		}
-		text, ok := sentences[reason]
+		text, ok := reasonSentences()[reason]
 		if !ok || text == "" {
 			t.Fatalf("reason %d has no sentence", reason)
 		}
@@ -76,8 +76,8 @@ func TestEveryReasonHasItsOwnSentence(t *testing.T) {
 		}
 		seen[text] = reason
 	}
-	if !strings.Contains(sentences[eve.ReasonNPCCorp], "eve_corp_overview") {
-		t.Fatalf("NPC corporation sentence %q", sentences[eve.ReasonNPCCorp])
+	if !strings.Contains(reasonSentences()[eve.ReasonNPCCorp], "eve_corp_overview") {
+		t.Fatalf("NPC corporation sentence %q", reasonSentences()[eve.ReasonNPCCorp])
 	}
 }
 

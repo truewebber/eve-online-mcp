@@ -1012,9 +1012,6 @@ the mail cap counts from (§5.4). It stores no message bodies.
   assembled; parameters become `{id}`. Public path labels are the mux
   pattern, or `other`. Never a raw id or an unmatched URL. Series are per pod and must be summed
   across replicas. The internal listener itself is not counted.
-- Allowance, error-budget and mail-cap refusals are still incremented
-  next to the refusal that produces them (§5.2–§5.4). They are not
-  Prometheus series.
 
 ## 12. Deltas vs current code (implementation checklist)
 
@@ -1073,12 +1070,10 @@ Remaining, in dependency order:
 7. **Audit log** (§8, §4.1, §5.4): `mutations` table, `Guard.Record`
    writes outcome rows, the mail cap counts from it under an advisory
    lock keyed by character, `mail_log` goes away, `eve_auth_status`
-   reports remaining sends from it. Ships with its rejection counter
-   (§11).
+   reports remaining sends from it.
 8. **Per-character error budget** (§5.3): attribute every ≥ 400 ESI
    response to its character, min(20, ⅕ of the shared remainder) per
-   60 s, `UserRateLimited`. Ships with its rejection counter, and the
-   allowance one from T09 alongside it (§11).
+   60 s, `UserRateLimited`.
 9. **Sweeps** (DB.md): the runner under `pg_try_advisory_lock`, and the
    three rules that did not exist before — expiring sessions past
    `valid_til` (set `revoked_at`, clear the token, ask CCP to revoke it
@@ -1118,5 +1113,4 @@ Remaining, in dependency order:
 14. Update `.env.example` and the `api/http.yaml` description to the env
     set and topology above (`README.md` is already in step).
 15. Metrics endpoint (§11) — the rest of `/metrics` after everything else
-    lands. The three rejection counters are not part of this item; they
-    ship with items 7 and 8.
+    lands.

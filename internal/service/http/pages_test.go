@@ -33,7 +33,7 @@ func TestEveryPageCarriesTheCCPNotice(t *testing.T) {
 	index := httptest.NewRecorder()
 	page(index, indexTitle, "", "<h1>EVE MCP</h1>")
 	failure := httptest.NewRecorder()
-	writePage(failure, pageGeneric, "")
+	writePage(failure, errLoginFailed, "")
 	for name, body := range map[string]string{"a page": index.Body.String(), "an error page": failure.Body.String()} {
 		for _, part := range []string{"<footer>", "trademarks of CCP hf.", "not affiliated with or endorsed by CCP hf."} {
 			if !strings.Contains(body, part) {

@@ -16,7 +16,6 @@ func TestErrorBudgetTwentyThenRefuse(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		b := newErrorBudget()
-		before := ErrorBudgetRejections.Load()
 		for range errorBudgetCap {
 			b.charge()
 		}
@@ -33,9 +32,6 @@ func TestErrorBudgetTwentyThenRefuse(t *testing.T) {
 		}
 		if limited.RetrySec < 1 || !limited.RetryAt.After(time.Now()) {
 			t.Fatalf("retry %+v", limited)
-		}
-		if ErrorBudgetRejections.Load() < before+1 {
-			t.Fatalf("rejections %d", ErrorBudgetRejections.Load())
 		}
 	})
 }
@@ -265,11 +261,10 @@ func TestGlobalFailFastStillWorks(t *testing.T) {
 	}
 }
 
-func TestAllowanceRejectionIncrements(t *testing.T) {
+func TestTheRequestPastTheAllowanceIsRefused(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		b := newUserBucket()
-		before := AllowanceRejections.Load()
 		for range int(UserBucketCapacity) {
 			if err := b.take(); err != nil {
 				t.Fatal(err)
@@ -277,9 +272,6 @@ func TestAllowanceRejectionIncrements(t *testing.T) {
 		}
 		if err := b.take(); !errors.As(err, new(esi.UserLimitedError)) {
 			t.Fatalf("got %v", err)
-		}
-		if AllowanceRejections.Load() < before+1 {
-			t.Fatalf("rejections %d", AllowanceRejections.Load())
 		}
 	})
 }

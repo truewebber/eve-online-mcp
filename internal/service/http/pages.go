@@ -53,5 +53,5 @@ func shortGrant(w http.ResponseWriter, missing []string) {
 		b.WriteString("</code></li>")
 	}
 	b.WriteString("</ul>")
-	writePage(w, pageShortGrant, b.String())
+	writePage(w, errShortGrant, b.String())
 }

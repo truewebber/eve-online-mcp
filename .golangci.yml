@@ -47,6 +47,11 @@ linters:
       check-type-assertions: true
     nakedret:
       max-func-lines: 0
+    # A map literal keyed by an enum is a catalog: it names every value, like a switch.
+    exhaustive:
+      check:
+        - switch
+        - mapliteral
     # Default 1 flags a blank line before every return in a 2-statement
     # block (`x := 1; return x`). 2 leaves one-liners and `if err { return }`
     # alone; longer blocks still need the blank line.

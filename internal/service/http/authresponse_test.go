@@ -323,7 +323,7 @@ func TestCallbackTheServerCannotTieToAClientStaysAPage(t *testing.T) {
 		{"a code and a state no login record has", url.Values{qCode: {eveCode}, qState: {unknown}}, true, titleFailed},
 		{"error=access_denied and a state no login record has", url.Values{qError: {accessDenied}, qState: {unknown}}, true, titleRefused},
 		{"error=access_denied and no state", url.Values{qError: {accessDenied}}, false, titleRefused},
-		{"a state and neither code nor error", url.Values{qState: {eveState}}, false, pageBadCallback.title},
+		{"a state and neither code nor error", url.Values{qState: {eveState}}, false, errBadCallback.title},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

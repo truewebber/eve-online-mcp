@@ -136,7 +136,7 @@ func TestIndexAdvertisesDiscoveryAndCallbackPagesAreNoIndex(t *testing.T) {
 		t.Fatalf("index is noindex:\n%s", index)
 	}
 	rec := httptest.NewRecorder()
-	writePage(rec, pageGeneric, "")
+	writePage(rec, errLoginFailed, "")
 	if !strings.Contains(rec.Body.String(), headNoIndex) {
 		t.Fatalf("error page indexable:\n%s", rec.Body.String())
 	}

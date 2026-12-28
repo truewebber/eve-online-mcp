@@ -75,13 +75,13 @@ func (h *API) GetAuthCallback(w http.ResponseWriter, r *http.Request, _ GetAuthC
 	code, state := r.URL.Query().Get("code"), r.URL.Query().Get("state")
 	if errS := r.URL.Query().Get("error"); errS != "" {
 		desc := r.URL.Query().Get("error_description")
-		h.logPage(pageRefused, errCCPRefused, "error", errS, "error_description", desc)
+		h.logPage(errLoginRefused, errCCPRefused, "error", errS, "error_description", desc)
 		h.refuse(w, r, state, errS)
 
 		return
 	}
 	if code == "" || state == "" {
-		writePage(w, pageBadCallback, "")
+		writePage(w, errBadCallback, "")
 
 		return
 	}
@@ -98,8 +98,8 @@ func (h *API) GetAuthCallback(w http.ResponseWriter, r *http.Request, _ GetAuthC
 func (h *API) answerClient(w http.ResponseWriter, r *http.Request, to oauth.Pending, key, value string) {
 	loc, err := h.authResponse(to.RedirectURI, to.State, key, value)
 	if err != nil {
-		h.logPage(pageGeneric, err)
-		writePage(w, pageGeneric, "")
+		h.logPage(errLoginFailed, err)
+		writePage(w, errLoginFailed, "")
 
 		return
 	}
@@ -107,7 +107,7 @@ func (h *API) answerClient(w http.ResponseWriter, r *http.Request, to oauth.Pend
 }
 
 func (h *API) bindError(w http.ResponseWriter, _ *http.Request, err error) {
-	h.logPage(pageGeneric, err)
+	h.logPage(errLoginFailed, err)
 	http.Error(w, `{"error":"invalid_request"}`, http.StatusBadRequest)
 }
 
@@ -123,7 +123,7 @@ func (h *API) refuse(w http.ResponseWriter, r *http.Request, state, ccpError str
 		}
 		h.answerClient(w, r, pending, paramError, code)
 	case errors.Is(err, oauth.ErrUnknownLogin):
-		writePage(w, pageRefused, "")
+		writePage(w, errLoginRefused, "")
 	default:
 		h.writeErr(w, r, err)
 	}
@@ -135,7 +135,7 @@ func (h *API) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	entry := lookup(err)
 	short, isShort := errors.AsType[oauth.ShortGrantError](err)
 	if isShort {
-		h.logPage(pageShortGrant, err, "missing", short.Missing)
+		h.logPage(errShortGrant, err, "missing", short.Missing)
 	} else {
 		h.logPage(entry, err)
 	}
@@ -154,7 +154,7 @@ func (h *API) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	writePage(w, entry, "")
 }
 
-func (h *API) logPage(entry pageErr, err error, extra ...any) {
+func (h *API) logPage(entry pageError, err error, extra ...any) {
 	args := append([]any{"err", err, "title", entry.title}, extra...)
 	if entry.status >= http.StatusInternalServerError {
 		h.logger.Error("http: callback", args...)

@@ -42,7 +42,7 @@ func TestCallbackCCPErrorIsStatic(t *testing.T) {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet,
 		"/auth/callback?error=access_denied&error_description="+payload, nil)
 	plainAPI(t).GetAuthCallback(rec, req, GetAuthCallbackParams{})
-	assertStaticPage(t, rec, pageRefused)
+	assertStaticPage(t, rec, errLoginRefused)
 	if strings.Contains(rec.Body.String(), payload) || strings.Contains(rec.Body.String(), "access_denied") {
 		t.Fatalf("ccp string rendered: %s", rec.Body.String())
 	}
@@ -60,7 +60,7 @@ func TestCallbackMissingCodeIsBadCallback(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/callback?state=st", nil)
 	plainAPI(t).GetAuthCallback(rec, req, GetAuthCallbackParams{})
-	assertStaticPage(t, rec, pageBadCallback)
+	assertStaticPage(t, rec, errBadCallback)
 }
 
 func TestCallbackUnknownLogin(t *testing.T) {
@@ -70,14 +70,14 @@ func TestCallbackUnknownLogin(t *testing.T) {
 	logins.EXPECT().Take(gomock.Any(), "st").Return(nil, loginstate.ErrNotFound)
 	h := callbackAPI(t, mocks.QuietLogger(ctrl), logins, mocks.NewMockSSOClient(ctrl), mocks.NewMockCharacterRepository(ctrl), mocks.NewMockAuthcodeRepository(ctrl))
 	rec := callCallback(t, h)
-	assertStaticPage(t, rec, pageUnknownLogin)
+	assertStaticPage(t, rec, errUnknownLogin)
 }
 
 func TestCallbackDatabaseFailureIsGenericAndLogged(t *testing.T) {
 	t.Parallel()
 	ctrl := gomock.NewController(t)
 	logger := mocks.NewMockLogger(ctrl)
-	logger.EXPECT().Error("http: callback", "err", gomock.Any(), "title", pageUnavailable.title).
+	logger.EXPECT().Error("http: callback", "err", gomock.Any(), "title", errUnavailable.title).
 		Do(func(_ string, args ...any) {
 			if !strings.Contains(fmt.Sprint(args...), "connection refused") {
 				t.Fatalf("real error missing: %v", args)
@@ -87,7 +87,7 @@ func TestCallbackDatabaseFailureIsGenericAndLogged(t *testing.T) {
 	logins.EXPECT().Take(gomock.Any(), "st").Return(nil, errDialRefused)
 	h := callbackAPI(t, logger, logins, mocks.NewMockSSOClient(ctrl), mocks.NewMockCharacterRepository(ctrl), mocks.NewMockAuthcodeRepository(ctrl))
 	rec := callCallback(t, h)
-	assertStaticPage(t, rec, pageUnavailable)
+	assertStaticPage(t, rec, errUnavailable)
 	if strings.Contains(rec.Body.String(), "connection refused") || strings.Contains(rec.Body.String(), errDialRefused.Error()) {
 		t.Fatalf("inner error rendered: %s", rec.Body.String())
 	}
@@ -102,7 +102,7 @@ func TestCallbackClientMismatch(t *testing.T) {
 	ssoC.EXPECT().ExchangeCode(gomock.Any(), "x", "v").Return(nil, sso.ErrInvalidGrant)
 	h := callbackAPI(t, mocks.QuietLogger(ctrl), logins, ssoC, mocks.NewMockCharacterRepository(ctrl), mocks.NewMockAuthcodeRepository(ctrl))
 	rec := callCallback(t, h)
-	assertStaticPage(t, rec, pageMismatch)
+	assertStaticPage(t, rec, errClientMismatch)
 	if strings.Contains(rec.Body.String(), sso.ErrInvalidGrant.Error()) {
 		t.Fatalf("inner error rendered: %s", rec.Body.String())
 	}
@@ -117,7 +117,7 @@ func TestCallbackLoginRefused(t *testing.T) {
 	ssoC.EXPECT().ExchangeCode(gomock.Any(), "x", "v").Return(nil, sso.Err(errCCPBody.Error()))
 	h := callbackAPI(t, mocks.QuietLogger(ctrl), logins, ssoC, mocks.NewMockCharacterRepository(ctrl), mocks.NewMockAuthcodeRepository(ctrl))
 	rec := callCallback(t, h)
-	assertStaticPage(t, rec, pageRefused)
+	assertStaticPage(t, rec, errLoginRefused)
 	if strings.Contains(rec.Body.String(), errCCPBody.Error()) {
 		t.Fatalf("ccp string rendered: %s", rec.Body.String())
 	}
@@ -134,7 +134,7 @@ func TestCallbackShortGrant(t *testing.T) {
 	}, nil)
 	h := callbackAPI(t, mocks.QuietLogger(ctrl), logins, ssoC, mocks.NewMockCharacterRepository(ctrl), mocks.NewMockAuthcodeRepository(ctrl))
 	rec := callCallback(t, h)
-	assertStaticPage(t, rec, pageShortGrant)
+	assertStaticPage(t, rec, errShortGrant)
 	if !strings.Contains(rec.Body.String(), "esi-") {
 		t.Fatalf("missing identifiers: %s", rec.Body.String())
 	}
@@ -159,20 +159,20 @@ func TestCallbackGenericOnBadRedirect(t *testing.T) {
 	codes.EXPECT().Put(gomock.Any(), gomock.Any()).Return(nil)
 	h := callbackAPI(t, mocks.QuietLogger(ctrl), logins, ssoC, chars, codes)
 	rec := callCallback(t, h)
-	assertStaticPage(t, rec, pageGeneric)
+	assertStaticPage(t, rec, errLoginFailed)
 }
 
 func TestLookupCoversCatalog(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		err   error
-		entry pageErr
+		entry pageError
 	}{
-		{oauth.ErrUnknownLogin, pageUnknownLogin},
-		{oauth.ErrClientMismatch, pageMismatch},
-		{oauth.ErrLoginRefused, pageRefused},
-		{oauth.ErrUnavailable, pageUnavailable},
-		{errUnexpected, pageGeneric},
+		{oauth.ErrUnknownLogin, errUnknownLogin},
+		{oauth.ErrClientMismatch, errClientMismatch},
+		{oauth.ErrLoginRefused, errLoginRefused},
+		{oauth.ErrUnavailable, errUnavailable},
+		{errUnexpected, errLoginFailed},
 	}
 	for _, tc := range cases {
 		if got := lookup(tc.err); got != tc.entry {
@@ -181,7 +181,31 @@ func TestLookupCoversCatalog(t *testing.T) {
 	}
 }
 
-func assertStaticPage(t *testing.T, rec *httptest.ResponseRecorder, entry pageErr) {
+func TestEveryErrorPageHasItsStatusAndSentence(t *testing.T) {
+	t.Parallel()
+	for page, want := range map[pageError]struct {
+		status   int
+		title    string
+		sentence string
+	}{
+		errUnknownLogin:   {http.StatusBadRequest, titleFailed, "Unknown or expired login state"},
+		errLoginRefused:   {http.StatusBadRequest, titleRefused, "The EVE login was refused"},
+		errClientMismatch: {http.StatusBadRequest, titleFailed, "did not match the client that started it"},
+		errShortGrant:     {http.StatusBadRequest, titleRefused, "needs every scope listed on the instance application"},
+		errUnavailable:    {http.StatusServiceUnavailable, titleFailed, "could not finish the login"},
+		errLoginFailed:    {http.StatusInternalServerError, titleFailed, "Login failed. Start the login again"},
+		errBadCallback:    {http.StatusBadRequest, "Bad callback", "Missing code or state"},
+	} {
+		rec := httptest.NewRecorder()
+		writePage(rec, page, "")
+		body := rec.Body.String()
+		if rec.Code != want.status || !strings.Contains(body, "<h1>"+want.title+"</h1>") || !strings.Contains(body, want.sentence) {
+			t.Fatalf("%v: status %d body %s", page, rec.Code, body)
+		}
+	}
+}
+
+func assertStaticPage(t *testing.T, rec *httptest.ResponseRecorder, entry pageError) {
 	t.Helper()
 	if rec.Code != entry.status {
 		t.Fatalf("status %d want %d body %s", rec.Code, entry.status, rec.Body.String())

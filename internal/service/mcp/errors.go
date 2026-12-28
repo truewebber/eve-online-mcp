@@ -55,29 +55,33 @@ func kindName(kind eve.Kind) string {
 	}
 }
 
-//nolint:gochecknoglobals // RULES §9: the tool error catalog is a closed set of values, not process state.
-var sentences = map[eve.Reason]string{
-	eve.ReasonGeneric:        sentenceGeneric,
-	eve.ReasonAuth:           sentenceAuth,
-	eve.ReasonScope:          sentenceScope,
-	eve.ReasonGrant:          sentenceGrant,
-	eve.ReasonNPCCorp:        sentenceNPC,
-	eve.ReasonCorpRole:       sentenceRole,
-	eve.ReasonNoCorporation:  sentenceCorp,
-	eve.ReasonMailCap:        sentenceMail,
-	eve.ReasonConfirmUnknown: sentenceConfirm,
-	eve.ReasonConfirmArgs:    sentenceConfirmArgs,
-	eve.ReasonConfirmTool:    sentenceConfirmTool,
-	eve.ReasonCapability:     sentenceCapability,
-	eve.ReasonAllowanceSpent: sentenceAllowance,
-	eve.ReasonBudgetSpent:    sentenceBudget,
-	eve.ReasonESILimit:       sentenceESILimit,
-	eve.ReasonESI:            sentenceESI,
-	eve.ReasonUnresolved:     sentenceUnresolved,
-	eve.ReasonAmbiguous:      sentenceAmbiguous,
-	eve.ReasonWriteBlocked:   sentenceWrite,
-	eve.ReasonCSPAUnpriced:   sentenceCSPAUnpriced,
-	eve.ReasonCSPAExceeds:    sentenceCSPAExceeds,
+// reasonSentences is the catalog: the one sentence the user reads for a reason.
+// A validation failure names its field instead, in sentence.
+func reasonSentences() map[eve.Reason]string {
+	return map[eve.Reason]string{
+		eve.ReasonGeneric:        sentenceGeneric,
+		eve.ReasonValidation:     sentenceGeneric,
+		eve.ReasonAuth:           sentenceAuth,
+		eve.ReasonScope:          sentenceScope,
+		eve.ReasonGrant:          sentenceGrant,
+		eve.ReasonNPCCorp:        sentenceNPC,
+		eve.ReasonCorpRole:       sentenceRole,
+		eve.ReasonNoCorporation:  sentenceCorp,
+		eve.ReasonMailCap:        sentenceMail,
+		eve.ReasonConfirmUnknown: sentenceConfirm,
+		eve.ReasonConfirmArgs:    sentenceConfirmArgs,
+		eve.ReasonConfirmTool:    sentenceConfirmTool,
+		eve.ReasonCapability:     sentenceCapability,
+		eve.ReasonAllowanceSpent: sentenceAllowance,
+		eve.ReasonBudgetSpent:    sentenceBudget,
+		eve.ReasonESILimit:       sentenceESILimit,
+		eve.ReasonESI:            sentenceESI,
+		eve.ReasonUnresolved:     sentenceUnresolved,
+		eve.ReasonAmbiguous:      sentenceAmbiguous,
+		eve.ReasonWriteBlocked:   sentenceWrite,
+		eve.ReasonCSPAUnpriced:   sentenceCSPAUnpriced,
+		eve.ReasonCSPAExceeds:    sentenceCSPAExceeds,
+	}
 }
 
 // refusal is the answer to a tool call that failed: a kind and a sentence from the catalog,
@@ -111,7 +115,7 @@ func sentence(reason eve.Reason, err error) string {
 	if invalid, ok := errors.AsType[eve.ValidationError](err); ok && reason == eve.ReasonValidation {
 		return invalid.Field + " " + invalid.Invariant
 	}
-	if text, ok := sentences[reason]; ok {
+	if text, ok := reasonSentences()[reason]; ok {
 		return text
 	}
 

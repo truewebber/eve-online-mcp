@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
@@ -15,9 +14,6 @@ const (
 	errorBudgetShare  = 5
 	errorBudgetWindow = 60 * time.Second
 )
-
-// ErrorBudgetRejections is the SPEC §11 counter for the §5.3 refusal.
-var ErrorBudgetRejections atomic.Int64 //nolint:gochecknoglobals // SPEC §11: increment next to the refusal.
 
 type errorBudget struct {
 	mu     sync.Mutex
@@ -45,7 +41,6 @@ func (b *errorBudget) check(remain int) error {
 	if len(b.stamps) < limit {
 		return nil
 	}
-	ErrorBudgetRejections.Add(1)
 	retryAt := now.Add(errorBudgetWindow)
 	if len(b.stamps) > 0 {
 		retryAt = b.stamps[0].Add(errorBudgetWindow)
