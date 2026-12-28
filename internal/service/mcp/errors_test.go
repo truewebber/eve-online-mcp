@@ -9,7 +9,6 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
-	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/eve"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
@@ -34,7 +33,7 @@ func TestRefusalKeepsKindAndHidesInner(t *testing.T) {
 	}{
 		{session.ErrNoSession, kindAuth, sentenceAuth},
 		{sso.ErrInvalidGrant, kindAuth, sentenceGrant},
-		{write.ErrMailCap, "WriteBlocked", sentenceMail},
+		{eve.ErrMailCap, "WriteBlocked", sentenceMail},
 		{esi.UserLimitedError{RetrySec: 3, RetryAt: time.Unix(0, 0).UTC(), Reason: esi.ErrAllowanceSpent}, kindUserLimit, sentenceAllowance},
 		{esi.UserLimitedError{RetrySec: 3, RetryAt: time.Unix(0, 0).UTC(), Reason: esi.ErrBudgetSpent}, kindUserLimit, sentenceBudget},
 		{esi.RateLimitedError{Msg: "ccp-detail", Status: 420, RetrySec: 8, RetryAt: time.Unix(0, 0).UTC()}, kindESILimit, sentenceESILimit},
@@ -165,7 +164,7 @@ func TestRefusalEsiErrorCarriesItsStatus(t *testing.T) {
 func TestRefusalKindsExcludeCharacterNotFound(t *testing.T) {
 	t.Parallel()
 	for _, err := range []error{
-		session.ErrNoSession, write.ErrMailCap, esi.ErrAllowanceSpent,
+		session.ErrNoSession, eve.ErrMailCap, esi.ErrAllowanceSpent,
 		esi.RateLimitedError{}, esi.Error{Status: 500}, eve.UnresolvedError{},
 	} {
 		if kind := refusedWith(t, err).body["kind"]; kind == "CharacterNotFound" {

@@ -866,14 +866,15 @@ internal/
     session/            MCP connection + EVE grant; pgx/
     mutation/           audit log + mail cap; pgx/
     sweeplock/          the lock one sweeping pod holds; pgx/
-    write/              capability catalog, Guard (confirm cycle, mail cap)
+    write/              capability and scope catalog
   j/                    map[string]any helpers, above the layer split
   usecase/              business logic; a package exports its own types
     session/            a character's identity and EVE grant
     oauth/              MCP authorization server: clients, sign-in,
                         tokens, access check
-    eve/                the tools, one function per tool, and how a
-                        failure is classified
+    eve/                the tools, one function per tool, the write
+                        guard (confirm cycle, mail cap, audit row)
+                        and how a failure is classified
     grant/              when CCP is asked to revoke a grant (§3.1)
     sweep/              expiry, client purge, abandoned grants
   service/              transport; depends on usecase only

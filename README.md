@@ -299,7 +299,7 @@ Nothing reloads in place. Rebuild, then start the binary again. Schema is `make 
 Four invariants the tests will not save you from:
 
 1. Tools return JSON as `TextContent` with **no** typed output schema — a typed `Out` drops undeclared keys.
-2. Every mutating tool goes through `write.Guard` for the confirm cycle, the mail cap and the audit row.
+2. Every mutating tool goes through the write guard in `usecase/eve` for the confirm cycle, the mail cap and the audit row.
 3. All ESI traffic goes through `adapter/esi.Client`, never a bare `http.Client`.
 4. Numeric bounds belong in `patchBounds`, never in a `jsonschema` tag — the model reads the whole tag as prose.
 

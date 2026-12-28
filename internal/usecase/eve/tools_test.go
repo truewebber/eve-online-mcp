@@ -89,9 +89,8 @@ func TestACharacterThatSignsInAgainKeepsItsESIClient(t *testing.T) {
 	if _, err := writing.tools.ServerStatus(writing.signedIn(t), NoArgs{}); err != nil {
 		t.Fatal(err)
 	}
-	again, err := writing.tools.actorOf(writing.session)
-	if err != nil || again.guarded != nextSessionID {
-		t.Fatalf("the write guard stayed with the old session: %+v err %v", again, err)
+	if again := writing.tools.actorOf(writing.session); again.guarded != nextSessionID {
+		t.Fatalf("the write guard stayed with the old session: %+v", again)
 	}
 }
 

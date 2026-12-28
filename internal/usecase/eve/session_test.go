@@ -21,7 +21,10 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-const fixturePilotName = "Fixture Pilot"
+const (
+	fixturePilotName = "Fixture Pilot"
+	fixtureSessionID = int64(1)
+)
 
 func fixtureSession(t *testing.T) *actor {
 	t.Helper()
@@ -92,7 +95,7 @@ func writingSession(t *testing.T, esiClient esi.Client, refresh bool) writingAct
 	confs := mocks.NewMockConfirmRepository(ctrl)
 	ssoC := mocks.NewMockSSOClient(ctrl)
 	id := esitest.FixtureCharacterID
-	sid := int64(1)
+	sid := fixtureSessionID
 	scopes := write.RequestedScopes()
 	sess.EXPECT().LiveByID(gomock.Any(), sid).Return(&dbsession.Session{
 		ID: sid, CharacterID: int64(id), Scopes: scopes, RefreshToken: "refresh",
@@ -135,10 +138,7 @@ func writingSession(t *testing.T, esiClient esi.Client, refresh bool) writingAct
 		t.Fatal(err)
 	}
 	signedIn := runtime.ForCharacter(id, sid)
-	a, err := tools.actorOf(signedIn)
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := tools.actorOf(signedIn)
 
 	return writingActor{
 		actor: a, tools: tools, session: signedIn, confirms: confs, mutations: muts,

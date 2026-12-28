@@ -62,7 +62,7 @@ func eveMailMark(ctx context.Context, a *actor, in MailMarkIn) (any, error) {
 		label = fRead
 	}
 	preview := map[string]any{fAction: fmt.Sprintf("Mark mail #%d as %s", in.MailID, label), fCharacter: token.CharacterName}
-	blocked, err := a.Guard.Authorize(ctx, write.Authz{
+	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolMailMark, Capability: write.CapMailOrganize,
 		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
 	})
@@ -100,7 +100,7 @@ func eveMailDelete(ctx context.Context, a *actor, in MailDeleteIn) (any, error) 
 		fAction: "Permanently delete a mail", fCharacter: token.CharacterName,
 		fSubject: mail[fSubject], fFrom: sender, fTimestamp: mail[fTimestamp],
 	}
-	blocked, err := a.Guard.Authorize(ctx, write.Authz{
+	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolMailDelete, Capability: write.CapMailOrganize,
 		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
 	})
@@ -147,7 +147,7 @@ func eveMailSend(ctx context.Context, a *actor, in MailSendIn) (any, error) {
 		"approved_cspa_cost_isk": in.ApprovedCost,
 		"priced_cspa_cost_isk":   charge,
 	}
-	blocked, err := a.Guard.Authorize(ctx, write.Authz{
+	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolMailSend, Capability: write.CapMailSend,
 		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
 	})
@@ -187,7 +187,7 @@ func eveMailCompose(ctx context.Context, a *actor, in MailComposeIn) (any, error
 		args["to_corp_or_alliance_id"] = resolved.groupID
 	}
 	preview := composePreview(token.CharacterName, resolved, in.Subject, in.Body)
-	blocked, err := a.Guard.Authorize(ctx, write.Authz{
+	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolMailCompose, Capability: write.CapOpenWindow,
 		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
 	})

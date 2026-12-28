@@ -33,7 +33,7 @@ func eveCalendarRespond(ctx context.Context, a *actor, in CalendarRespondIn) (an
 		fCharacter: token.CharacterName, "event": event[fTitle], fDate: event[fDate],
 		"owner": event["owner_name"], fResponse: response,
 	}
-	blocked, err := a.Guard.Authorize(ctx, write.Authz{
+	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolCalendarRespond, Capability: write.CapCalendar,
 		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
 	})

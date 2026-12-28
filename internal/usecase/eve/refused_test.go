@@ -12,6 +12,8 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi/http/esitest"
 	"github.com/truewebber/eve-online-mcp/internal/domain/confirm"
+	"github.com/truewebber/eve-online-mcp/internal/domain/mutation"
+	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/j"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
 )
@@ -130,7 +132,13 @@ func TestAContactWriteThatStopsHalfwaySaysWhatWasDone(t *testing.T) {
 			if tc.updateErr == nil {
 				scripted.esi.EXPECT().Post(gomock.Any(), pilotPath(fContacts), gomock.Any(), gomock.Any(), []int{newFriendID}).Return(nil, tc.addErr)
 			}
-			scripted.mutations.EXPECT().Append(gomock.Any(), gomock.Any()).Return(nil).Times(tc.writes)
+			scripted.mutations.EXPECT().Append(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, row mutation.Mutation) error {
+				if row.CharacterID != esitest.FixtureCharacterID || row.SessionID != fixtureSessionID || row.Tool != write.ToolContactsSet {
+					t.Errorf("the audit row is not this session's: %+v", row)
+				}
+
+				return nil
+			}).Times(tc.writes)
 			_, err := scripted.tools.ContactsSet(ctx, in)
 			checkRefused(t, err, KindESI, tc.reason)
 			partial, isPartial := errors.AsType[PartialWriteError](err)
@@ -166,8 +174,8 @@ func confirmedContactsSet(ctx context.Context, t *testing.T, scripted script) Co
 		t.Fatal(err)
 	}
 	in.ConfirmToken = j.Str(asMap(t, preview)["confirm_token"])
-	if in.ConfirmToken == "" {
-		t.Fatalf("no token: %+v", preview)
+	if in.ConfirmToken == "" || stored.Value != in.ConfirmToken || stored.SessionID != fixtureSessionID {
+		t.Fatalf("the token %q is not stored for this session: %+v", in.ConfirmToken, stored)
 	}
 	scripted.confirms.EXPECT().Get(gomock.Any(), in.ConfirmToken).DoAndReturn(func(context.Context, string) (*confirm.Confirm, error) {
 		return &stored, nil

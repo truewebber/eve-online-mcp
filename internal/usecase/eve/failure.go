@@ -6,7 +6,6 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
-	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
@@ -102,13 +101,13 @@ func kindOf(err error) Kind {
 	switch {
 	case errors.Is(err, session.ErrNoSession), errors.Is(err, session.ErrDeadSession),
 		errors.Is(err, session.ErrMissingScope), errors.Is(err, sso.ErrInvalidGrant),
-		errors.Is(err, write.ErrMissingWriteScope):
+		errors.Is(err, errMissingWriteScope):
 		return KindAuth
 	case errors.Is(err, errNPCCorp), errors.Is(err, errMissingCorpRole), errors.Is(err, errNoCorporation):
 		return KindError
 	case errors.As(err, new(sso.Error)):
 		return KindAuth
-	case errors.As(err, new(write.BlockedError)), writeBlocked(err):
+	case errors.As(err, new(blockedError)), writeBlocked(err):
 		return KindWriteBlocked
 	case errors.As(err, new(esi.UserLimitedError)):
 		return KindUserRateLimited
@@ -122,11 +121,11 @@ func kindOf(err error) Kind {
 }
 
 func writeBlocked(err error) bool {
-	return errors.Is(err, write.ErrMailCap) ||
-		errors.Is(err, write.ErrConfirmUnknown) ||
-		errors.Is(err, write.ErrConfirmArgs) ||
-		errors.Is(err, write.ErrConfirmTool) ||
-		errors.Is(err, write.ErrUnknownCapability)
+	return errors.Is(err, ErrMailCap) ||
+		errors.Is(err, errConfirmUnknown) ||
+		errors.Is(err, errConfirmArgs) ||
+		errors.Is(err, errConfirmTool) ||
+		errors.Is(err, errUnknownCapability)
 }
 
 func detailOf(err error) error {
@@ -164,16 +163,16 @@ func reasonFromIs(err error) (Reason, bool) {
 		{session.ErrNoSession, ReasonAuth},
 		{session.ErrDeadSession, ReasonAuth},
 		{session.ErrMissingScope, ReasonScope},
-		{write.ErrMissingWriteScope, ReasonScope},
+		{errMissingWriteScope, ReasonScope},
 		{sso.ErrInvalidGrant, ReasonGrant},
 		{errNPCCorp, ReasonNPCCorp},
 		{errMissingCorpRole, ReasonCorpRole},
 		{errNoCorporation, ReasonNoCorporation},
-		{write.ErrMailCap, ReasonMailCap},
-		{write.ErrConfirmUnknown, ReasonConfirmUnknown},
-		{write.ErrConfirmArgs, ReasonConfirmArgs},
-		{write.ErrConfirmTool, ReasonConfirmTool},
-		{write.ErrUnknownCapability, ReasonCapability},
+		{ErrMailCap, ReasonMailCap},
+		{errConfirmUnknown, ReasonConfirmUnknown},
+		{errConfirmArgs, ReasonConfirmArgs},
+		{errConfirmTool, ReasonConfirmTool},
+		{errUnknownCapability, ReasonCapability},
 		{esi.ErrAllowanceSpent, ReasonAllowanceSpent},
 		{esi.ErrBudgetSpent, ReasonBudgetSpent},
 		{ErrCSPAUnpriced, ReasonCSPAUnpriced},
@@ -207,7 +206,7 @@ func reasonFromAs(err error) Reason {
 		return ReasonPartialWrite
 	case errors.As(err, new(sso.Error)):
 		return ReasonAuth
-	case errors.As(err, new(write.BlockedError)):
+	case errors.As(err, new(blockedError)):
 		return ReasonWriteBlocked
 	default:
 		return ReasonGeneric

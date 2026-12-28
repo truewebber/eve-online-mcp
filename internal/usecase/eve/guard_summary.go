@@ -1,9 +1,11 @@
-package write
+package eve
 
 import (
 	"fmt"
 	"strconv"
 	"unicode/utf8"
+
+	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 )
 
 const auditFieldMax = 200
@@ -13,28 +15,28 @@ func summarize(tool string, args map[string]any) string {
 		args = map[string]any{}
 	}
 	switch tool {
-	case ToolMailSend:
+	case write.ToolMailSend:
 		return fmt.Sprintf("mail to %d recipients, subject '%s'",
 			lenAny(args["recipients"], args["to"]), argString(args, "subject"))
-	case "eve_fitting_save":
+	case write.ToolFittingSave:
 		return fmt.Sprintf("save fitting '%s'", argString(args, "name"))
-	case "eve_fitting_delete":
+	case write.ToolFittingDelete:
 		return "delete fitting " + argString(args, "fitting_id")
-	case "eve_contacts_set":
+	case write.ToolContactsSet:
 		return fmt.Sprintf("set standing on %d contacts", lenAny(args["contact_ids"], args["ids"]))
-	case "eve_contacts_delete":
+	case write.ToolContactsDelete:
 		return fmt.Sprintf("delete %d contacts", lenAny(args["contact_ids"], args["ids"]))
-	case "eve_ui_set_waypoint":
+	case write.ToolUISetWaypoint:
 		return "set waypoint " + argString(args, "destination_id")
-	case "eve_ui_open_window":
+	case write.ToolUIOpenWindow:
 		return fmt.Sprintf("open %s window", argString(args, "window"))
-	case "eve_mail_mark":
+	case write.ToolMailMark:
 		return "mark mail " + argString(args, "mail_id")
-	case "eve_mail_delete":
+	case write.ToolMailDelete:
 		return "delete mail " + argString(args, "mail_id")
-	case "eve_calendar_respond":
+	case write.ToolCalendarRespond:
 		return fmt.Sprintf("respond %s to event %s", argString(args, "response"), argString(args, "event_id"))
-	case "eve_mail_compose":
+	case write.ToolMailCompose:
 		return fmt.Sprintf("open compose to %d recipients, subject '%s'",
 			lenAny(args["recipients"], args["to"]), argString(args, "subject"))
 	default:

@@ -10,7 +10,6 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/domain/confirm"
 	"github.com/truewebber/eve-online-mcp/internal/domain/mutation"
-	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
@@ -31,12 +30,13 @@ type Options struct {
 }
 
 type Tools struct {
-	esi      esi.Client
-	resolver esi.Resolver
-	writes   write.Persist
-	logger   log.Logger
-	mu       sync.Mutex
-	actors   map[int]*actor
+	esi       esi.Client
+	resolver  esi.Resolver
+	confirms  confirm.Repository
+	mutations mutation.Repository
+	logger    log.Logger
+	mu        sync.Mutex
+	actors    map[int]*actor
 }
 
 func New(opts Options) (*Tools, error) {
@@ -54,11 +54,12 @@ func New(opts Options) (*Tools, error) {
 	}
 
 	return &Tools{
-		esi:      opts.ESI,
-		resolver: opts.Resolver,
-		writes:   guardPersist{mutations: opts.Mutations, confirms: opts.Confirms},
-		logger:   opts.Logger,
-		actors:   map[int]*actor{},
+		esi:       opts.ESI,
+		resolver:  opts.Resolver,
+		confirms:  opts.Confirms,
+		mutations: opts.Mutations,
+		logger:    opts.Logger,
+		actors:    map[int]*actor{},
 	}, nil
 }
 
@@ -69,7 +70,7 @@ type actor struct {
 
 	ESI      esi.Client
 	Resolver esi.Resolver
-	Guard    *write.Guard
+	Guard    *writeGuard
 	Logger   log.Logger
 	guarded  int64
 }
@@ -82,17 +83,17 @@ func (t sessionTokens) AccessToken(ctx context.Context, _ int) (string, error) {
 	return token, wrap("AccessToken", err)
 }
 
-func (t *Tools) actorOf(sess *session.Session) (*actor, error) {
+func (t *Tools) actorOf(sess *session.Session) *actor {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	known, kept := t.actors[sess.CharacterID]
 	kept = kept && known.Session == sess
 	if kept && known.guarded == sess.SessionID {
-		return known, nil
+		return known
 	}
-	guard, err := write.NewGuard(t.writes, int64(sess.CharacterID), sess.SessionID, t.logger)
-	if err != nil {
-		return nil, wrap("actorOf", err)
+	guard := &writeGuard{
+		confirms: t.confirms, mutations: t.mutations, logger: t.logger,
+		characterID: int64(sess.CharacterID), sessionID: sess.SessionID,
 	}
 	a := &actor{Session: sess, Guard: guard, Logger: t.logger, guarded: sess.SessionID}
 	if kept {
@@ -103,7 +104,7 @@ func (t *Tools) actorOf(sess *session.Session) (*actor, error) {
 	}
 	t.actors[sess.CharacterID] = a
 
-	return a, nil
+	return a
 }
 
 func run[In any](ctx context.Context, t *Tools, in In, tool func(context.Context, *actor, In) (any, error)) (any, error) {
@@ -111,10 +112,7 @@ func run[In any](ctx context.Context, t *Tools, in In, tool func(context.Context
 	if err != nil {
 		return nil, failed(err)
 	}
-	a, err := t.actorOf(sess)
-	if err != nil {
-		return nil, failed(err)
-	}
+	a := t.actorOf(sess)
 	out, err := tool(ctx, a, in)
 	if err != nil {
 		t.logger.Error("eve: tool", "err", err, "character", sess.CharacterID)

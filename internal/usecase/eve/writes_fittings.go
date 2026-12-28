@@ -57,7 +57,7 @@ func eveFittingSave(ctx context.Context, a *actor, in FittingSaveIn) (any, error
 		fAction:    "Save a new fitting to the in-game fitting list",
 		fCharacter: token.CharacterName, "fitting_name": name, "hull": in.Ship, fModules: resolved.previewMods,
 	}
-	blocked, err := a.Guard.Authorize(ctx, write.Authz{
+	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolFittingSave, Capability: write.CapFittings,
 		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
 	})
@@ -101,7 +101,7 @@ func eveFittingDelete(ctx context.Context, a *actor, in FittingDeleteIn) (any, e
 		fAction: "Permanently delete a saved fitting", fCharacter: token.CharacterName,
 		"fitting_name": match[fName], fModules: len(j.Slice(match[fItems])),
 	}
-	blocked, err := a.Guard.Authorize(ctx, write.Authz{
+	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolFittingDelete, Capability: write.CapFittings,
 		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
 	})

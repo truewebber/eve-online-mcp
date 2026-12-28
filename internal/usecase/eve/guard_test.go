@@ -12,7 +12,9 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	characterpgx "github.com/truewebber/eve-online-mcp/internal/domain/character/pgx"
+	"github.com/truewebber/eve-online-mcp/internal/domain/confirm"
 	confirmpgx "github.com/truewebber/eve-online-mcp/internal/domain/confirm/pgx"
+	"github.com/truewebber/eve-online-mcp/internal/domain/mutation"
 	mutationpgx "github.com/truewebber/eve-online-mcp/internal/domain/mutation/pgx"
 	dbsession "github.com/truewebber/eve-online-mcp/internal/domain/session"
 	sessionpgx "github.com/truewebber/eve-online-mcp/internal/domain/session/pgx"
@@ -21,24 +23,21 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
 )
 
-func authz(args map[string]any, token string, scopes []string) write.Authz {
-	return write.Authz{Tool: write.ToolMailSend, Capability: write.CapMailSend, Args: args, Token: token, Scopes: scopes}
+func mailAsks(args map[string]any, token string, scopes []string) writeAuthz {
+	return writeAuthz{Tool: write.ToolMailSend, Capability: write.CapMailSend, Args: args, Token: token, Scopes: scopes}
 }
 
 type guardedSession struct {
 	sessionID int64
-	persist   guardPersist
+	confirms  confirm.Repository
+	mutations mutation.Repository
 	logger    log.Logger
 }
 
-func (s guardedSession) guard(t *testing.T) *write.Guard {
-	t.Helper()
-	g, err := write.NewGuard(s.persist, 1, s.sessionID, s.logger)
-	if err != nil {
-		t.Fatal(err)
+func (s guardedSession) guard() *writeGuard {
+	return &writeGuard{
+		confirms: s.confirms, mutations: s.mutations, characterID: 1, sessionID: s.sessionID, logger: s.logger,
 	}
-
-	return g
 }
 
 func openGuardedSession(t *testing.T) guardedSession {
@@ -58,16 +57,14 @@ func openGuardedSession(t *testing.T) guardedSession {
 
 	return guardedSession{
 		sessionID: row.ID, logger: logger,
-		persist: guardPersist{
-			mutations: pgtest.Repo(t, mutationpgx.New, pool), confirms: pgtest.Repo(t, confirmpgx.New, pool),
-		},
+		mutations: pgtest.Repo(t, mutationpgx.New, pool), confirms: pgtest.Repo(t, confirmpgx.New, pool),
 	}
 }
 
-func recordOK(t *testing.T, g *write.Guard, args map[string]any) {
+func recordOK(t *testing.T, g *writeGuard, args map[string]any) {
 	t.Helper()
-	if err := g.Record(context.Background(), write.Record{
-		Tool: write.ToolMailSend, Capability: write.CapMailSend, Args: args, Outcome: write.OutcomeOK,
+	if err := g.Record(context.Background(), writeRecord{
+		Tool: write.ToolMailSend, Capability: write.CapMailSend, Args: args, Outcome: mutation.OutcomeOK,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -76,17 +73,17 @@ func recordOK(t *testing.T, g *write.Guard, args map[string]any) {
 func TestGuardMailCapUsesMutations(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	g := openGuardedSession(t).guard(t)
+	g := openGuardedSession(t).guard()
 	scopes := write.Capabilities()[write.CapMailSend].Scopes
 	for range 5 {
-		if _, err := g.Authorize(ctx, authz(nil, "", scopes)); err != nil {
+		if _, err := g.Authorize(ctx, mailAsks(nil, "", scopes)); err != nil {
 			t.Fatal(err)
 		}
 		recordOK(t, g, nil)
 	}
-	_, err := g.Authorize(ctx, authz(nil, "", scopes))
-	var blocked write.BlockedError
-	if !errors.As(err, &blocked) || !strings.Contains(blocked.Msg, "Mail budget exhausted") {
+	_, err := g.Authorize(ctx, mailAsks(nil, "", scopes))
+	var blocked blockedError
+	if !errors.As(err, &blocked) || !strings.Contains(blocked.msg, "Mail budget exhausted") {
 		t.Fatalf("sixth %v", err)
 	}
 }
@@ -95,14 +92,14 @@ func TestConcurrentFifthMailWriteBlocked(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	opened := openGuardedSession(t)
-	g := opened.guard(t)
+	g := opened.guard()
 	scopes := write.Capabilities()[write.CapMailSend].Scopes
 	for range 4 {
 		recordOK(t, g, nil)
 	}
-	preview := func(g *write.Guard) string {
+	preview := func(g *writeGuard) string {
 		t.Helper()
-		out, err := g.Authorize(ctx, authz(nil, "", scopes))
+		out, err := g.Authorize(ctx, mailAsks(nil, "", scopes))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -113,20 +110,20 @@ func TestConcurrentFifthMailWriteBlocked(t *testing.T) {
 
 		return token
 	}
-	g1, g2 := opened.guard(t), opened.guard(t)
+	g1, g2 := opened.guard(), opened.guard()
 	t1, t2 := preview(g1), preview(g2)
 	var wg sync.WaitGroup
 	errc := make(chan error, 2)
-	send := func(g *write.Guard, token string) {
+	send := func(g *writeGuard, token string) {
 		defer wg.Done()
-		_, err := g.Authorize(ctx, authz(nil, token, scopes))
+		_, err := g.Authorize(ctx, mailAsks(nil, token, scopes))
 		if err != nil {
 			errc <- err
 
 			return
 		}
-		errc <- g.Record(ctx, write.Record{
-			Tool: write.ToolMailSend, Capability: write.CapMailSend, Outcome: write.OutcomeOK,
+		errc <- g.Record(ctx, writeRecord{
+			Tool: write.ToolMailSend, Capability: write.CapMailSend, Outcome: mutation.OutcomeOK,
 		})
 	}
 	wg.Add(2)
@@ -136,7 +133,7 @@ func TestConcurrentFifthMailWriteBlocked(t *testing.T) {
 	close(errc)
 	var sent, blocked int
 	for err := range errc {
-		var wb write.BlockedError
+		var wb blockedError
 		switch {
 		case err == nil:
 			sent++
@@ -155,14 +152,14 @@ func TestFailedESIWriteRecorded(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	opened := openGuardedSession(t)
-	if err := opened.guard(t).Record(ctx, write.Record{
+	if err := opened.guard().Record(ctx, writeRecord{
 		Tool: "eve_ui_set_waypoint", Capability: "waypoint",
 		Args:    map[string]any{"destination_id": 30000142},
-		Outcome: write.OutcomeError, ESIStatus: 520, Error: "ESI 520 on /ui/autopilot/waypoint",
+		Outcome: mutation.OutcomeError, ESIStatus: 520, Error: "ESI 520 on /ui/autopilot/waypoint",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	n, err := opened.persist.mutations.CountMailCap(ctx, 1)
+	n, err := opened.mutations.CountMailCap(ctx, 1)
 	if err != nil || n != 0 {
 		t.Fatalf("waypoint counted as mail %d %v", n, err)
 	}
@@ -172,18 +169,18 @@ func TestRefusalBeforeESINotRecorded(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	opened := openGuardedSession(t)
-	g := opened.guard(t)
+	g := opened.guard()
 	scopes := write.Capabilities()[write.CapMailSend].Scopes
 	for range 5 {
 		recordOK(t, g, nil)
 	}
-	_, err := g.Authorize(ctx, authz(map[string]any{
-		"subject": "x", "body": "should not be stored",
+	_, err := g.Authorize(ctx, mailAsks(map[string]any{
+		fSubject: "x", fBody: "should not be stored",
 	}, "", scopes))
-	if !errors.As(err, new(write.BlockedError)) {
+	if !errors.As(err, new(blockedError)) {
 		t.Fatalf("want blocked, got %v", err)
 	}
-	n, err := opened.persist.mutations.CountMailCap(ctx, 1)
+	n, err := opened.mutations.CountMailCap(ctx, 1)
 	if err != nil || n != 5 {
 		t.Fatalf("refusal inserted a row %d %v", n, err)
 	}

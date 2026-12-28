@@ -46,7 +46,7 @@ func eveUISetWaypoint(ctx context.Context, a *actor, in UISetWaypointIn) (any, e
 	if amb := j.Str(target["ambiguity"]); amb != "" {
 		preview["ambiguous_name"] = amb + " — this routes to the first. Cancel and use eve_universe_search if the other one was meant."
 	}
-	blocked, err := a.Guard.Authorize(ctx, write.Authz{
+	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolUISetWaypoint, Capability: write.CapWaypoint,
 		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
 	})
@@ -96,7 +96,7 @@ func eveUIOpenWindow(ctx context.Context, a *actor, in UIOpenWindowIn) (any, err
 			preview["ambiguous_name"] = amb + " — this opens the first. Cancel and use eve_universe_search if the other one was meant."
 		}
 	}
-	blocked, err := a.Guard.Authorize(ctx, write.Authz{
+	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolUIOpenWindow, Capability: write.CapOpenWindow,
 		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
 	})

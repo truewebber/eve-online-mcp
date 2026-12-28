@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
-	"github.com/truewebber/eve-online-mcp/internal/domain/write"
+	"github.com/truewebber/eve-online-mcp/internal/domain/mutation"
 )
 
 type writeLog struct {
@@ -15,9 +15,9 @@ type writeLog struct {
 }
 
 func recordWrite(ctx context.Context, a *actor, rec writeLog) {
-	out := write.Record{Tool: rec.tool, Capability: rec.capability, Args: rec.args, Outcome: write.OutcomeOK}
+	out := writeRecord{Tool: rec.tool, Capability: rec.capability, Args: rec.args, Outcome: mutation.OutcomeOK}
 	if rec.err != nil {
-		out.Outcome = write.OutcomeError
+		out.Outcome = mutation.OutcomeError
 		fail := esiWriteOutcome(rec.err)
 		out.ESIStatus, out.Error = fail.status, fail.msg
 	}
