@@ -98,7 +98,7 @@ func TestACorporationItemIsFoundWithTheHangarItLiesIn(t *testing.T) {
 		"query": "tritan", "total_units": 100500, "total_stacks": 2,
 		"matches": [
 			{"item": "Tritanium", "quantity": 100000, "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
-				"hangar": "Minerals", "estimated_value": "379.00k", "inside": "Office", "slot": "CorpSAG1", "packaged": true, "item_id": 1040000000006},
+				"hangar": "Minerals", "estimated_value": "379.00k", "slot": "CorpSAG1", "packaged": true, "item_id": 1040000000006},
 			{"item": "Tritanium", "quantity": 500, "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
 				"hangar": "Cargo", "estimated_value": "1.90k", "inside": "Rifter", "slot": "Cargo", "packaged": true, "item_id": 1040000000051}
 		],

@@ -273,7 +273,7 @@ func corpAssetFindRows(in corpFindIn) []map[string]any {
 		}
 		container := in.byID[j.Int(item["location_id"])]
 		var inside any
-		if container != nil {
+		if container != nil && j.Str(container["location_flag"]) != flagOfficeFolder {
 			inside = in.typeNames[j.Int(container[fTypeID])]
 		}
 		rows = append(rows, map[string]any{
