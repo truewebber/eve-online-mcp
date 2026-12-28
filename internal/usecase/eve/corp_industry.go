@@ -25,6 +25,7 @@ func eveCorpIndustryJobs(ctx context.Context, a *actor, in CorpIndustryJobsIn) (
 	out, err := industryJobsResult(ctx, a, jobsView{
 		character: corp.Character.CharacterName, cid: corp.Character.CharacterID, data: result.Data, stale: result.StaleNote(),
 		limit: limitOr(in.Limit, limitMedium), conciseMode: concise(in.ResponseFormat), withInstaller: true,
+		withCompleted: boolDef(in.IncludeCompleted, false),
 	})
 	if err != nil {
 		return nil, err
@@ -115,7 +116,7 @@ func corpExtractions(ctx context.Context, a *actor, corp *corporation) ([]map[st
 	}
 	structureIDs := map[int]struct{}{}
 	for _, e := range rows {
-		structureIDs[j.Int(e["structure_id"])] = struct{}{}
+		structureIDs[j.Int(e[fStructureID])] = struct{}{}
 	}
 	structures, err := a.Resolver.Names(ctx, setToList(structureIDs), &corp.Character.CharacterID)
 	if err != nil {
@@ -126,7 +127,7 @@ func corpExtractions(ctx context.Context, a *actor, corp *corporation) ([]map[st
 	for _, e := range rows {
 		moonID := j.Int(e["moon_id"])
 		moon := celestialName(ctx, a, esiPath("universe", "moons", esiID(moonID)), moonID)
-		out = append(out, corpExtractionRow(e, structures[j.Int(e["structure_id"])], moon, now))
+		out = append(out, corpExtractionRow(e, structures[j.Int(e[fStructureID])], moon, now))
 	}
 	sort.Slice(out, func(i, k int) bool { return j.Str(out[i]["chunk_arrival_time"]) < j.Str(out[k]["chunk_arrival_time"]) })
 

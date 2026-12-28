@@ -112,7 +112,7 @@ func eveCorpStructures(ctx context.Context, a *actor, in CorpStructuresIn) (any,
 func corpStructureIDs(structures []map[string]any) []int {
 	idSet := map[int]struct{}{}
 	for _, s := range structures {
-		for _, k := range []string{fTypeID, "system_id", "structure_id"} {
+		for _, k := range []string{fTypeID, "system_id", fStructureID} {
 			if j.Int(s[k]) != 0 {
 				idSet[j.Int(s[k])] = struct{}{}
 			}
@@ -137,10 +137,10 @@ func corpStructureRows(structures []map[string]any, names map[int]string) corpSt
 			unfuelled++
 		}
 		rows = append(rows, map[string]any{
-			fStructure: names[j.Int(s["structure_id"])], fType: names[j.Int(s[fTypeID])],
+			fStructure: names[j.Int(s[fStructureID])], fType: names[j.Int(s[fTypeID])],
 			fSystem: names[j.Int(s["system_id"])], fState: s[fState],
 			"fuel_expires_in": expires, "fuel_expires": s["fuel_expires"],
-			"reinforce_hour": s["reinforce_hour"], "services": structureServices(s), "structure_id": s["structure_id"],
+			"reinforce_hour": s["reinforce_hour"], "services": structureServices(s), fStructureID: s[fStructureID],
 		})
 	}
 

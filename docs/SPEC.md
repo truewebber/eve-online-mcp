@@ -636,6 +636,13 @@ the model a reason not to try the other twelve tools one by one.
   types of the same name. A name is ambiguous between kinds, a
   station and a character for one, and the tools that take such a
   name say so.
+- A ship flown in space is not among the character's assets. On
+  2026-12-28 ESI listed what was aboard such a ship with the ship as
+  its location, and did not list the ship. When listed items sit in
+  the ship `/characters/{id}/ship` names and ESI does not list it,
+  `eve_assets_list` and `eve_assets_find` add its hull in the solar
+  system `/characters/{id}/location` gives. If either endpoint fails,
+  the items keep the ship's id as their place.
 - Reference prices: `/markets/prices` (average/adjusted), cached 1 h;
   asset valuations use them, never live orders.
 - Live quotes are for one of five trade hub stations, known by id:

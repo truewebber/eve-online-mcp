@@ -193,7 +193,7 @@ func applyOverviewLocation(ctx context.Context, a *actor, cid int, location over
 		return
 	}
 	loc := j.Map(location.r.Data)
-	placeIDs := idsFrom(loc["solar_system_id"], loc["station_id"], loc["structure_id"])
+	placeIDs := idsFrom(loc["solar_system_id"], loc["station_id"], loc[fStructureID])
 	n, err := a.Resolver.Names(ctx, placeIDs, &cid)
 	if err != nil {
 		return
@@ -201,7 +201,7 @@ func applyOverviewLocation(ctx context.Context, a *actor, cid int, location over
 	out["solar_system"] = n[j.Int(loc["solar_system_id"])]
 	docked := j.Int(loc["station_id"])
 	if docked == 0 {
-		docked = j.Int(loc["structure_id"])
+		docked = j.Int(loc[fStructureID])
 	}
 	if docked != 0 {
 		out["docked_at"] = n[docked]

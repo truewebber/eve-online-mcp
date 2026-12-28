@@ -267,7 +267,7 @@ func compact(m map[string]any) map[string]any {
 func rootLocations(items []map[string]any) map[int]int {
 	byID := map[int]map[string]any{}
 	for _, i := range items {
-		byID[j.Int(i["item_id"])] = i
+		byID[j.Int(i[fItemID])] = i
 	}
 	roots := map[int]int{}
 	for _, item := range items {
@@ -275,13 +275,13 @@ func rootLocations(items []map[string]any) map[int]int {
 		current := item
 		var resolved int
 		for {
-			itemID := j.Int(current["item_id"])
+			itemID := j.Int(current[fItemID])
 			if r, ok := roots[itemID]; ok {
 				resolved = r
 
 				break
 			}
-			parentID := j.Int(current["location_id"])
+			parentID := j.Int(current[fLocationID])
 			parent, ok := byID[parentID]
 			if !ok {
 				resolved = parentID
@@ -300,7 +300,7 @@ func rootLocations(items []map[string]any) map[int]int {
 		for _, n := range chain {
 			roots[n] = resolved
 		}
-		roots[j.Int(item["item_id"])] = resolved
+		roots[j.Int(item[fItemID])] = resolved
 	}
 
 	return roots

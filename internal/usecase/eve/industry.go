@@ -42,6 +42,7 @@ func eveIndustryJobs(ctx context.Context, a *actor, in IndustryJobsIn) (any, err
 	return industryJobsResult(ctx, a, jobsView{
 		character: token.CharacterName, cid: cid, data: result.Data, stale: result.StaleNote(),
 		limit: limitOr(in.Limit, limitMedium), conciseMode: concise(in.ResponseFormat),
+		withCompleted: boolDef(in.IncludeCompleted, false),
 	})
 }
 
@@ -199,16 +200,18 @@ type jobsView struct {
 	stale                      string
 	limit                      int
 	conciseMode, withInstaller bool
+	withCompleted              bool
 }
 
 func industryJobsResult(ctx context.Context, a *actor, in jobsView) (map[string]any, error) {
 	jobs := j.Maps(in.data)
 	if len(jobs) == 0 {
-		return map[string]any{
-			fCharacter: in.character, fJobs: []any{},
-			fNote:    "No industry jobs. Pass include_completed=true to see finished ones.",
-			fDataAge: in.stale,
-		}, nil
+		note := "No industry jobs. Pass include_completed=true to see finished ones."
+		if in.withCompleted {
+			note = "No industry jobs, finished ones included."
+		}
+
+		return map[string]any{fCharacter: in.character, fJobs: []any{}, fNote: note, fDataAge: in.stale}, nil
 	}
 	named, placed := industryJobIDs(jobs, in.withInstaller)
 	names, err := a.Resolver.Names(ctx, named, nil)

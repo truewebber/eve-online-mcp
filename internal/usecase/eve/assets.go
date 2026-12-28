@@ -3,6 +3,7 @@ package eve
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -50,7 +51,7 @@ func eveAssetsList(ctx context.Context, a *actor, in AssetsListIn) (any, error) 
 	if err != nil {
 		return nil, wrap("eveAssetsList", err)
 	}
-	assets := j.Maps(result.Data)
+	assets := withFlownShip(ctx, a, cid, j.Maps(result.Data))
 	if len(assets) == 0 {
 		return map[string]any{fCharacter: token.CharacterName, fLocations: []any{}, fNote: "This character holds no personal assets (corp hangars are separate).", fDataAge: result.StaleNote()}, nil
 	}
@@ -65,6 +66,29 @@ func eveAssetsList(ctx context.Context, a *actor, in AssetsListIn) (any, error) 
 	valued.minValue, valued.itemsN = in.MinValue, limitOr(in.Items, limitTopItems)
 
 	return merge(assetsListAnswer(in, valued), map[string]any{fCharacter: token.CharacterName, fDataAge: result.StaleNote()}), nil
+}
+
+// On 2026-12-28 ESI listed what was aboard a ship flown in space with the ship as its location, and did not
+// list the ship.
+func withFlownShip(ctx context.Context, a *actor, cid int, assets []map[string]any) []map[string]any {
+	flown, err := a.ESI.Get(ctx, esiPath("characters", esiID(cid), "ship"), &cid, nil, nil)
+	if err != nil {
+		return assets
+	}
+	ship := j.Map(flown.Data)
+	shipID := j.Int(ship["ship_item_id"])
+	aboard := slices.ContainsFunc(assets, func(item map[string]any) bool { return j.Int(item[fLocationID]) == shipID })
+	if !aboard || itemsByID(assets)[shipID] != nil {
+		return assets
+	}
+	at, err := a.ESI.Get(ctx, esiPath("characters", esiID(cid), "location"), &cid, nil, nil)
+	if err != nil {
+		return assets
+	}
+
+	return append(assets, map[string]any{
+		fItemID: shipID, fTypeID: ship[fShipTypeID], fLocationID: j.Map(at.Data)["solar_system_id"], fQuantity: 1, "is_singleton": true,
+	})
 }
 
 func valueAssets(ctx context.Context, a *actor, cid int, assets []map[string]any) (assetLocIn, error) {
@@ -107,7 +131,7 @@ func assetsListAnswer(in AssetsListIn, valued assetLocIn) map[string]any {
 func assetBuckets(assets []map[string]any, roots map[int]int, prices map[int]map[string]float64) map[int]*assetBucket {
 	buckets := map[int]*assetBucket{}
 	for _, item := range assets {
-		root, ok := roots[j.Int(item["item_id"])]
+		root, ok := roots[j.Int(item[fItemID])]
 		if !ok {
 			continue
 		}
@@ -153,7 +177,7 @@ func assetLocationRows(in assetLocIn) []map[string]any {
 		}
 		rows = append(rows, map[string]any{
 			fLocation: place, fValue: isk(b.value), "value_isk": mathRound(b.value, decimalPlaces),
-			fDistinctTypes: len(b.types), fUnits: b.units, "location_id": placeID, "top_items": topItemLines(b.types, in.typeNames, in.prices, in.itemsN),
+			fDistinctTypes: len(b.types), fUnits: b.units, fLocationID: placeID, "top_items": topItemLines(b.types, in.typeNames, in.prices, in.itemsN),
 		})
 	}
 
@@ -221,7 +245,7 @@ func eveAssetsFind(ctx context.Context, a *actor, in AssetsFindIn) (any, error) 
 	if err != nil {
 		return nil, wrap("eveAssetsFind", err)
 	}
-	items := j.Maps(result.Data)
+	items := withFlownShip(ctx, a, cid, j.Maps(result.Data))
 	typeNames, err := a.Resolver.Names(ctx, collectTypeIDs(items), nil)
 	if err != nil {
 		return nil, wrap("eveAssetsFind", err)
@@ -245,7 +269,7 @@ func eveAssetsFind(ctx context.Context, a *actor, in AssetsFindIn) (any, error) 
 func placeAndPriceMatches(ctx context.Context, a *actor, cid int, found assetFindInRows) (assetFindInRows, error) {
 	placeSet := map[int]struct{}{}
 	for _, item := range found.matches {
-		if root, ok := found.roots[j.Int(item["item_id"])]; ok {
+		if root, ok := found.roots[j.Int(item[fItemID])]; ok {
 			placeSet[root] = struct{}{}
 		}
 	}
@@ -299,8 +323,8 @@ type assetFindInRows struct {
 func assetFindRows(in assetFindInRows) []map[string]any {
 	rows := make([]map[string]any, 0, len(in.matches))
 	for _, item := range in.matches {
-		root := in.roots[j.Int(item["item_id"])]
-		container := in.byID[j.Int(item["location_id"])]
+		root := in.roots[j.Int(item[fItemID])]
+		container := in.byID[j.Int(item[fLocationID])]
 		qty := j.Int(item[fQuantity])
 		if qty == 0 {
 			qty = 1
@@ -313,7 +337,7 @@ func assetFindRows(in assetFindInRows) []map[string]any {
 			fItem: in.typeNames[j.Int(item[fTypeID])], fQuantity: qty,
 			fLocation: nameOr(in.placeNames, root), fEstimatedValue: isk(unitPrice(in.prices, j.Int(item[fTypeID])) * float64(qty)),
 			"inside": inside, "slot": item["location_flag"],
-			"packaged": !j.Bool(item["is_singleton"]), "item_id": item["item_id"],
+			"packaged": !j.Bool(item["is_singleton"]), fItemID: item[fItemID],
 		})
 	}
 
@@ -358,7 +382,7 @@ type itemNames struct {
 func typeAndPlaceNames(ctx context.Context, a *actor, rows []map[string]any, cid int) (itemNames, error) {
 	placeIDs := make([]int, 0, len(rows))
 	for _, row := range rows {
-		placeIDs = append(placeIDs, j.Int(row["location_id"]))
+		placeIDs = append(placeIDs, j.Int(row[fLocationID]))
 	}
 	types, err := a.Resolver.Names(ctx, collectTypeIDs(rows), nil)
 	if err != nil {
@@ -392,7 +416,7 @@ func blueprintRows(bps []map[string]any, typeNames, placeNames map[int]string) b
 		listed.rows = append(listed.rows, map[string]any{
 			fBlueprint: typeNames[j.Int(b[fTypeID])], fKind: kind,
 			fMaterialEfficiency: b[fMaterialEfficiency], fTimeEfficiency: b[fTimeEfficiency],
-			fRunsLeft: runs, fLocation: nameOr(placeNames, j.Int(b["location_id"])),
+			fRunsLeft: runs, fLocation: nameOr(placeNames, j.Int(b[fLocationID])),
 			fQuantity: b[fQuantity],
 		})
 	}

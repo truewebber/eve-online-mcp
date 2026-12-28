@@ -33,7 +33,10 @@ func pilotAssets() json.RawMessage {
 }
 
 func assetHolder() *pilotESI {
-	return &pilotESI{told: map[string]any{pilotGets("assets"): pilotAssets()}}
+	return &pilotESI{told: map[string]any{
+		pilotGets("assets"): pilotAssets(),
+		pilotGets("ship"):   json.RawMessage(`{"ship_type_id": 587, "ship_item_id": 1001, "ship_name": "Fixture Pilot's Rifter"}`),
+	}}
 }
 
 func wantJSON(t *testing.T, got map[string]any, want string) {
@@ -215,4 +218,64 @@ func TestAnItemTheCharacterDoesNotHoldIsNotFound(t *testing.T) {
 	if _, err := tools.AssetsFind(ctx, AssetsFindIn{Name: "  "}); err == nil {
 		t.Fatal("a blank name searched everything")
 	}
+}
+
+// The pilot logged off in space in Perimeter, in his Rifter with an autocannon fitted and 200 Tritanium in its hold;
+// 10,000 Tritanium wait at Jita 4-4. On 2026-12-28 ESI listed what was aboard a ship flown in space with the ship
+// as its location, and did not list the ship. The hull is known from the ship the character is in.
+//
+// In Perimeter: 313,559.15 + 23,503.63 + 200 x 3.79 = 337,820.78. At Jita 4-4: 10,000 x 3.79 = 37,900.
+func pilotInSpace() *pilotESI {
+	return &pilotESI{told: map[string]any{
+		pilotGets("assets"): json.RawMessage(`[
+			{"item_id": 1002, "type_id": 486, "is_singleton": true, "location_flag": "HiSlot0", "location_id": 1001, "location_type": "item", "quantity": 1},
+			{"item_id": 1003, "type_id": 34, "is_singleton": false, "location_flag": "Cargo", "location_id": 1001, "location_type": "item", "quantity": 200},
+			{"item_id": 1004, "type_id": 34, "is_singleton": false, "location_flag": "Hangar", "location_id": 60003760, "location_type": "station", "quantity": 10000}
+		]`),
+		pilotGets("ship"):     json.RawMessage(`{"ship_type_id": 587, "ship_item_id": 1001, "ship_name": "Fixture Pilot's Rifter"}`),
+		pilotGets("location"): json.RawMessage(`{"solar_system_id": 30000144}`),
+	}}
+}
+
+func TestWhatIsAboardAShipFlownInSpaceIsListedInItsSystemWithTheHull(t *testing.T) {
+	t.Parallel()
+	tools, ctx := pilotInSpace().signIn(t)
+	got, err := tools.AssetsList(ctx, AssetsListIn{})
+	wantJSON(t, answered(t, got, err), `{
+		"character": "Fixture Pilot",
+		"total_estimated_value": "375.72k",
+		"total_locations": 2,
+		"matching_locations": 2,
+		"valuation_basis": "CCP global average price per type, not a hub quote",
+		"locations": [
+			{"location": "Perimeter", "value": "337.82k", "distinct_types": 3, "units": 202},
+			{"location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant", "value": "37.90k", "distinct_types": 1, "units": 10000}
+		],
+		"returned": 2, "total": 2, "truncated": false,
+		"data_age": "0s old"
+	}`)
+}
+
+func TestAnItemAboardAShipFlownInSpaceIsFoundInThatShip(t *testing.T) {
+	t.Parallel()
+	tools, ctx := pilotInSpace().signIn(t)
+	got, err := tools.AssetsFind(ctx, AssetsFindIn{Name: "tritanium", ResponseFormat: formatDetailed})
+	wantJSON(t, answered(t, got, err), `{
+		"character": "Fixture Pilot", "query": "tritanium", "total_units": 10200, "total_stacks": 2,
+		"matches": [
+			{"item": "Tritanium", "quantity": 10000, "location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant", "estimated_value": "37.90k",
+				"slot": "Hangar", "packaged": true, "item_id": 1004},
+			{"item": "Tritanium", "quantity": 200, "location": "Perimeter", "estimated_value": "758.00",
+				"inside": "Rifter", "slot": "Cargo", "packaged": true, "item_id": 1003}
+		],
+		"returned": 2, "total": 2, "truncated": false,
+		"data_age": "0s old"
+	}`)
+	hull, err := tools.AssetsFind(ctx, AssetsFindIn{Name: "rifter", ResponseFormat: formatDetailed})
+	wantJSON(t, answered(t, hull, err), `{
+		"character": "Fixture Pilot", "query": "rifter", "total_units": 1, "total_stacks": 1,
+		"matches": [{"item": "Rifter", "quantity": 1, "location": "Perimeter", "estimated_value": "313.56k", "packaged": false, "item_id": 1001}],
+		"returned": 1, "total": 1, "truncated": false,
+		"data_age": "0s old"
+	}`)
 }
