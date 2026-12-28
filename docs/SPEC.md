@@ -628,6 +628,14 @@ the model a reason not to try the other twelve tools one by one.
   most ten such `404`s, since each is an error against the character's
   budget at ESI; names it did not get to stay `Unknown #id` for that
   call.
+- `/universe/ids` gives one item type for a name. On 2026-12-28 the
+  game had 54,147 types and 1,074 names carried by two or more of
+  them; ESI resolved 46 of those names to one type each and the rest
+  to none. An item name is therefore not ambiguous, and
+  `eve_market_price` and `eve_universe_item` say nothing about other
+  types of the same name. A name is ambiguous between kinds, a
+  station and a character for one, and the tools that take such a
+  name say so.
 - Reference prices: `/markets/prices` (average/adjusted), cached 1 h;
   asset valuations use them, never live orders.
 - Live quotes are for one of five trade hub stations, known by id:

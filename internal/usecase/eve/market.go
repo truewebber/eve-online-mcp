@@ -97,7 +97,7 @@ func askedQuote(ctx context.Context, a *actor, in MarketPriceIn) (quoteView, err
 		return quoteView{}, UnresolvedError{Names: place.names}
 	}
 
-	return quoteView{match: match, place: place, item: in.Item, quantity: in.Quantity, bandPct: bandPct}, nil
+	return quoteView{match: match, place: place, quantity: in.Quantity, bandPct: bandPct}, nil
 }
 
 // priceBandOf is the band a call asks for: price_band_pct, or the default when it is not given.
@@ -226,7 +226,6 @@ type quoteView struct {
 	book     esi.OrderBook
 	counted  countedBook
 	place    marketPlaceResult
-	item     string
 	quantity *int
 	bandPct  int
 	// The counted orders of each side, cut at bandPct.
@@ -283,20 +282,8 @@ func marketQuoteView(ctx context.Context, a *actor, in quoteView) (map[string]an
 	if note := marketNote(in, depth); note != "" {
 		out[fNote] = note
 	}
-	if in.match.Ambiguous() {
-		out["ambiguity_note"] = ambiguityNote(in)
-	}
 
 	return out, nil
-}
-
-func ambiguityNote(in quoteView) string {
-	others := make([]string, 0, len(in.match.Alternatives))
-	for _, m := range in.match.Alternatives {
-		others = append(others, fmt.Sprintf("#%d", m.ID))
-	}
-
-	return fmt.Sprintf("%d item types are named %q; priced #%d. Others: %s. Call eve_universe_search with categories='inventory_type' to pick.", len(in.match.Alternatives)+1, in.item, in.match.Chosen.ID, strings.Join(others, ", "))
 }
 
 // marketNote says what the numbers alone do not: a side with no orders, a quantity the orders

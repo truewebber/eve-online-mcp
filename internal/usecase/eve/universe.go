@@ -228,13 +228,6 @@ func eveUniverseItem(ctx context.Context, a *actor, in UniverseItemIn) (any, err
 		"published": info["published"], "ccp_average_price": isk(a.referencePrice(ctx, match.Chosen.ID)),
 		fDescription: desc,
 	}
-	if match.Ambiguous() {
-		var others []string
-		for _, m := range match.Alternatives {
-			others = append(others, fmt.Sprintf("#%d", m.ID))
-		}
-		out["ambiguity_note"] = fmt.Sprintf("%d item types are named %q; showing #%d. Others: %s.", len(match.Alternatives)+1, in.Item, match.Chosen.ID, strings.Join(others, ", "))
-	}
 
 	return out, nil
 }
