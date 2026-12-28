@@ -16,11 +16,12 @@ import (
 )
 
 const (
-	characterID int64 = 2112000019
-	capMailSend       = "mail_send"
-	ageSQL            = `UPDATE mutations SET created_at = now() - interval '2 hours' WHERE id = $1`
-	ageOldSQL         = `UPDATE mutations SET created_at = now() - interval '91 days' WHERE character_id = $1 AND summary = $2`
-	listSQL           = `
+	characterID      int64 = 2112000019
+	capMailSend            = "mail_send"
+	ageSQL                 = `UPDATE mutations SET created_at = now() - interval '2 hours' WHERE id = $1`
+	ageOldSQL              = `UPDATE mutations SET created_at = now() - interval '91 days' WHERE character_id = $1 AND summary = $2`
+	ageAlmostHourSQL       = `UPDATE mutations SET created_at = now() - interval '59 minutes' WHERE character_id = $1 AND summary = $2`
+	listSQL                = `
 		SELECT tool, summary, outcome, esi_status, error
 		FROM mutations WHERE character_id = $1 ORDER BY id`
 	firstIDSQL = `SELECT id FROM mutations WHERE character_id = $1 ORDER BY id LIMIT 1`
@@ -71,9 +72,14 @@ func TestMailCapCountsOnlyRecentOK(t *testing.T) {
 	if _, err := repo.pool.Exec(ctx, ageSQL, firstID); err != nil {
 		t.Fatal(err)
 	}
+	const almostAnHourAgo = "mail to 1 recipients, subject 'almost an hour ago'"
+	appendOK(t, repo, almostAnHourAgo)
+	if _, err := repo.pool.Exec(ctx, ageAlmostHourSQL, characterID, almostAnHourAgo); err != nil {
+		t.Fatal(err)
+	}
 	n, err := repo.CountMailCap(ctx, characterID)
-	if err != nil || n != 1 {
-		t.Fatalf("count %d %v", n, err)
+	if err != nil || n != 2 {
+		t.Fatalf("a mail sent 59 minutes ago and one sent now count, the failed one and the one of two hours ago do not: %d %v", n, err)
 	}
 }
 

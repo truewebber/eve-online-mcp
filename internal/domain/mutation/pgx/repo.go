@@ -93,9 +93,6 @@ func (r *Repo) CountMailCap(ctx context.Context, characterID int64) (int, error)
 }
 
 func (r *Repo) HoldMailCap(ctx context.Context, characterID int64) (*mutation.Hold, error) {
-	if postgres.Tx(ctx) != nil {
-		return r.holdInCallerTx(ctx, characterID)
-	}
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return nil, wrap("HoldMailCap", err)
@@ -112,22 +109,6 @@ func (r *Repo) HoldMailCap(ctx context.Context, characterID int64) (*mutation.Ho
 	hold, herr := mutation.NewHold(n, func(fn func(context.Context) error) error {
 		return fn(holdCtx)
 	}, endHoldTx(holdCtx, tx))
-	if herr != nil {
-		return nil, wrap("HoldMailCap", herr)
-	}
-
-	return hold, nil
-}
-
-// holdInCallerTx counts inside the transaction the caller already runs; that transaction ends the hold.
-func (r *Repo) holdInCallerTx(ctx context.Context, characterID int64) (*mutation.Hold, error) {
-	n, err := r.CountMailCap(ctx, characterID)
-	if err != nil {
-		return nil, err
-	}
-	hold, herr := mutation.NewHold(n, func(fn func(context.Context) error) error {
-		return fn(ctx)
-	}, func(error) error { return nil })
 	if herr != nil {
 		return nil, wrap("HoldMailCap", herr)
 	}
