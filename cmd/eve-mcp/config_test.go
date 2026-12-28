@@ -196,6 +196,42 @@ func TestRegistryAuthPrivateKeyRefused(t *testing.T) {
 	}
 }
 
+func TestDomainProofsOfTheEnvironmentReachTheHTTPService(t *testing.T) {
+	environment(t, "")
+	t.Setenv("MCP_REGISTRY_AUTH", "v=MCPv1; k=ed25519; p=AAAA")
+	t.Setenv("MCPTRY_VERIFY", " mcptry-verify=dGVzdC12YWx1ZQ\n")
+	c, err := readEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Listen, c.InternalListen, c.PublicURL = testListen, testInternal, testPublicURL
+	c.DatabaseURL, c.HMACKey = testDatabase, testHMACKeyHex
+	ready(t, &c)
+	opts := httpOptions(c, application{}, nil)
+	if !slices.Equal(opts.RegistryAuth, []string{"v=MCPv1; k=ed25519; p=AAAA"}) || opts.MCPTryVerify != "mcptry-verify=dGVzdC12YWx1ZQ" {
+		t.Fatalf("the HTTP service gets %q and %q", opts.RegistryAuth, opts.MCPTryVerify)
+	}
+}
+
+func TestWhatIsNotTheMCPTryLineIsRefused(t *testing.T) {
+	t.Parallel()
+	for name, raw := range map[string]string{
+		"the value without its name": "dGVzdC12YWx1ZQ",
+		"the name without a value":   "mcptry-verify=",
+		"two lines":                  "mcptry-verify=dGVzdC12YWx1ZQ\nmcptry-verify=b3RoZXI",
+		"a line with a space":        "mcptry-verify=dGVzdC 12YWx1ZQ",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := validConfig()
+			c.MCPTryVerify = raw
+			if err := c.validate(); !errors.Is(err, errMCPTryVerify) {
+				t.Fatalf("got %v", err)
+			}
+		})
+	}
+}
+
 func TestRegistryAuthOverRegistryLimitRefused(t *testing.T) {
 	t.Parallel()
 	c := validConfig()

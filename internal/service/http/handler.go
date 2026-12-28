@@ -20,6 +20,7 @@ type Options struct {
 	Host              *oauth.Host
 	Tools             *eve.Tools
 	RegistryAuth      []string
+	MCPTryVerify      string
 	TrustConnectingIP bool
 	Logger            log.Logger
 }
@@ -29,6 +30,7 @@ type API struct {
 	host              *oauth.Host
 	tools             *eve.Tools
 	registryAuth      []string
+	mcptryVerify      string
 	trustConnectingIP bool
 	logger            log.Logger
 }
@@ -47,6 +49,7 @@ func New(opts Options) (*API, error) {
 
 	return &API{
 		oauth: opts.OAuth, host: opts.Host, tools: opts.Tools, registryAuth: opts.RegistryAuth,
+		mcptryVerify:      opts.MCPTryVerify,
 		trustConnectingIP: opts.TrustConnectingIP, logger: opts.Logger,
 	}, nil
 }

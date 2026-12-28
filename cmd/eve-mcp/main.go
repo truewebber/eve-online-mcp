@@ -253,15 +253,20 @@ func oauthOptions(cfg config) oauth.Options {
 	}
 }
 
-func listen(cfg config, db *postgres.DB, app application, logger log.Logger) error {
-	h, err := httpsvc.New(httpsvc.Options{
+func httpOptions(cfg config, app application, logger log.Logger) httpsvc.Options {
+	return httpsvc.Options{
 		OAuth:             app.oauth,
 		Host:              app.host,
 		Tools:             app.tools,
 		RegistryAuth:      cfg.RegistryAuth,
+		MCPTryVerify:      cfg.MCPTryVerify,
 		TrustConnectingIP: cfg.TrustConnectingIP,
 		Logger:            logger,
-	})
+	}
+}
+
+func listen(cfg config, db *postgres.DB, app application, logger log.Logger) error {
+	h, err := httpsvc.New(httpOptions(cfg, app, logger))
 	if err != nil {
 		return fmt.Errorf("open http: %w", err)
 	}

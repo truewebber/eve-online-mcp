@@ -238,6 +238,7 @@ Configuration is env only. The server reads `./.env` when that file is there, an
 | `EXTRA_REDIRECT_URIS` | no | the callbacks of hosted and mobile clients, separated by commas, each accepted only as the whole string |
 | `CLIENT_SECRET` | no | only for a confidential EVE application |
 | `MCP_REGISTRY_AUTH` | no | the domain proof for publishing the instance in the MCP Registry |
+| `MCPTRY_VERIFY` | no | the line [mcptry.com](https://mcptry.com) gives to verify who maintains the instance listed there |
 
 The server names no vendor: the redirect allowlist is those two variables and nothing else. On your own instance every hosted client is refused until its callback is in `EXTRA_REDIRECT_URIS`, claude.ai and Cursor included; [docs/REDIRECT_URIS.md](docs/REDIRECT_URIS.md) has the values. The server logs every refused registration with the callback the client asked for, and publishes the list it accepts in its `/llms.txt`.
 
