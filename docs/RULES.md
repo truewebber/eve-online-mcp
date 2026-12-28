@@ -114,6 +114,18 @@ that matter: the happy path, the refuse, the expiry, the cap, the
 ownership, the one-time consume — whatever the change claims. A change
 that cannot be shown to work by a test has not landed.
 
+A test runs on answers somebody wrote down. A request to a remote
+service that has no recording, and no answer the test states, fails
+the test. A fake does not invent one.
+
+Where an answer comes from depends on what it is. The public world is
+recorded from the live service. A character's own data is written by
+hand as a scenario: a test needs a pilot whose story it knows, and a
+living character's data is private and changes. An error is written
+by hand from its documented shape. The fixture says which of these it
+is, and a recording whose status is not the expected one is not
+written.
+
 ## 6. The code is the documentation
 
 Names, types, control flow and tests say what we meant. If a reader
@@ -126,6 +138,11 @@ it keeps a business rule obvious without forcing the code into a worse
 shape. It explains *why this rule is this shape*, never *what the next
 statement does*. If the comment is doing the work the names should do,
 delete the comment and rename.
+
+The test for a comment: it states a fact from outside the code that
+names, types and tests cannot show. Why a cache expires, where a
+recorded number came from, how CCP answered on a given day. Anything
+else is deleted or becomes a name.
 
 ## 7. Only gopkg/log writes to stdout and stderr
 
@@ -191,8 +208,13 @@ interface lives in a nested package — `pgx`, `http`, `api`. Examples:
 The difference is ownership. **Domain** is an entity we own. **Adapter**
 is an entity we do not — CCP, a vendor, a wire we did not invent.
 Each domain has its own contract and its own repository. Nobody
-reaches into a neighbor's type or implements someone else's
-repository.
+implements someone else's repository.
+
+A domain may hold another domain's type. A domain does not call a
+repository, its own or a neighbor's. A repository does not call
+another repository. When logic needs two domains, either they become
+one domain with one repository, or the logic lives in a usecase that
+takes both repositories.
 
 Postgres is not an entity. It is how a domain repository is
 implemented (`domain/user/pgx`). A package named `store` that talks
@@ -241,11 +263,12 @@ not concatenation.
 
 ## 13. Mocks are generated
 
-A test double for an interface is `mockgen` output
-(`go.uber.org/mock`), driven by `go:generate` — ours or a
-dependency's. A handwritten `Silent`, `memFoo` or stub that
-implements the interface is a mock typed by hand; delete it and
-generate. `internal/logtest` is that anti-pattern.
+A test double is `mockgen` output (`go.uber.org/mock`) by default,
+driven by `go:generate` — ours or a dependency's. We write our own
+only when a generated mock cannot do the job. Less code of our own is
+fewer bugs. A handwritten `Silent`, `memFoo` or stub that a generated
+mock replaces is a mock typed by hand; delete it and generate.
+`internal/logtest` is that anti-pattern.
 
 Keep generated mocks in one package where that is the natural home,
 so tests import fewer packages and `go test` builds less. A real
@@ -273,10 +296,19 @@ named yet.
 Complicated business logic is those simpler functions called in
 order, not a longer body. If the name needs "and", split it.
 
+"One job" cannot be measured; length can. The linter stops a function
+at 40 lines (`funlen`). A function under the limit can still do two
+jobs: the limit is the part of this rule a machine holds, not the
+rule.
+
 ## 16. Config is env on the binary
 
 Config lives in `package main` (SPEC §2). It is env, and only env.
 `main` reads the environment; what goes inward is already parsed.
+
+Tests have no `main`. A test helper reads the environment when the
+value changes between machines, in one place. An unset value is a
+skip or an error that says so, never a default.
 
 An env var exists only when the value changes between environments.
 Timeouts, pool sizes, retry counts and the rest of "how this client
