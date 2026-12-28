@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	nhttp "net/http"
 	"os"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/truewebber/gopkg/log"
@@ -115,6 +117,20 @@ func openRepositories(pool *pgxpool.Pool) (repositories, error) {
 	return repos, nil
 }
 
+const (
+	httpTimeout         = 30 * time.Second
+	idleConnsPerRequest = 2
+)
+
+func newHTTPClient() *nhttp.Client {
+	idle := esihttp.MaxConcurrency * idleConnsPerRequest
+
+	return &nhttp.Client{
+		Timeout:   httpTimeout,
+		Transport: &nhttp.Transport{MaxIdleConns: idle, MaxIdleConnsPerHost: idle},
+	}
+}
+
 type adapters struct {
 	esi      esi.Client
 	resolver esi.Resolver
@@ -122,7 +138,7 @@ type adapters struct {
 }
 
 func openAdapters(cfg config, logger log.Logger, obs *observe.Registry) (adapters, error) {
-	httpClient := session.NewHTTPClient()
+	httpClient := newHTTPClient()
 	esiClient, err := esihttp.New(esi.Options{
 		BaseURL:    esi.DefaultBaseURL,
 		UserAgent:  cfg.UserAgent,

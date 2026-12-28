@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"sync"
 	"time"
@@ -16,12 +15,6 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	dbsession "github.com/truewebber/eve-online-mcp/internal/domain/session"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/grant"
-)
-
-const (
-	idleConnFactor = 2
-	requestTimeout = 30 * time.Second
-	maxConcurrency = 8
 )
 
 var (
@@ -100,16 +93,6 @@ func checkOptions(opts Options) error {
 		return ErrLoggerRequired
 	default:
 		return nil
-	}
-}
-
-func NewHTTPClient() *http.Client {
-	return &http.Client{
-		Timeout: requestTimeout,
-		Transport: &http.Transport{
-			MaxIdleConns:        maxConcurrency * idleConnFactor,
-			MaxIdleConnsPerHost: maxConcurrency * idleConnFactor,
-		},
 	}
 }
 
