@@ -167,6 +167,32 @@ func TestCorporationJobsNameWhoInstalledEach(t *testing.T) {
 	})
 }
 
+// Asked for the completed jobs too, ESI adds the twenty Rifters the foreman collected on 29 December.
+func TestACorporationJobThatWasDeliveredIsNotWaitingToBeDelivered(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		completed := true
+		tools, ctx := directorOf(map[string]any{
+			corpGets + "/industry/jobs": corpJobs(),
+			corpGets + "/industry/jobs?include_completed=true&page=1": json.RawMessage(`[
+				{"job_id": 11, "activity_id": 1, "blueprint_type_id": 691, "cost": 250000, "end_date": "2000-01-01T18:00:00Z", "facility_id": 60003760, "installer_id": 2112000003, "location_id": 60003760, "output_location_id": 60003760, "product_type_id": 587, "runs": 5, "start_date": "1999-12-31T18:00:00Z", "status": "active"},
+				{"job_id": 10, "activity_id": 1, "blueprint_type_id": 691, "cost": 990000, "end_date": "1999-12-29T00:00:00Z", "facility_id": 60003760, "installer_id": 2112000003, "location_id": 60003760, "output_location_id": 60003760, "product_type_id": 587, "runs": 20, "successful_runs": 20, "start_date": "1999-12-25T00:00:00Z", "completed_date": "1999-12-29T08:00:00Z", "completed_character_id": 2112000003, "status": "delivered"}
+			]`),
+		}).signIn(t)
+		got, err := tools.CorpIndustryJobs(ctx, CorpIndustryJobsIn{IncludeCompleted: &completed})
+		wantJSON(t, answered(t, got, err), `{`+whoIsTheCorp+`,
+			"active_jobs": 1, "ready_to_deliver": 0,
+			"jobs": [
+				{"activity": "Manufacturing", "product": "Rifter", "runs": 20, "ends_in": "delivered",
+					"location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant", "installer": "Shop Foreman"},
+				{"activity": "Manufacturing", "product": "Rifter", "runs": 5, "ends_in": "18h 0m",
+					"location": "Jita IV - Moon 4 - Caldari Navy Assembly Plant", "installer": "Shop Foreman"}
+			],
+			"page": 1, "total_pages": 1, "returned": 2, "truncated": false, "data_age": "0s old"
+		}`)
+	})
+}
+
 // A member of Fixture Industries who is no director. ESI tells him what his roles open and nothing else:
 // a tool that asks for the hangars or the division names of such a member asks a question no test answers.
 func memberWith(roles string, told map[string]any) *pilotESI {

@@ -268,14 +268,7 @@ func industryJobRows(jobs []map[string]any, names, places map[int]string, withIn
 }
 
 func industryJobRow(job map[string]any, names, places map[int]string, withInstaller bool, now time.Time) map[string]any {
-	end := parseTime(j.Str(job["end_date"]))
-	ready := end != nil && !end.After(now)
-	ends := vUnknown
-	if ready {
-		ends = "ready to deliver"
-	} else if end != nil {
-		ends = humanDelta(end.Sub(now))
-	}
+	ends, ready := jobEnds(job, now)
 	product := names[j.Int(job["product_type_id"])]
 	if product == "" {
 		product = names[j.Int(job["blueprint_type_id"])]
@@ -302,17 +295,44 @@ type jobCounts struct {
 	active, ready int
 }
 
+// industryJobCounts counts the jobs that run and the ones that wait to be collected. A job that was delivered,
+// cancelled, reverted or paused is neither.
 func industryJobCounts(rows []map[string]any) jobCounts {
 	var out jobCounts
 	for _, r := range rows {
-		if j.Bool(r["ready"]) {
+		switch {
+		case j.Bool(r["ready"]):
 			out.ready++
-		} else {
+		case j.Str(r[fStatus]) == jobStatusActive:
 			out.active++
 		}
 	}
 
 	return out
+}
+
+const (
+	jobStatusActive = "active"
+	jobStatusReady  = "ready"
+)
+
+// jobEnds says when a job ends and whether it waits to be collected. ESI can leave the status of a finished job
+// at "active" until somebody delivers it, so a running job whose end date has passed is ready. Every other
+// status (delivered, cancelled, reverted, paused) is said as it is.
+func jobEnds(job map[string]any, now time.Time) (string, bool) {
+	status := j.Str(job[fStatus])
+	if status != jobStatusActive && status != jobStatusReady {
+		return status, false
+	}
+	end := parseTime(j.Str(job["end_date"]))
+	switch {
+	case status == jobStatusReady, end != nil && !end.After(now):
+		return "ready to deliver", true
+	case end == nil:
+		return vUnknown, false
+	default:
+		return humanDelta(end.Sub(now)), false
+	}
 }
 
 func decorateColonyDetails(ctx context.Context, a *actor, cid int, colonies, rows []map[string]any) []float64 {

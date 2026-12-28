@@ -518,7 +518,7 @@ Returns: period, totals, by_category[], and journal[] / transactions[] depending
 
 Manufacturing, research, invention and reaction jobs with time remaining.
 
-Jobs whose end time has passed show ready: true — they are finished but still need collecting in game.
+Jobs whose end time has passed show ready: true — they are finished but still need collecting in game. A delivered, cancelled, reverted or paused job has that status as ends_in and is in neither count.
 
 Returns: active_jobs, ready_to_deliver, jobs[] sorted by end time.
 

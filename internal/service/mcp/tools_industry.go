@@ -10,7 +10,7 @@ func registerIndustry(s *mcp.Server, tools *eve.Tools) {
 	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_industry_jobs",
 		Title:       "Industry jobs",
-		Description: "Manufacturing, research, invention and reaction jobs with time remaining.\n\nJobs whose end time has passed show ready: true — they are finished but still need collecting in game.\n\nReturns: active_jobs, ready_to_deliver, jobs[] sorted by end time.",
+		Description: "Manufacturing, research, invention and reaction jobs with time remaining.\n\nJobs whose end time has passed show ready: true — they are finished but still need collecting in game. A delivered, cancelled, reverted or paused job has that status as ends_in and is in neither count.\n\nReturns: active_jobs, ready_to_deliver, jobs[] sorted by end time.",
 	}), call(tools.IndustryJobs))
 	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_industry_planets",

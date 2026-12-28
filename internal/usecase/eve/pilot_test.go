@@ -37,7 +37,8 @@ const (
 // Corporations: 1000125 CONCORD, 1000035 Caldari Navy, 98000001 Fixture Industries, the pilot's own.
 // Characters: 2112000001 the pilot, 2112000002 Old Rival, 2112000003 Shop Foreman.
 type pilotESI struct {
-	// told is keyed by method and path, "GET /characters/2112000001/orders".
+	// told is keyed by method and path, "GET /characters/2112000001/orders", and by the query as well
+	// where ESI answers by it: "GET /characters/2112000001/industry/jobs?include_completed=true".
 	told map[string]any
 	// people are the characters and corporations of the story. They do not exist, so no recording names them.
 	people []person
@@ -72,7 +73,10 @@ func (p *pilotESI) answer(recorded *esitest.Transport) func(*nhttp.Request) (any
 			return p.identified(req, recorded)
 		}
 		call := req.Method + " " + req.URL.Path
-		body, stated := p.told[call]
+		body, stated := p.told[call+"?"+req.URL.RawQuery]
+		if !stated {
+			body, stated = p.told[call]
+		}
 		if stated && req.Method != nhttp.MethodGet {
 			p.keep(call, req)
 		}
