@@ -105,7 +105,7 @@ type Spec struct {
 }
 
 func Catalog() []Spec {
-	specs := slices.Concat(characterSpecs(), universeSpecs(), refusedSpecs(), marketSpecs())
+	specs := slices.Concat(characterSpecs(), socialSpecs(), universeSpecs(), refusedSpecs(), marketSpecs())
 	for _, typeID := range []int{
 		TritaniumType, RifterType, CapsuleType, SpaceshipCommandType, ShieldBoostAmpBPOType, ThanatosType, DrakeType, PLEXType,
 	} {
@@ -143,6 +143,21 @@ func characterSpecs() []Spec {
 		{Method: nhttp.MethodGet, Path: Path("characters", id(FixtureCharacterID), "orders"), Written: true},
 		{Method: nhttp.MethodGet, Path: Path("universe", "structures", id(FixtureStructureID)), Written: true},
 	}...)
+}
+
+// The pilot's calendar, what a mail of his costs to deliver, and the mail window his client opens.
+func socialSpecs() []Spec {
+	calendar := Path("characters", id(FixtureCharacterID), "calendar")
+	event := Path("characters", id(FixtureCharacterID), "calendar", id(writtenFirstEvent))
+
+	return []Spec{
+		{Method: nhttp.MethodGet, Path: calendar, Written: true},
+		{Method: nhttp.MethodGet, Path: calendar, Query: map[string]string{queryFromEvent: id(writtenLastEvent)}, Written: true},
+		{Method: nhttp.MethodGet, Path: event, Written: true},
+		{Method: nhttp.MethodGet, Path: Path("characters", id(FixtureCharacterID), "calendar", id(writtenFirstEvent), "attendees"), Written: true},
+		{Method: nhttp.MethodPost, Path: Path("characters", id(FixtureCharacterID), "cspa"), Status: nhttp.StatusCreated, Written: true},
+		{Method: nhttp.MethodPost, Path: "/ui/openwindow/newmail", Status: nhttp.StatusNoContent, Written: true},
+	}
 }
 
 func universeSpecs() []Spec {

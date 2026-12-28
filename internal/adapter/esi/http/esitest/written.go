@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	nhttp "net/http"
+	"strings"
 )
 
 const (
@@ -84,14 +85,81 @@ func writtenBody(spec Spec) (json.RawMessage, error) {
 		return marshalBody(writtenOrders())
 	case spec.Path == Path("universe", "structures", id(FixtureStructureID)):
 		return marshalBody(writtenStructure())
+	case spec.Method == nhttp.MethodPost:
+		return writtenWrite(spec)
 	default:
 		return writtenPilot(spec)
 	}
 }
 
+const (
+	writtenFirstEvent = 9001
+	writtenLastEvent  = 9050
+	writtenCSPACharge = 2950.0
+	queryFromEvent    = "from_event"
+)
+
+// What ESI answers to the two things the pilot's mail does before it is sent: the charge for delivering it,
+// and nothing when his client opens the mail window.
+func writtenWrite(spec Spec) (json.RawMessage, error) {
+	switch spec.Path {
+	case Path("characters", id(FixtureCharacterID), "cspa"):
+		return marshalBody(writtenCSPACharge)
+	case "/ui/openwindow/newmail":
+		return json.RawMessage("null"), nil
+	default:
+		return nil, errNoWritten(spec)
+	}
+}
+
+// The pilot's calendar holds fifty events, 9001 to 9050, which is one full page: the first is important and
+// unanswered, the rest accepted. Behind the last of them lies one older operation. The first event in full
+// is a fleet of FC Pilot's, who has accepted it.
+func writtenCalendar(spec Spec) (json.RawMessage, bool) {
+	calendar := Path("characters", id(FixtureCharacterID), "calendar")
+	event := Path("characters", id(FixtureCharacterID), "calendar", id(writtenFirstEvent))
+	switch {
+	case spec.Path == calendar && spec.Query[queryFromEvent] != "":
+		return compactJSON([]byte(`[{"event_date": "2026-08-01T12:00:00Z", "event_id": 8001, "event_response": "accepted",
+			"importance": 0, "title": "Older Op"}]`)), true
+	case spec.Path == calendar:
+		return compactJSON(writtenEvents()), true
+	case spec.Path == event:
+		return compactJSON([]byte(`{"date": "2026-09-01T18:00:00Z", "duration": 60, "event_id": 9001, "importance": 1,
+			"owner_id": 196379789, "owner_name": "FC Pilot", "owner_type": "character", "response": "not_responded",
+			"text": "Be on comms.", "title": "Event 9001"}`)), true
+	case spec.Path == Path("characters", id(FixtureCharacterID), "calendar", id(writtenFirstEvent), "attendees"):
+		return compactJSON([]byte(`[{"character_id": 196379789, "event_response": "accepted"},
+			{"character_id": 2112000001, "event_response": "not_responded"}]`)), true
+	default:
+		return nil, false
+	}
+}
+
+// writtenEvents are the fifty events, one a day at 18:00 through the first four weeks of September 2026 and round again.
+func writtenEvents() []byte {
+	const daysRound = 28
+	events := make([]string, 0, writtenLastEvent-writtenFirstEvent+1)
+	for eventID := writtenFirstEvent; eventID <= writtenLastEvent; eventID++ {
+		response, importance := "accepted", 0
+		if eventID == writtenFirstEvent {
+			response, importance = "not_responded", 1
+		}
+		events = append(events, fmt.Sprintf(
+			`{"event_date": "2026-09-%02dT18:00:00Z", "event_id": %d, "event_response": %q, "importance": %d, "title": "Event %d"}`,
+			(eventID-writtenFirstEvent)%daysRound+1, eventID, response, importance, eventID,
+		))
+	}
+
+	return []byte("[" + strings.Join(events, ",") + "]")
+}
+
 // What every sign-in reads of the fixture pilot: a Caldari in Caldari Provisions, docked at Jita 4-4
 // in the Rifter of his hangar, offline, with Spaceship Command at V and nothing in training.
 func writtenPilot(spec Spec) (json.RawMessage, error) {
+	if calendar, written := writtenCalendar(spec); written {
+		return calendar, nil
+	}
 	pilot := map[string]string{
 		"": `{"name": "Fixture Pilot", "corporation_id": 1000009, "birthday": "2010-01-01T00:00:00Z",
 			"race_id": 1, "bloodline_id": 1, "gender": "male", "security_status": 0.5}`,

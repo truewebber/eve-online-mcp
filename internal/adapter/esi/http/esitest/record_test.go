@@ -194,6 +194,7 @@ func TestTheLiveRecorderNeedsAContact(t *testing.T) {
 	}
 }
 
+// A file the catalog does not name is an answer nobody stated: it is not recorded again and nothing writes it.
 func TestTheCatalogAndTestdataAgreeOnWhereAFixtureCameFrom(t *testing.T) {
 	t.Parallel()
 	onDisk := written(t, Testdata())
@@ -202,6 +203,7 @@ func TestTheCatalogAndTestdataAgreeOnWhereAFixtureCameFrom(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s %s: no fixture", spec.Method, spec.Path)
 		}
+		delete(onDisk, fixtureKey(spec))
 		if !spec.Written {
 			if got.Source != SourceRecorded || got.Status != expectedStatus(spec) {
 				t.Fatalf("%s %s: on disk source %q status %d, the catalog records status %d", spec.Method, spec.Path, got.Source, got.Status, expectedStatus(spec))
@@ -216,5 +218,8 @@ func TestTheCatalogAndTestdataAgreeOnWhereAFixtureCameFrom(t *testing.T) {
 		if got.Source != SourceWritten || got.Status != want.Status || string(compactJSON(got.Body)) != string(want.Body) {
 			t.Fatalf("%s %s: on disk %+v, the catalog writes status %d body %s", spec.Method, spec.Path, got, want.Status, want.Body)
 		}
+	}
+	for _, unnamed := range onDisk {
+		t.Errorf("%s: no catalog entry names this fixture", unnamed.Filename())
 	}
 }
