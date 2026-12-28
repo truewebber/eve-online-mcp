@@ -24,16 +24,11 @@ const (
 	centsPerISK         = 100
 )
 
-// countedBook holds the orders a quote counts, in the order a trade takes them:
-// sell orders cheapest first, buy orders highest first.
 type countedBook struct {
 	sells, buys []esi.MarketOrder
-	// unmeasured counts the buy orders left out because maxMeasuredSystems was reached.
-	unmeasured int
+	unmeasured  int
 }
 
-// countedOrders picks the orders that count at a hub: sell orders placed at its station and
-// buy orders that reach it. With no hub every order counts.
 func countedOrders(ctx context.Context, a *actor, orders []esi.MarketOrder, hub *tradeHub) (countedBook, error) {
 	var out countedBook
 	var buys []esi.MarketOrder
@@ -58,8 +53,6 @@ func countedOrders(ctx context.Context, a *actor, orders []esi.MarketOrder, hub 
 	return out, err
 }
 
-// buysReaching keeps the buy orders that reach the hub and counts those left out because
-// maxMeasuredSystems was reached.
 func buysReaching(ctx context.Context, a *actor, buys []esi.MarketOrder, hub tradeHub) ([]esi.MarketOrder, int, error) {
 	var reaching []esi.MarketOrder
 	unmeasured := 0
@@ -100,8 +93,6 @@ type gateDistance struct {
 	connected bool
 }
 
-// orderReach is whether a buy order reaches a hub. When decided is false the answer depends on
-// the gate distance between the order's system and the hub's: the order reaches within jumps.
 type orderReach struct {
 	decided bool
 	reaches bool
@@ -127,14 +118,11 @@ func reachOf(o esi.MarketOrder, hub tradeHub) orderReach {
 	return orderReach{decided: false, reaches: false, jumps: jumps}
 }
 
-// bookSide is the orders of one side that count, best price first, cut at the price band.
-// The best order is always in the band, so a side with orders has some in it.
 type bookSide struct {
 	inBand []esi.MarketOrder
 	beyond []esi.MarketOrder
 }
 
-// cutAtBand splits orders, sorted best price first, where they leave the band around the best price.
 func cutAtBand(orders []esi.MarketOrder, bandPct int) bookSide {
 	for i, o := range orders {
 		if !withinBand(o, orders[0].Price, bandPct) {
@@ -145,8 +133,8 @@ func cutAtBand(orders []esi.MarketOrder, bandPct int) bookSide {
 	return bookSide{inBand: orders, beyond: nil}
 }
 
-// withinBand counts in whole hundredths of an ISK, the step of a price: in floats 100.00 plus
-// 10% is 110.00000000000001, and an order on the boundary must not depend on which way that falls.
+// The band is counted in whole hundredths of an ISK, the step of a price: in floats 100.00 plus 10% is
+// 110.00000000000001, and an order on the boundary must not depend on which way that falls.
 func withinBand(o esi.MarketOrder, best float64, bandPct int) bool {
 	price, bestCents := math.Round(o.Price*centsPerISK)*percentScale, math.Round(best*centsPerISK)
 	if o.Buy {
@@ -156,7 +144,6 @@ func withinBand(o esi.MarketOrder, best float64, bandPct int) bool {
 	return price <= bestCents*float64(percentScale+bandPct)
 }
 
-// beyondBandView says what a quote left out: the units outside the band and the price they start at.
 func beyondBandView(sells, buys bookSide) map[string]any {
 	out := map[string]any{}
 	if len(sells.beyond) > 0 {
@@ -186,7 +173,6 @@ func volumeOf(orders []esi.MarketOrder) int {
 	return total
 }
 
-// marketDepth is what a quantity costs to buy and brings when sold, order by order.
 type marketDepth struct {
 	quantity        int
 	buyNow, sellNow bookWalk
@@ -200,8 +186,6 @@ type bookWalk struct {
 	stations map[int]struct{}
 }
 
-// walkOrders takes orders in the given sequence until quantity is filled. A buy order that
-// accepts no less than min_volume is passed over when less than that is left to sell.
 func walkOrders(orders []esi.MarketOrder, quantity int) bookWalk {
 	walk := bookWalk{stations: map[int]struct{}{}}
 	for _, o := range orders {
@@ -242,8 +226,6 @@ func depthSideView(walk bookWalk, quantity int, withStations bool) map[string]an
 	return out
 }
 
-// thinBookNote names the sides whose orders in the band do not cover the quantity, and what
-// each of them has beyond it; a side with no orders at all is marketGapNote's to report.
 func thinBookNote(in quoteView, depth *marketDepth) string {
 	if depth == nil {
 		return ""

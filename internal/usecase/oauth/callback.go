@@ -19,20 +19,17 @@ type AuthorizeRequest struct {
 	CodeChallenge string
 }
 
-// Authorization is this server's code for the client that started the sign-in.
 type Authorization struct {
 	RedirectURI string
 	State       string
 	Code        string
 }
 
-// Pending is a sign-in that is over without a code: the client to tell so.
 type Pending struct {
 	RedirectURI string
 	State       string
 }
 
-// ReturnError is a failed sign-in whose client is known and has an absolute redirect_uri.
 type ReturnError struct {
 	RedirectURI string
 	State       string
@@ -43,7 +40,6 @@ func (e ReturnError) Error() string { return e.err.Error() }
 
 func (e ReturnError) Unwrap() error { return e.err }
 
-// Authorize answers the CCP sign-in page the browser goes to.
 func (s *Server) Authorize(ctx context.Context, in AuthorizeRequest) (string, error) {
 	if !s.redirectAllowed(in.RedirectURI) {
 		return "", ErrRedirectNotAllowed
@@ -83,7 +79,6 @@ func (s *Server) CompleteCallback(ctx context.Context, code, eveState string) (A
 	return Authorization{RedirectURI: in.RedirectURI, State: st.MCPState, Code: in.Code}, nil
 }
 
-// RefuseCallback ends the sign-in CCP refused and answers whose it was.
 func (s *Server) RefuseCallback(ctx context.Context, eveState string) (Pending, error) {
 	if eveState == "" {
 		return Pending{}, ErrUnknownLogin

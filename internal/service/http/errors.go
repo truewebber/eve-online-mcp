@@ -8,7 +8,6 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/usecase/oauth"
 )
 
-// pageError is a failed sign-in as the person at the browser reads it.
 type pageError struct {
 	title    string
 	sentence string

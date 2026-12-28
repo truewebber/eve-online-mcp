@@ -65,7 +65,6 @@ type confirmedWrite struct {
 	sent   sentRequest
 }
 
-// confirm walks the cycle of a changing tool: the preview sends nothing to path, the confirmed call sends one request.
 func confirm(t *testing.T, e *env, tool string, args map[string]any, path string) confirmedWrite {
 	t.Helper()
 	before := len(sentTo(e, path))
@@ -162,7 +161,6 @@ func TestShowInfoOpensTheHubStationAndSaysACharacterSharesTheName(t *testing.T) 
 	}
 }
 
-// The market window shows an item type; a station's short name is not one.
 func TestMarketWindowDoesNotTakeAStationName(t *testing.T) {
 	t.Parallel()
 	e := openEnv(t)

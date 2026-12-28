@@ -96,7 +96,6 @@ type toolSpec struct {
 	Params      map[string]paramSpec
 }
 
-// toolHints is the Annotations part of a tool's Title line; a tool entry without that line has none.
 type toolHints struct {
 	ReadOnly    bool
 	Destructive bool
@@ -171,8 +170,6 @@ func parseTOOLS(text string) (catalog, error) {
 	return out, nil
 }
 
-// readBlock reads the table, fence or tool that starts at line i and says where the next one may start.
-// Nothing after the notInCatalog heading belongs to the catalog.
 func (c *catalog) readBlock(lines []string, i int) (int, error) {
 	line := lines[i]
 	switch {
@@ -710,7 +707,6 @@ func parseRequired(raw string) (bool, error) {
 	}
 }
 
-// plainBound writes a bound in ASCII signs and without spaces.
 func plainBound(s string) string {
 	return strings.Map(func(r rune) rune {
 		switch r {

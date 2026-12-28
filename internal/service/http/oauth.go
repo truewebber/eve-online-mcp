@@ -76,10 +76,8 @@ func (h *API) authServerMeta() *oauthex.AuthServerMeta {
 	}
 }
 
-// asMetaDocument is the AS metadata as served. The SDK type writes
-// jwks_uri even when empty; RFC 8414 makes it optional, and we have no
-// JWKS (tokens are opaque), so an empty URL would only trip a strict
-// client. The shallower field hides the embedded one for encoding/json.
+// The SDK type writes jwks_uri even when empty; RFC 8414 makes it optional, and we have no JWKS (tokens are opaque),
+// so an empty URL would only trip a strict client. The shallower field hides the embedded one for encoding/json.
 type asMetaDocument struct {
 	*oauthex.AuthServerMeta
 
@@ -134,8 +132,6 @@ func (h *API) connectPage(w http.ResponseWriter) {
 		html.EscapeString(h.oauth.ResourceURL()))
 }
 
-// authorizeFailed reports a failure to a client whose redirect_uri has
-// passed the allow-list.
 func (h *API) authorizeFailed(w http.ResponseWriter, r *http.Request, err error) {
 	h.logger.Error("oauth: server_error", "err", err)
 	back, known := errors.AsType[oauth.ReturnError](err)
@@ -153,8 +149,7 @@ func (h *API) authorizeFailed(w http.ResponseWriter, r *http.Request, err error)
 	http.Redirect(w, r, loc, http.StatusFound)
 }
 
-// authResponse is the client's redirect_uri with the result, its state and
-// this server's issuer (RFC 9207) in the query.
+// RFC 9207: the authorization response names this server's issuer.
 func (h *API) authResponse(redirectURI, state, key, value string) (string, error) {
 	u, err := url.Parse(redirectURI)
 	if err != nil {
@@ -256,7 +251,6 @@ type registration struct {
 	clientName   string
 }
 
-// refusedError carries the OAuth error the client sees and the reason the log gets.
 type refusedError struct {
 	code   string
 	reason string

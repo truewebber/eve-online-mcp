@@ -46,7 +46,6 @@ const (
 	AmarrVIIIPlanet = 40139403
 	JitaIVMoon4     = 40009087
 
-	// What the fixture pilot owns, flies, trains and fits, and the NPC corporations he hears from.
 	PyeriteType          = 35
 	RifterType           = 587
 	RifterBlueprintType  = 691
@@ -54,8 +53,8 @@ const (
 	GunnerySkill         = 3300
 	IndustrySkill        = 3380
 	DamageControlType    = 2046
-	AutoCannonType       = 486 // 200mm AutoCannon I
-	AfterburnerType      = 439 // 1MN Afterburner I
+	AutoCannonType       = 486
+	AfterburnerType      = 439
 	CONCORDCorp          = 1000125
 	CaldariNavyCorp      = 1000035
 	// The office a corporation rents at a station: ESI lists it as the item its hangars sit in.
@@ -97,8 +96,7 @@ type Spec struct {
 	// Written is a fixture written by hand in this package and never asked of ESI:
 	// what only a signed-in character is told, and the errors ESI cannot be made to give.
 	Written bool
-	// Status is what ESI answers; 200 when left out.
-	Status int
+	Status  int
 	// Snapshot marks a moment of live data that tests describe by its numbers.
 	// Update records it once and keeps it; delete the file to record it again.
 	Snapshot bool
@@ -145,7 +143,6 @@ func characterSpecs() []Spec {
 	}...)
 }
 
-// The pilot's calendar, what a mail of his costs to deliver, and the mail window his client opens.
 func socialSpecs() []Spec {
 	calendar := Path("characters", id(FixtureCharacterID), "calendar")
 	event := Path("characters", id(FixtureCharacterID), "calendar", id(writtenFirstEvent))
@@ -225,7 +222,6 @@ func marketSpecs() []Spec {
 	}
 }
 
-// JitaToAmarr is the recorded shorter route between the two hubs, system by system.
 func JitaToAmarr() []int {
 	return []int{
 		JitaSystem, 30000138, 30000132, 30000134, 30005196, 30005192, 30004083, 30004081, 30002197, 30002193, 30003491, AmarrSystem,
@@ -249,7 +245,7 @@ func BidSystems() []HubBids {
 	}
 }
 
-// gateRoute is the shortest route between two systems. Gates do not move, so it is recorded once.
+// Gates do not move, so a route is recorded once.
 func gateRoute(origin, destination int) Spec {
 	return Spec{
 		Method:   nhttp.MethodPost,

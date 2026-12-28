@@ -30,7 +30,7 @@ const (
 
 type logLine struct {
 	level, msg string
-	text       string // the fields as the log would print them
+	text       string
 }
 
 type logBook struct {
@@ -98,7 +98,6 @@ type registerDesk struct {
 	log     *logBook
 }
 
-// openRegisterDesk takes the instance's EXTRA_REDIRECT_URIS; its ALLOW_LOOPBACK_REDIRECTS is true.
 func openRegisterDesk(t *testing.T, extra ...string) registerDesk {
 	t.Helper()
 	ctrl := gomock.NewController(t)
@@ -125,7 +124,6 @@ func (d registerDesk) register(t *testing.T, body, contentType string) *httptest
 	return rec
 }
 
-// What a client sends, what it gets back, and what the operator can read in the log afterwards.
 type refusal struct {
 	name        string
 	body        string

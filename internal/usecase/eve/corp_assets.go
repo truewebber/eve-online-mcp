@@ -47,7 +47,6 @@ func eveCorpAssetsList(ctx context.Context, a *actor, in CorpAssetsListIn) (any,
 	return out, nil
 }
 
-// valueCorpAssets groups assets by the station or structure they sit in and prices and names them.
 func valueCorpAssets(ctx context.Context, a *actor, corp *corporation, assets []map[string]any) (corpLocIn, error) {
 	roots := rootLocations(assets)
 	prices, err := a.Resolver.ReferencePrices(ctx)
@@ -198,7 +197,6 @@ func eveCorpAssetsFind(ctx context.Context, a *actor, in CorpAssetsFindIn) (any,
 	return out, nil
 }
 
-// placeAndPriceCorpMatches names the stations and structures the matches sit in and reads the reference prices.
 func placeAndPriceCorpMatches(ctx context.Context, a *actor, corp *corporation, found corpFindIn) (corpFindIn, error) {
 	var err error
 	found.placeNames, err = a.Resolver.Names(ctx, corpAssetFindPlaceIDs(found.matches, found.roots), &corp.Character.CharacterID)

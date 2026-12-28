@@ -136,7 +136,6 @@ func writtenCalendar(spec Spec) (json.RawMessage, bool) {
 	}
 }
 
-// writtenEvents are the fifty events, one a day at 18:00 through the first four weeks of September 2026 and round again.
 func writtenEvents() []byte {
 	const daysRound = 28
 	events := make([]string, 0, writtenLastEvent-writtenFirstEvent+1)

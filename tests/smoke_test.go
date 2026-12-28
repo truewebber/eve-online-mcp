@@ -22,7 +22,6 @@ func smokedToolNames(tools []*mcp.Tool) []string {
 	return names
 }
 
-// checkSmokeAnswer: a default answer fits the size cap, is JSON and carries no error.
 func checkSmokeAnswer(t *testing.T, text string) {
 	t.Helper()
 	if len(text) > maxDefaultResponseChars {

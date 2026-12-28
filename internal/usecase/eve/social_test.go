@@ -18,7 +18,6 @@ const (
 	drakeKillID   = 502
 )
 
-// pilotPeople are the people of the pilot's story: himself, his corporation and a rival.
 func pilotPeople() []person {
 	return []person{
 		{id: esitest.FixtureCharacterID, name: fixturePilotName, category: fCharacters},

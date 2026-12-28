@@ -12,7 +12,6 @@ type Client struct {
 	RedirectURIs []string
 }
 
-// Register keeps the redirect URIs that are on the allow-list and refuses a client that has none.
 func (s *Server) Register(ctx context.Context, name string, redirectURIs []string) (Client, error) {
 	var allowed []string
 	for _, uri := range redirectURIs {

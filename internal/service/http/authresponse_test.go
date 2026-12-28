@@ -37,8 +37,6 @@ const (
 	serverError                 = "server_error"
 )
 
-// signIn is one sign-in a client started: the mocks behind the public routes
-// and the login record the EVE callback will find.
 type signIn struct {
 	mux     *http.ServeMux
 	logins  *mocks.MockLoginstateRepository
@@ -49,7 +47,6 @@ type signIn struct {
 	record  loginstate.Login
 }
 
-// startSignIn takes the instance's EXTRA_REDIRECT_URIS; its ALLOW_LOOPBACK_REDIRECTS is true.
 func startSignIn(t *testing.T, extra ...string) *signIn {
 	t.Helper()
 
@@ -77,7 +74,6 @@ func startSignInLogging(t *testing.T, logger *mocks.MockLogger, extra ...string)
 	return s
 }
 
-// recordFound: the callback finds the login record once; a second look finds nothing.
 func (s *signIn) recordFound() {
 	first := s.logins.EXPECT().Take(gomock.Any(), eveState).Return(&s.record, nil)
 	s.logins.EXPECT().Take(gomock.Any(), eveState).Return(nil, loginstate.ErrNotFound).AnyTimes().After(first)
@@ -111,7 +107,6 @@ func (s *signIn) callback(t *testing.T, query url.Values) *httptest.ResponseReco
 	return s.get(t, "/auth/callback", query)
 }
 
-// sentToClient is the query of the authorization response: a 302 to the client's callback.
 func sentToClient(t *testing.T, rec *httptest.ResponseRecorder) url.Values {
 	t.Helper()
 

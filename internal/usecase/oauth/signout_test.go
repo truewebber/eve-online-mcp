@@ -88,8 +88,6 @@ type callbackHeld struct {
 	old    *dbsession.Session
 }
 
-// holdCallback is a server whose callback for the character stops right before it stores its code.
-// The character already has a session, and a login waits for the callback "eve-code", "eve-state".
 func holdCallback(t *testing.T, db *postgres.DB, characterID int64) callbackHeld {
 	t.Helper()
 	ctx := t.Context()
@@ -147,7 +145,6 @@ func TestASignOutInTheMiddleOfACallbackWaitsAndThenSeesItsCode(t *testing.T) {
 	checkTheNewSignInStands(t, db, s, characterID, parked.authorized)
 }
 
-// checkTheNewSignInStands: the character is not deleted, the callback's code exchanges, and the session it gives answers.
 func checkTheNewSignInStands(t *testing.T, db *postgres.DB, s *Server, characterID int64, authorized Authorization) {
 	t.Helper()
 	ctx := t.Context()

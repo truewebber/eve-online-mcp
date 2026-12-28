@@ -155,7 +155,6 @@ func TestRegistrationKeepsOnlyTheCallbacksTheInstanceAccepts(t *testing.T) {
 	}
 }
 
-// redirectLines are the lines of llms.txt that speak about redirect URIs.
 func redirectLines(doc string) string {
 	var lines []string
 	for line := range strings.SplitSeq(doc, "\n") {
@@ -195,7 +194,6 @@ func TestLLMsTxtOfAnInstanceWithoutTheLoopbackSwitchDoesNotPromiseIt(t *testing.
 	}
 }
 
-// copyReadyValue is the EXTRA_REDIRECT_URIS value docs/REDIRECT_URIS.md offers to paste.
 func copyReadyValue(t *testing.T, doc string) []string {
 	t.Helper()
 	for line := range strings.SplitSeq(doc, "\n") {

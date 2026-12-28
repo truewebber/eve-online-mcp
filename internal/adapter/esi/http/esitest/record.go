@@ -48,7 +48,7 @@ func NewRecorder(baseURL, contact, dir string) (*Recorder, error) {
 	return &Recorder{baseURL: baseURL, contact: contact, dir: dir}, nil
 }
 
-// LiveRecorder records from ESI into testdata. CCP asks every client for a contact in its User-Agent.
+// CCP asks every client for a contact in its User-Agent.
 func LiveRecorder() (*Recorder, error) {
 	return NewRecorder(esi.DefaultBaseURL, os.Getenv("CONTACT"), Testdata())
 }

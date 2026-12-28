@@ -52,9 +52,8 @@ func NewRevoker(opts Options) (*Revoker, error) {
 	return &Revoker{sso: opts.SSO, sessions: opts.Sessions, codes: opts.Codes, logger: opts.Logger}, nil
 }
 
-// Revoke asks CCP to end the grants of the cleared tokens. One revoke ends every grant CCP
-// holds for the character, so nothing is sent for a character that is signed in or signing in:
-// the request would end that sign-in too.
+// One revoke ends every grant CCP holds for the character, so nothing is sent for a character that is signed in or
+// signing in: the request would end that sign-in too.
 func (r *Revoker) Revoke(ctx context.Context, cleared []Cleared) {
 	for _, c := range cleared {
 		r.sso.ForgetAccess(c.RefreshToken)

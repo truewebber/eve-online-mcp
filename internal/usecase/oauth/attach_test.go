@@ -111,7 +111,6 @@ func seedJaneDoe(t *testing.T, db *postgres.DB, characterID int64) {
 	}
 }
 
-// signInMCP finishes a sign-in of the character whose grant at CCP carries the refresh token.
 func signInMCP(t *testing.T, s *Server, characterID int64, refreshToken string) {
 	t.Helper()
 	if err := s.finishMCP(t.Context(), signedIn(&loginstate.Login{

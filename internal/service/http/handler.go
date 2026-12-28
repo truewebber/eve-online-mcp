@@ -94,7 +94,7 @@ func (h *API) GetAuthCallback(w http.ResponseWriter, r *http.Request, _ GetAuthC
 	h.answerClient(w, r, oauth.Pending{RedirectURI: granted.RedirectURI, State: granted.State}, paramCode, granted.Code)
 }
 
-// answerClient sends the browser to the client's redirect_uri, which passed the allow-list at authorize.
+// The redirect_uri passed the allow-list at authorize.
 func (h *API) answerClient(w http.ResponseWriter, r *http.Request, to oauth.Pending, key, value string) {
 	loc, err := h.authResponse(to.RedirectURI, to.State, key, value)
 	if err != nil {
@@ -111,8 +111,6 @@ func (h *API) bindError(w http.ResponseWriter, _ *http.Request, err error) {
 	http.Error(w, `{"error":"invalid_request"}`, http.StatusBadRequest)
 }
 
-// refuse passes CCP's refusal on to the client that started the sign-in,
-// or shows the page when no login record says who that was.
 func (h *API) refuse(w http.ResponseWriter, r *http.Request, state, ccpError string) {
 	pending, err := h.oauth.RefuseCallback(r.Context(), state)
 	switch {
@@ -129,8 +127,6 @@ func (h *API) refuse(w http.ResponseWriter, r *http.Request, state, ccpError str
 	}
 }
 
-// writeErr logs the failure, then sends the browser back to the client with
-// the error when the client is known, and shows the page otherwise.
 func (h *API) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	entry := lookup(err)
 	short, isShort := errors.AsType[oauth.ShortGrantError](err)

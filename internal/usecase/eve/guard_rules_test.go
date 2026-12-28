@@ -373,7 +373,6 @@ type guardRefusal struct {
 
 func waypointArgs() map[string]any { return map[string]any{argDestination: testDestination} }
 
-// ruleRefusals are the writes the guard refuses before it looks at a token.
 func ruleRefusals() []guardRefusal {
 	return []guardRefusal{
 		{name: "a capability nobody declared", kind: KindWriteBlocked, reason: ReasonCapability, refused: func(t *testing.T, g *writeGuard) error {
@@ -394,7 +393,6 @@ func ruleRefusals() []guardRefusal {
 	}
 }
 
-// tokenRefusals are the confirm tokens the guard does not take.
 func tokenRefusals() []guardRefusal {
 	return []guardRefusal{
 		{name: "a token nobody issued", kind: KindWriteBlocked, reason: ReasonConfirmUnknown, refused: func(t *testing.T, g *writeGuard) error {

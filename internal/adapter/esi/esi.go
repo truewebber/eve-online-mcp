@@ -38,8 +38,7 @@ type Error struct {
 
 func (e Error) Error() string { return e.Msg }
 
-// RateLimitedError is CCP's ESI error-limit (420) or HTTP 429. Do not retry
-// before RetryAt — the bucket is shared for this server's public IP.
+// CCP's error limit (420) and 429: the bucket is shared for this server's public IP.
 type RateLimitedError struct {
 	Msg      string
 	Status   int
@@ -51,9 +50,6 @@ type RateLimitedError struct {
 
 func (e RateLimitedError) Error() string { return e.Msg }
 
-// UserLimitedError is this character's ESI request allowance or error
-// budget. Reason is ErrAllowanceSpent or ErrBudgetSpent; do not retry
-// before RetryAt.
 type UserLimitedError struct {
 	Msg      string
 	RetryAt  time.Time

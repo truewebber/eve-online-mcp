@@ -45,7 +45,6 @@ type mockedServer struct {
 	logins  *mocks.MockLoginstateRepository
 }
 
-// openMocked takes the instance's EXTRA_REDIRECT_URIS; its ALLOW_LOOPBACK_REDIRECTS is true.
 func openMocked(t *testing.T, extra ...string) mockedServer {
 	t.Helper()
 	ctrl := gomock.NewController(t)

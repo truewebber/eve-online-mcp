@@ -18,7 +18,6 @@ type Transport struct {
 	test     gomock.TestHelper
 }
 
-// Recorded is ESI as it was recorded. A request that nothing recorded fails the test.
 func Recorded(t gomock.TestHelper) *Transport {
 	t.Helper()
 	fixtures, err := ReadDir(Testdata())
@@ -50,7 +49,6 @@ func (t *Transport) Fixture(key string) (Fixture, bool) {
 	return f, ok
 }
 
-// namesAsked answers with the recorded rows of the ids asked for. An id the recording does not hold fails the test.
 func (t *Transport) namesAsked(req *nhttp.Request, recorded Fixture) (*nhttp.Response, error) {
 	var asked []int
 	err := json.NewDecoder(req.Body).Decode(&asked)

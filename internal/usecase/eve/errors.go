@@ -32,7 +32,6 @@ type FittingNotFoundError struct {
 
 func (e FittingNotFoundError) Error() string { return "eve: no fitting with that id" }
 
-// PartialWriteError is a write of several ESI calls that stopped after some of them were done.
 type PartialWriteError struct {
 	Status   int
 	Standing float64

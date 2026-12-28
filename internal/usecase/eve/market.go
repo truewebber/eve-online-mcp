@@ -70,7 +70,6 @@ func eveMarketPrice(ctx context.Context, a *actor, in MarketPriceIn) (any, error
 	return out, nil
 }
 
-// askedQuote is what a call asks: the item, the place and the band, each checked and resolved.
 func askedQuote(ctx context.Context, a *actor, in MarketPriceIn) (quoteView, error) {
 	if strings.TrimSpace(in.Item) == "" {
 		return quoteView{}, ValidationError{Field: "item", Invariant: invariantRequired}
@@ -100,7 +99,6 @@ func askedQuote(ctx context.Context, a *actor, in MarketPriceIn) (quoteView, err
 	return quoteView{match: match, place: place, quantity: in.Quantity, bandPct: bandPct}, nil
 }
 
-// priceBandOf is the band a call asks for: price_band_pct, or the default when it is not given.
 func priceBandOf(in MarketPriceIn) (int, error) {
 	if in.PriceBandPct == nil {
 		return defaultPriceBandPct, nil
@@ -122,16 +120,14 @@ func resolveNamed(ctx context.Context, a *actor, name string, only []string) (es
 }
 
 type marketPlaceResult struct {
-	regionID   int
-	regionName string
-	// hub is nil when the whole region or the PLEX market is priced.
+	regionID     int
+	regionName   string
 	hub          *tradeHub
 	stationName  string
 	names        []string
 	global       bool
 	placeIgnored bool
-	// The asked region has none of the five hubs, so all of it is priced.
-	noHub bool
+	noHub        bool
 }
 
 func (p marketPlaceResult) pricedAt() string {
@@ -179,13 +175,11 @@ type askedHub struct {
 	given bool
 }
 
-// pricedPlace is the region to read and the hub to price in it. A nil hub means the asked region has none.
 type pricedPlace struct {
 	place marketPlaceResult
 	hub   *tradeHub
 }
 
-// pricedRegion picks the hub asked, else the region's own, else Jita when no region is asked either.
 func pricedRegion(ctx context.Context, a *actor, region string, asked askedHub) (pricedPlace, error) {
 	if strings.TrimSpace(region) == "" {
 		hub := asked.hub
@@ -222,18 +216,15 @@ func pricedRegion(ctx context.Context, a *actor, region string, asked askedHub) 
 }
 
 type quoteView struct {
-	match    esi.NameResolution
-	book     esi.OrderBook
-	counted  countedBook
-	place    marketPlaceResult
-	quantity *int
-	bandPct  int
-	// The counted orders of each side, cut at bandPct.
+	match       esi.NameResolution
+	book        esi.OrderBook
+	counted     countedBook
+	place       marketPlaceResult
+	quantity    *int
+	bandPct     int
 	sells, buys bookSide
 }
 
-// referencePrice is CCP's average price of the item, its adjusted price when there is no average, and
-// zero when the price list cannot be read.
 func (a *actor) referencePrice(ctx context.Context, typeID int) float64 {
 	prices, err := a.Resolver.ReferencePrices(ctx)
 	if err != nil {
@@ -286,8 +277,6 @@ func marketQuoteView(ctx context.Context, a *actor, in quoteView) (map[string]an
 	return out, nil
 }
 
-// marketNote says what the numbers alone do not: a side with no orders, a quantity the orders
-// cannot fill, and orders that were not looked at. With no quantity asked, depth is nil.
 func marketNote(in quoteView, depth *marketDepth) string {
 	var parts []string
 	if in.place.global {
@@ -314,7 +303,6 @@ func marketNote(in quoteView, depth *marketDepth) string {
 	return strings.Join(slices.DeleteFunc(parts, func(part string) bool { return part == "" }), " ")
 }
 
-// marketGapNote says which side has no orders. Across a region it speaks only when both are missing.
 func marketGapNote(in quoteView) string {
 	noSell, noBuy := len(in.counted.sells) == 0, len(in.counted.buys) == 0
 	switch {

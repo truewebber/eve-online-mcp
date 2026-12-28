@@ -124,9 +124,8 @@ func TestARefusedCallbackAnswersWhoseItWasOnce(t *testing.T) {
 }
 
 type exchangeCase struct {
-	name  string
-	setup func(t *testing.T) CodeExchange
-	// refused: the exchange answers ErrInvalidGrant.
+	name    string
+	setup   func(t *testing.T) CodeExchange
 	refused bool
 }
 
@@ -176,7 +175,6 @@ type exchanged struct {
 	access Access
 }
 
-// checkRefresh: only the refresh token of this session's character gives new tokens.
 func checkRefresh(ctx context.Context, t *testing.T, in exchanged) {
 	t.Helper()
 	s, tokens, access := in.server, in.tokens, in.access

@@ -131,7 +131,6 @@ func TestDeleteOld(t *testing.T) {
 	}
 }
 
-// sendUnderHold records one more mail while holding the cap, or answers errOverCap when five are already counted.
 func sendUnderHold(ctx context.Context, repo *Repo) error {
 	hold, err := repo.HoldMailCap(ctx, characterID)
 	if err != nil {

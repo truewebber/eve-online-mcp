@@ -166,8 +166,7 @@ type hubSearch struct {
 	stations   []int
 	total      int
 	noStations bool
-	// The query is not a hub's name: the result says nothing about a trade hub.
-	notAHub bool
+	notAHub    bool
 }
 
 func hubSearches() []hubSearch {
@@ -202,7 +201,6 @@ func hubSearches() []hubSearch {
 			in:   UniverseSearchIn{Query: shortJita44, Categories: "solar_system,character"}, noStations: true,
 		},
 		{
-			// Shorter names lead: that is how every category is ordered.
 			name:     "a system name is not a hub: the usual order stands",
 			in:       UniverseSearchIn{Query: "Jita"},
 			stations: []int{esitest.JitaParagonStation, esitest.JitaStation, esitest.JitaMoon5Station}, total: 3, notAHub: true,

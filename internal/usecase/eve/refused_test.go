@@ -29,7 +29,6 @@ const (
 	ccpDetail    = "ccp-detail"
 )
 
-// script is the tools of a signed-in character with every dependency a mock the test scripts.
 type script struct {
 	tools     *Tools
 	esi       *mocks.MockESIClient
@@ -158,7 +157,6 @@ func expectContactAuditRows(t *testing.T, scripted script, rows int) {
 	}).Times(rows)
 }
 
-// confirmedContactsSet previews a standing of 5 for an old and a new contact and returns the call that confirms it.
 func confirmedContactsSet(ctx context.Context, t *testing.T, scripted script) ContactsSetIn {
 	t.Helper()
 	scripted.resolver.EXPECT().ResolveNames(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(map[string]esi.NameResolution{

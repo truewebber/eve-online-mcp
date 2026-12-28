@@ -38,7 +38,6 @@ func TestMarketDepthThroughTheServer(t *testing.T) {
 	}
 }
 
-// walked is a side that filled the whole quantity at a hub: no shortfall, no stations counted.
 type walked struct {
 	filled         int
 	total          float64
@@ -132,14 +131,12 @@ func TestAPriceBandOf100TakesTheWholeBook(t *testing.T) {
 	}
 }
 
-// A band of 0 is a value, not a missing one: only the orders at the best price are counted.
 func TestAPriceBandOf0KeepsTheBestPriceOnly(t *testing.T) {
 	t.Parallel()
 	got := marketPrice(t, openEnv(t), map[string]any{argItem: drake, argBand: 0})
 	assertBand(t, got, band{pct: 0, wanted: 7, onSale: 1})
 }
 
-// short is a side the band did not let fill.
 type short struct {
 	filled, shortfall int
 	worst             float64
@@ -152,7 +149,6 @@ func assertShort(t *testing.T, side map[string]any, want short) {
 	}
 }
 
-// band is the band an answer reports and the units it counts in it.
 type band struct {
 	pct, wanted, onSale int
 }

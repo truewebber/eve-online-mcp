@@ -103,9 +103,8 @@ func (h *Host) MCPPath() string { return h.mcpPath }
 func (h *Host) CallbackURL() string { return h.callbackURL }
 
 type Options struct {
-	Host    *Host
-	HMACKey []byte
-	// ExtraRedirects are accepted as whole strings; LoopbackRedirects adds any http callback on this machine.
+	Host              *Host
+	HMACKey           []byte
 	ExtraRedirects    []string
 	LoopbackRedirects bool
 	Runtime           *session.Session

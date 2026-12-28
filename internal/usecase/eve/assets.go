@@ -67,7 +67,6 @@ func eveAssetsList(ctx context.Context, a *actor, in AssetsListIn) (any, error) 
 	return merge(assetsListAnswer(in, valued), map[string]any{fCharacter: token.CharacterName, fDataAge: result.StaleNote()}), nil
 }
 
-// valueAssets groups assets by the station or structure they sit in and prices and names them.
 func valueAssets(ctx context.Context, a *actor, cid int, assets []map[string]any) (assetLocIn, error) {
 	roots := rootLocations(assets)
 	prices, err := a.Resolver.ReferencePrices(ctx)
@@ -161,8 +160,6 @@ func assetLocationRows(in assetLocIn) []map[string]any {
 	return rows
 }
 
-// askedLocation is the location filter of the asset lists: a trade hub keeps its station alone,
-// any other text keeps the places whose name contains it.
 type askedLocation struct {
 	hub          *tradeHub
 	nameContains string
@@ -245,7 +242,6 @@ func eveAssetsFind(ctx context.Context, a *actor, in AssetsFindIn) (any, error) 
 	return merge(assetsFindAnswer(in, assetFindRows(found)), map[string]any{fCharacter: token.CharacterName, fDataAge: result.StaleNote()}), nil
 }
 
-// placeAndPriceMatches names the stations and structures the matches sit in and reads the reference prices.
 func placeAndPriceMatches(ctx context.Context, a *actor, cid int, found assetFindInRows) (assetFindInRows, error) {
 	placeSet := map[int]struct{}{}
 	for _, item := range found.matches {
@@ -359,7 +355,6 @@ type itemNames struct {
 	types, places map[int]string
 }
 
-// typeAndPlaceNames names the item types and the locations the rows carry; structures are named as the character sees them.
 func typeAndPlaceNames(ctx context.Context, a *actor, rows []map[string]any, cid int) (itemNames, error) {
 	placeIDs := make([]int, 0, len(rows))
 	for _, row := range rows {
@@ -382,7 +377,6 @@ type blueprintList struct {
 	originals, copies int
 }
 
-// blueprintRows lists originals first, then copies, each by material efficiency.
 func blueprintRows(bps []map[string]any, typeNames, placeNames map[int]string) blueprintList {
 	var listed blueprintList
 	for _, b := range bps {

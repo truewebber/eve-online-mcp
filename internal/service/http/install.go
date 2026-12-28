@@ -33,8 +33,7 @@ type vscodeServer struct {
 	URL  string `json:"url"`
 }
 
-// installLinks open each client with the endpoint filled in. They are https
-// because GitHub removes links with a client's own scheme from a README.
+// The links are https because GitHub removes links with a client's own scheme from a README.
 func installLinks(endpoint string) ([]installLink, error) {
 	entry, err := json.Marshal(mcpJSONEntry{URL: endpoint})
 	if err != nil {

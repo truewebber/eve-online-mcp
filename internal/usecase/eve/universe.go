@@ -173,7 +173,6 @@ func universeSearchIDSet(raw map[string][]int, pool int) map[int]struct{} {
 	return idSet
 }
 
-// searchRank orders one category of a search result; first, when set, is the id that leads whatever its name.
 type searchRank struct {
 	pool, limit, first int
 }
@@ -542,8 +541,7 @@ type searchHit struct {
 	raw  map[string][]int
 	used string
 	age  float64
-	// Set when the query is a trade hub's station name and stations were asked for.
-	hub *hubStation
+	hub  *hubStation
 }
 
 type searchQuery struct {

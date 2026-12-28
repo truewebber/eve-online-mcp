@@ -25,8 +25,6 @@ type Mutation struct {
 	Error       string
 }
 
-// Hold is an open mail-cap transaction: the count that authorised a
-// send and the insert that records it share one pg_advisory_xact_lock.
 type Hold struct {
 	Count int
 	do    func(func(context.Context) error) error

@@ -20,13 +20,11 @@ func addTool[In any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, any]) 
 	mcp.AddTool(s, t, h)
 }
 
-// effect is what a call to a tool that changes something can do; docs/TOOLS.md, Conventions, has the rules.
 type effect struct {
 	Destructive bool
 	OpenWorld   bool
 }
 
-// reading announces a tool that changes nothing in game or in the connection.
 func reading(t *mcp.Tool) *mcp.Tool {
 	t.Annotations = &mcp.ToolAnnotations{
 		Title: t.Title, ReadOnlyHint: true,
@@ -36,7 +34,6 @@ func reading(t *mcp.Tool) *mcp.Tool {
 	return t
 }
 
-// changing announces a tool whose call can change something.
 func changing(t *mcp.Tool, e effect) *mcp.Tool {
 	t.Annotations = &mcp.ToolAnnotations{
 		Title: t.Title, ReadOnlyHint: false,

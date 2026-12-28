@@ -41,7 +41,6 @@ var (
 	errRegistryTooLong   = errors.New("MCP_REGISTRY_AUTH must be at most 4096 bytes: the registry reads no more")
 )
 
-// The instance owns exactly one EVE application; users sign in via browser.
 type config struct {
 	ClientID     string `env:"CLIENT_ID,notEmpty"`
 	ClientSecret string `env:"CLIENT_SECRET"`
@@ -56,7 +55,6 @@ type config struct {
 	DatabaseURL       string `env:"DATABASE_URL"`
 	HMACKey           string `env:"HMAC_KEY"`
 
-	// Derived, not env.
 	CallbackURL       string
 	UserAgent         string
 	ExtraRedirects    []string

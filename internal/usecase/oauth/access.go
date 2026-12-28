@@ -27,7 +27,6 @@ func (s *Server) VerifyAccess(ctx context.Context, token string) (Access, error)
 	return access, nil
 }
 
-// Attach answers the context the tools read the character's session from.
 func (s *Server) Attach(ctx context.Context, access Access) (context.Context, error) {
 	if !s.live(ctx, access.CharacterID, access.SessionID) {
 		return ctx, ErrInvalidToken

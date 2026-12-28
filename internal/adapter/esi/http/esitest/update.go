@@ -5,7 +5,6 @@ import (
 	"fmt"
 )
 
-// Update brings the fixtures of specs up to date. A snapshot that is already there is kept.
 func (r *Recorder) Update(ctx context.Context, specs []Spec) error {
 	have, err := ReadDir(r.dir)
 	if err != nil {

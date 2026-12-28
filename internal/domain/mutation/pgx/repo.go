@@ -116,7 +116,6 @@ func (r *Repo) HoldMailCap(ctx context.Context, characterID int64) (*mutation.Ho
 	return hold, nil
 }
 
-// endHoldTx ends the hold's transaction once: rolled back after a failed write, committed otherwise.
 func endHoldTx(holdCtx context.Context, tx jackpgx.Tx) func(error) error {
 	var once sync.Once
 	var endErr error

@@ -65,8 +65,7 @@ type LoggedOut struct {
 	CharacterName string
 }
 
-// Park writes the character and its parked grant in one transaction under the character lock,
-// the one sign-out takes: a sign-out sees either nothing of this sign-in or its code.
+// A sign-out takes the same character lock, so it sees either nothing of this sign-in or its code.
 func (s *Session) Park(ctx context.Context, in SignedIn) error {
 	scopes := in.Scopes
 	if scopes == nil {
@@ -220,7 +219,6 @@ func (s *Session) RebuildGrant(sessionID int64) {
 	s.grant = &grantState{}
 }
 
-// AccessToken is the EVE access token of this session's grant, refreshed at CCP when the kept one is about to expire.
 func (s *Session) AccessToken(ctx context.Context) (string, error) {
 	s.grantMu.Lock()
 	sid := s.SessionID
@@ -262,8 +260,7 @@ type freshGrant struct {
 	access, refresh string
 }
 
-// refreshLocked runs while the session row is locked. A refresh token other than the expected one means
-// another holder of the session refreshed first; its access token is used while it lives. Otherwise CCP is asked.
+// A refresh token other than the expected one means another holder of the session refreshed first.
 func (s *Session) refreshLocked(ctx context.Context, expected, row string) (freshGrant, error) {
 	s.grantMu.Lock()
 	defer s.grantMu.Unlock()

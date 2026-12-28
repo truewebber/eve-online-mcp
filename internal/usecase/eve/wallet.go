@@ -182,7 +182,6 @@ func tallyJournal(entries []map[string]any) journalTally {
 	return journalTally{totals: totals, cats: journalCategories(totals)}
 }
 
-// journalCategories lists the categories that moved the most ISK either way, journalCategoryCap at most.
 func journalCategories(totals map[string]*journalTot) []map[string]any {
 	var byCat []map[string]any
 	for name, b := range totals {
@@ -250,7 +249,6 @@ type tradeList struct {
 	bought, sold float64
 }
 
-// tradeRows lists the trades newest first and sums what was bought and what was sold.
 func tradeRows(entries []map[string]any, typeNames, placeNames map[int]string) tradeList {
 	sort.Slice(entries, func(i, k int) bool { return j.Str(entries[i][fDate]) > j.Str(entries[k][fDate]) })
 	trades := tradeList{rows: make([]map[string]any, 0, len(entries))}

@@ -97,8 +97,8 @@ func colonyRows(ctx context.Context, a *actor, colonies []map[string]any) ([]map
 	return rows, nil
 }
 
-// celestialName reads the name of a planet or a moon at its own endpoint, /universe/planets/{id} or
-// /universe/moons/{id}. /universe/names knows neither and answers 404 to a whole request that holds one.
+// /universe/names knows neither a planet nor a moon and answers 404 to a whole request that holds one; each is named
+// at its own endpoint.
 func celestialName(ctx context.Context, a *actor, path esi.Route, id int) string {
 	found, err := a.ESI.Get(ctx, path, nil, nil, nil)
 	if err != nil {
@@ -233,7 +233,6 @@ func industryJobsResult(ctx context.Context, a *actor, in jobsView) (map[string]
 	}, paged.fields), nil
 }
 
-// industryJobIDs are the ids the jobs name: blueprints, products and installers, and the places the jobs run at.
 func industryJobIDs(jobs []map[string]any, withInstaller bool) ([]int, []int) {
 	idSet, placeSet := map[int]struct{}{}, map[int]struct{}{}
 	for _, job := range jobs {
@@ -295,8 +294,6 @@ type jobCounts struct {
 	active, ready int
 }
 
-// industryJobCounts counts the jobs that run and the ones that wait to be collected. A job that was delivered,
-// cancelled, reverted or paused is neither.
 func industryJobCounts(rows []map[string]any) jobCounts {
 	var out jobCounts
 	for _, r := range rows {
@@ -316,9 +313,8 @@ const (
 	jobStatusReady  = "ready"
 )
 
-// jobEnds says when a job ends and whether it waits to be collected. ESI can leave the status of a finished job
-// at "active" until somebody delivers it, so a running job whose end date has passed is ready. Every other
-// status (delivered, cancelled, reverted, paused) is said as it is.
+// ESI can leave the status of a finished job at "active" until somebody delivers it, so a running job whose end date
+// has passed is ready.
 func jobEnds(job map[string]any, now time.Time) (string, bool) {
 	status := j.Str(job[fStatus])
 	if status != jobStatusActive && status != jobStatusReady {

@@ -247,7 +247,6 @@ func (r *Resolver) ReferencePrices(ctx context.Context) (map[int]map[string]floa
 	return prices, nil
 }
 
-// OrderBook reads the orders of one item in one region, up to hubOrderPages pages.
 func (r *Resolver) OrderBook(ctx context.Context, typeID, regionID int) (esi.OrderBook, error) {
 	result, err := r.esi.GetAllPages(
 		ctx,
@@ -272,8 +271,7 @@ func (r *Resolver) OrderBook(ctx context.Context, typeID, regionID int) (esi.Ord
 	return esi.OrderBook{Orders: orders, Incomplete: result.Truncated, DataAge: result.StaleNote()}, nil
 }
 
-// Jumps counts the gate jumps of the shortest route between two systems.
-// Gates do not move, so an answer is kept like other static data.
+// Gates do not move, so a route is kept like other static data.
 func (r *Resolver) Jumps(ctx context.Context, origin, destination int) (esi.GateDistance, error) {
 	key := fmt.Sprintf("jumps:%d:%d", origin, destination)
 	if cached, ok := r.blob(key, staticBlobAge).(esi.GateDistance); ok {
@@ -337,9 +335,8 @@ func (r *Resolver) fillUniverseNames(ctx context.Context, out map[int]string, un
 	}
 }
 
-// nameChunk asks ESI to name the ids. ESI answers 404 to a whole request that holds an id it does not know,
-// a planet or a mailing list for one, so such a request is halved until that id is alone. The id is then
-// kept as unknown like a name, not to be asked again within a day.
+// ESI answers 404 to a whole names request that holds an id it does not know, a planet or a mailing list for one, so
+// such a request is halved until that id is alone.
 func (r *Resolver) nameChunk(ctx context.Context, lookup *nameLookup, chunk []int) {
 	if lookup.refusals >= nameLookupRefusals {
 		return
@@ -480,8 +477,6 @@ func lessNameMatch(matches []esi.NameMatch, rank map[string]int) func(i, j int) 
 	}
 }
 
-// structureName is stale when ESI failed and the client answered from its expired
-// cache: the name is shown, but it does not count as fetched.
 type structureName struct {
 	name  string
 	stale bool

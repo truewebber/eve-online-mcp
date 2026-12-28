@@ -152,7 +152,6 @@ func resolveFittingModules(ctx context.Context, a *actor, ship string, modules [
 	return fitted, nil
 }
 
-// fittedModules turns the named modules into ESI items; a module with no quantity is one, with no flag sits in the cargo.
 func fittedModules(modules []fittingModule, byName map[string]int) (fittingResolved, []string) {
 	var fitted fittingResolved
 	var unknown []string

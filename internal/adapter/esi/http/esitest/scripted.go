@@ -6,23 +6,18 @@ import (
 	nhttp "net/http"
 )
 
-// Scripted answers the requests a test describes and leaves the rest to Inner.
-// It stands in for what cannot be recorded: an answer ESI gives only to a signed-in character.
+// Scripted stands in for what cannot be recorded: an answer ESI gives only to a signed-in character.
 type Scripted struct {
-	Inner nhttp.RoundTripper
-	// Answer returns the JSON body ESI would send, and false for a request it does not play.
-	Answer func(req *nhttp.Request) (any, bool)
-	// Headers are sent with every scripted answer, on top of the usual ones.
+	Inner   nhttp.RoundTripper
+	Answer  func(req *nhttp.Request) (any, bool)
 	Headers map[string]string
 }
 
-// Refusal is an error a test states in place of an answer: the status ESI gives and the text of its "error" field.
 type Refusal struct {
 	Status int
 	Text   string
 }
 
-// Told answers the requests a test lists by method and path, "GET /characters/2112000001/skills".
 func Told(answers map[string]any) func(*nhttp.Request) (any, bool) {
 	return func(req *nhttp.Request) (any, bool) {
 		body, told := answers[req.Method+" "+req.URL.Path]

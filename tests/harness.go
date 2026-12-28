@@ -60,7 +60,6 @@ type env struct {
 	sent   *sentLog
 }
 
-// sentLog records every request the server sends out: to ESI and to EVE SSO.
 type sentLog struct {
 	inner nhttp.RoundTripper
 	mu    sync.Mutex
@@ -104,8 +103,6 @@ func openEnv(t *testing.T) *env {
 	return openEnvTold(t, nil)
 }
 
-// openEnvTold opens the server with what ESI tells the fixture pilot alone in this test,
-// by method and path: "GET /characters/2112000001/roles".
 func openEnvTold(t *testing.T, told map[string]any) *env {
 	t.Helper()
 	logger := mocks.QuietLogger(gomock.NewController(t))

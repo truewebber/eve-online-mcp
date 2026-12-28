@@ -119,7 +119,6 @@ func eveMailDelete(ctx context.Context, a *actor, in MailDeleteIn) (any, error) 
 	return map[string]any{fStatus: vDone, "deleted_subject": mail[fSubject]}, nil
 }
 
-// pricedRecipients resolves who the mail goes to and what CSPA they charge, and refuses a charge above the approved one.
 func pricedRecipients(ctx context.Context, a *actor, senderID int, in MailSendIn) (mailRecipients, float64, error) {
 	if len(in.To) > mailRecipientsMax {
 		return mailRecipients{}, 0, ValidationError{Field: "to", Invariant: "must have at most 20 names"}
@@ -355,7 +354,6 @@ func resolveComposeRecipients(ctx context.Context, a *actor, to []string, toGrou
 	return composeGroup(ctx, a, out, toGroup)
 }
 
-// composeGroup adds the corporation or alliance the draft is addressed to; any other name is not a group.
 func composeGroup(ctx context.Context, a *actor, out composeRecipients, toGroup string) (composeRecipients, error) {
 	group, err := resolveMailRecipients(ctx, a, []string{toGroup})
 	if err != nil {

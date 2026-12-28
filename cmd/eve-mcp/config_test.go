@@ -205,7 +205,6 @@ func TestRegistryAuthOverRegistryLimitRefused(t *testing.T) {
 	}
 }
 
-// environment sets what the server needs to read its configuration, plus the loopback switch when given.
 func environment(t *testing.T, loopback string) {
 	t.Helper()
 	t.Setenv("CLIENT_ID", "client")

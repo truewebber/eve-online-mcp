@@ -245,7 +245,6 @@ func openOAuth(
 	return server, nil
 }
 
-// oauthOptions is what the configuration decides of the OAuth server; openOAuth adds its dependencies.
 func oauthOptions(cfg config) oauth.Options {
 	return oauth.Options{
 		HMACKey:           cfg.hmacKey,

@@ -51,7 +51,6 @@ type writeRecord struct {
 	Error      string
 }
 
-// writeGuard stands before every write of one session: the confirm cycle, the mail cap and the audit row.
 type writeGuard struct {
 	confirms    confirm.Repository
 	mutations   mutation.Repository

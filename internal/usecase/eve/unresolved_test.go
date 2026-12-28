@@ -17,8 +17,6 @@ const (
 	twoCarryIt = "Jita Trader"
 )
 
-// namedTools are the tools of a signed-in character over a resolver that knows the given names.
-// The confirm and mutation repositories expect no call: a name that is not found writes nothing.
 func namedTools(t *testing.T, known map[string]esi.NameResolution) (*Tools, context.Context) {
 	t.Helper()
 	scripted, ctx := scriptedTools(t)

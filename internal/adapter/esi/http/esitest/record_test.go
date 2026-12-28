@@ -16,7 +16,6 @@ const (
 	statusPath  = "/status"
 )
 
-// liveESI is a server that answers every request with status and body, and keeps what it was asked.
 type liveESI struct {
 	url   string
 	mu    sync.Mutex

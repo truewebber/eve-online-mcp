@@ -37,13 +37,11 @@ const (
 // Corporations: 1000125 CONCORD, 1000035 Caldari Navy, 98000001 Fixture Industries, the pilot's own.
 // Characters: 2112000001 the pilot, 2112000002 Old Rival, 2112000003 Shop Foreman.
 type pilotESI struct {
-	// told is keyed by method and path, "GET /characters/2112000001/orders", and by the query as well
-	// where ESI answers by it: "GET /characters/2112000001/industry/jobs?include_completed=true".
 	told map[string]any
-	// people are the characters and corporations of the story. They do not exist, so no recording names them.
+	// The people of the story do not exist, so no recording names them.
 	people []person
-	// unknown are ids /universe/names does not know, a mailing list for one. ESI answers 404 to a whole
-	// request that holds one of them, and names nothing of that request.
+	// ESI answers 404 to a whole names request that holds an id it does not know, a mailing list for one, and names
+	// nothing of that request.
 	unknown []int
 
 	mu         sync.Mutex
@@ -55,7 +53,7 @@ type pilotESI struct {
 type person struct {
 	id   int
 	name string
-	// category is the list /universe/ids puts them in: characters, corporations or alliances.
+	// /universe/ids puts a name in one of its lists: characters, corporations or alliances.
 	category string
 }
 
@@ -109,7 +107,6 @@ func (p *pilotESI) written() []esiWrite {
 	return slices.Clone(p.wrote)
 }
 
-// asked reads what a request asks for and leaves the request as it was.
 func asked[T any](req *nhttp.Request) []T {
 	raw, err := io.ReadAll(req.Body)
 	req.Body = io.NopCloser(bytes.NewReader(raw))
@@ -121,8 +118,6 @@ func asked[T any](req *nhttp.Request) []T {
 	return list
 }
 
-// named answers a names request that asks for people of the story: their names, and the recorded
-// names of the rest. A request without them, or with an id nothing names, is left to the recordings.
 func (p *pilotESI) named(req *nhttp.Request, recorded *esitest.Transport) (any, bool) {
 	names, _ := recorded.Fixture(nhttp.MethodPost + " " + namesPath)
 	var world []map[string]any
@@ -154,7 +149,6 @@ func (p *pilotESI) named(req *nhttp.Request, recorded *esitest.Transport) (any, 
 	return rows, storied
 }
 
-// countNames counts a names request and says whether ESI refuses it for an id it does not know.
 func (p *pilotESI) countNames(ids []int) bool {
 	refused := slices.ContainsFunc(ids, func(id int) bool { return slices.Contains(p.unknown, id) })
 	p.mu.Lock()
@@ -167,7 +161,6 @@ func (p *pilotESI) countNames(ids []int) bool {
 	return refused
 }
 
-// names is how many names requests reached ESI, and how many of them it answered.
 func (p *pilotESI) names() (int, int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -175,7 +168,6 @@ func (p *pilotESI) names() (int, int) {
 	return p.namesAsked, p.namesFound
 }
 
-// identified answers a lookup by name that asks for people of the story: the recorded answer with them added.
 func (p *pilotESI) identified(req *nhttp.Request, recorded *esitest.Transport) (any, bool) {
 	ids, _ := recorded.Fixture(nhttp.MethodPost + " " + idsPath)
 	world := map[string][]map[string]any{}
@@ -195,8 +187,6 @@ func (p *pilotESI) identified(req *nhttp.Request, recorded *esitest.Transport) (
 	return world, storied
 }
 
-// signIn gives the tools of the signed-in fixture pilot over this ESI. Writes are previewed and confirmed
-// against a confirm box that the caller reads the audit rows from.
 func (p *pilotESI) signIn(t *testing.T) (pilotTools, context.Context) {
 	t.Helper()
 	recorded := esitest.Recorded(t)
@@ -217,7 +207,6 @@ type pilotTools struct {
 	box *confirmBox
 }
 
-// answered is a tool's answer as the JSON a client gets.
 func answered(t *testing.T, got any, err error) map[string]any {
 	t.Helper()
 	if err != nil {
@@ -227,7 +216,6 @@ func answered(t *testing.T, got any, err error) map[string]any {
 	return asMap(t, got)
 }
 
-// column reads one field of every row of an answer's list, in order.
 func column(answer map[string]any, list, field string) []any {
 	rows := j.Maps(answer[list])
 	out := make([]any, 0, len(rows))

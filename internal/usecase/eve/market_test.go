@@ -29,7 +29,6 @@ const (
 	monthOfDays   = 30
 )
 
-// outside is the part of a side beyond the price band: its units and the price it starts at.
 type outside struct {
 	units int
 	next  float64
@@ -41,18 +40,17 @@ type outside struct {
 // station; the buy side is the orders that reach it, by the recorded gate routes.
 // A volume is the units within 10% of the best price of its side; the rest is beyond.
 type marketQuestion struct {
-	name        string
-	item        string
-	hub         string
-	region      string
-	wholeRegion bool
-	pricedAt    string
-	sell, buy   float64 // 0: that side has no orders
-	sellVolume  float64
-	buyVolume   float64
-	// The zero value: that side has nothing beyond the band.
+	name                  string
+	item                  string
+	hub                   string
+	region                string
+	wholeRegion           bool
+	pricedAt              string
+	sell, buy             float64
+	sellVolume            float64
+	buyVolume             float64
 	sellBeyond, buyBeyond outside
-	spread                float64 // 0: no spread, a side is missing
+	spread                float64
 	note                  []string
 	noteLacks             string
 }
@@ -261,8 +259,6 @@ func assertSide(t *testing.T, out map[string]any, side string, want float64) {
 	}
 }
 
-// assertBeyond checks beyond_band: a side is listed only when it has orders outside the band,
-// and the field is absent when neither has.
 func assertBeyond(t *testing.T, out map[string]any, sell, buy outside) {
 	t.Helper()
 	beyond, has := out[keyBeyondBand]

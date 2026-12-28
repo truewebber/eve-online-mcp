@@ -27,7 +27,6 @@ const (
 	underChatGPT = "ChatGPT and Codex"
 )
 
-// indexPage is the page a browser gets at "/" of an instance whose PUBLIC_URL is https://eve-mcp.example.
 func indexPage(t *testing.T) string {
 	t.Helper()
 	served := instance(t)
@@ -36,7 +35,6 @@ func indexPage(t *testing.T) string {
 	return getDiscovery(t, mux, "/", "text/html")
 }
 
-// anchors are the links a reader can click on a page: where each leads, by its text.
 func anchors(page string) map[string]string {
 	found := map[string]string{}
 	for _, m := range regexp.MustCompile(`<a href="([^"]*)"[^>]*>([^<]*)</a>`).FindAllStringSubmatch(page, -1) {
@@ -139,7 +137,6 @@ func readme(t *testing.T) string {
 	return string(text)
 }
 
-// headings are the lines of a Markdown document that open a section of the given level, without the marks.
 func headings(doc, marks string) []string {
 	var found []string
 	fenced := false
@@ -155,7 +152,6 @@ func headings(doc, marks string) []string {
 	return found
 }
 
-// section is the text under a heading, up to the next heading of the same or a higher level.
 func section(t *testing.T, doc, marks, title string) string {
 	t.Helper()
 	var body []string
@@ -218,7 +214,6 @@ func TestREADMEOpensWithInstall(t *testing.T) {
 	}
 }
 
-// manualStep is a piece of text an Install subsection must carry.
 type manualStep struct {
 	subsection string
 	text       string

@@ -57,8 +57,6 @@ func kindName(kind eve.Kind) string {
 	}
 }
 
-// reasonSentences is the catalog: the one sentence the user reads for a reason.
-// A validation failure names its field instead, in sentence.
 func reasonSentences() map[eve.Reason]string {
 	return map[eve.Reason]string{
 		eve.ReasonGeneric:        sentenceGeneric,
@@ -88,8 +86,6 @@ func reasonSentences() map[eve.Reason]string {
 	}
 }
 
-// refusal is the answer to a tool call that failed: a kind and a sentence from the catalog,
-// and the figures the caller needs to act on it.
 func refusal(err error) map[string]any {
 	failure, classified := errors.AsType[eve.ToolError](err)
 	if !classified {

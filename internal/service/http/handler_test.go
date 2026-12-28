@@ -252,11 +252,9 @@ type apiParts struct {
 	chars     *mocks.MockCharacterRepository
 	codes     *mocks.MockAuthcodeRepository
 	clients   *mocks.MockOauthclientRepository
-	// sessions, when nil, is a store that only locks.
-	sessions *mocks.MockSessionRepository
-	// The instance's redirect allow-list: EXTRA_REDIRECT_URIS and ALLOW_LOOPBACK_REDIRECTS.
-	extra    []string
-	loopback bool
+	sessions  *mocks.MockSessionRepository
+	extra     []string
+	loopback  bool
 }
 
 func hostAt(t *testing.T, publicURL string) *oauth.Host {
@@ -315,7 +313,6 @@ func apiOver(t *testing.T, parts apiParts) *API {
 	return h
 }
 
-// plainAPI is an instance whose stores and CCP are never reached.
 func plainAPI(t *testing.T) *API {
 	t.Helper()
 	ctrl := gomock.NewController(t)

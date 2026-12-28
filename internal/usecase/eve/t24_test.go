@@ -79,7 +79,6 @@ func TestCalendarListAttendeesOneGetPerEvent(t *testing.T) {
 	}
 }
 
-// newmailClient resolves the recipient's name and keeps the body of the one request that opens the New Mail window.
 func newmailClient(t *testing.T, newmail *any) *mocks.MockESIClient {
 	t.Helper()
 	client := mocks.NewMockESIClient(gomock.NewController(t))
@@ -97,7 +96,6 @@ func newmailClient(t *testing.T, newmail *any) *mocks.MockESIClient {
 	return client
 }
 
-// previewedCompose asks to compose a mail and expects its confirm token to be read and deleted once.
 func previewedCompose(t *testing.T, writing writingActor) string {
 	t.Helper()
 	var stored confirm.Confirm

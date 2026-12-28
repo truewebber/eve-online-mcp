@@ -206,7 +206,6 @@ func entityByID(ctx context.Context, a *actor, id, characterID int) (map[string]
 	return map[string]any{"id": id, fName: n, fKind: "id"}, nil
 }
 
-// hubEntity is the station of the trade hub the name means, or nil when the name is no hub's.
 func hubEntity(ctx context.Context, a *actor, name string, match esi.NameResolution) (map[string]any, error) {
 	named, err := namedHub(ctx, a, name)
 	if err != nil || !named.found {

@@ -1,6 +1,5 @@
 package esi
 
-// MarketOrder is one order of a region's order book.
 type MarketOrder struct {
 	Buy          bool
 	Price        float64
@@ -12,10 +11,8 @@ type MarketOrder struct {
 	Range string
 }
 
-// OrderBook is the orders of one item in one region.
 type OrderBook struct {
-	Orders []MarketOrder
-	// Incomplete is true when ESI has more pages of orders than were read.
+	Orders     []MarketOrder
 	Incomplete bool
 	DataAge    string
 }

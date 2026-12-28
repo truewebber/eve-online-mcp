@@ -34,7 +34,6 @@ type ListenOptions struct {
 	Observe        Observer
 }
 
-// The internal listener (healthz, readyz, metrics) must never be exposed.
 func ListenAndServe(h *API, opts ListenOptions) error {
 	if err := checkListen(opts); err != nil {
 		return err
@@ -72,7 +71,6 @@ func mountPublic(h *API, mux *http.ServeMux) {
 	mux.HandleFunc("/.well-known/oauth-authorization-server/", h.GetAuthorizationServerMetadata)
 }
 
-// MountMCP serves the MCP endpoint at the host's MCP path, behind the bearer check.
 func (h *API) MountMCP(mux *http.ServeMux, version string) {
 	mcpServer := mcp.NewServer(&mcp.Implementation{
 		Name: "eve-online", Title: "EVE Online", Version: version,

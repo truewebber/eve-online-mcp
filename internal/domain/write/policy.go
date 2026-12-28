@@ -5,7 +5,6 @@ import (
 )
 
 const (
-	// Rolling hour, per user — not a daily budget.
 	MailCap = 5
 
 	ToolMailSend        = "eve_mail_send"

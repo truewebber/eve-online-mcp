@@ -187,7 +187,6 @@ func TestAdjacentRowsSurvive(t *testing.T) {
 	assertAdjacentGone(t, r)
 }
 
-// seedAdjacent puts next to every row a sweep removes a row it must keep, and returns the live session.
 func seedAdjacent(t *testing.T, r *Runner, db *postgres.DB) int64 {
 	t.Helper()
 	live := seedLiveAndExpiredSession(t, r, db)
@@ -221,7 +220,6 @@ func seedLiveAndExpiredSession(t *testing.T, r *Runner, db *postgres.DB) int64 {
 	return live.ID
 }
 
-// seedHandshakeRows: logins, codes and a confirm token, one of each past its time.
 func seedHandshakeRows(t *testing.T, r *Runner, db *postgres.DB, liveSession int64) {
 	t.Helper()
 	ctx := t.Context()

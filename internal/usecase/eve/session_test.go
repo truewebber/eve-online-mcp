@@ -80,8 +80,6 @@ func (w writingActor) signedIn(t *testing.T) context.Context {
 	return session.With(t.Context(), w.session)
 }
 
-// fixtureRuntime is the session runtime over a store that holds the fixture pilot's one sign-in.
-// With refresh, CCP gives an access token for its refresh token.
 func fixtureRuntime(t *testing.T, ctrl *gomock.Controller, refresh bool) *session.Session {
 	t.Helper()
 	chars := mocks.NewMockCharacterRepository(ctrl)

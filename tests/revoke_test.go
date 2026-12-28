@@ -166,7 +166,6 @@ func (e *ccpEnv) exchange(t *testing.T, code string) *mcp.ClientSession {
 	return connect(t, endpoint(t, e.server, "/mcp").String(), e.accessToken(t, code))
 }
 
-// accessToken is what the MCP client gets for the code the sign-in ended with.
 func (e *ccpEnv) accessToken(t *testing.T, code string) string {
 	t.Helper()
 	form := url.Values{

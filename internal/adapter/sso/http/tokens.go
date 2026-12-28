@@ -10,8 +10,7 @@ type accessMem struct {
 	AccessExpiresAt time.Time
 }
 
-// Access tokens live 20 minutes and are re-derivable from the session
-// refresh token (DB.md). Keyed by refresh token, never by character id.
+// CCP's access tokens live 20 minutes.
 type accessCache struct {
 	mu sync.Mutex
 	by map[string]accessMem

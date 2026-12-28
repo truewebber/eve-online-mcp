@@ -36,7 +36,6 @@ func assetHolder() *pilotESI {
 	return &pilotESI{told: map[string]any{pilotGets("assets"): pilotAssets()}}
 }
 
-// wantJSON fails unless the answer is this JSON document.
 func wantJSON(t *testing.T, got map[string]any, want string) {
 	t.Helper()
 	var stated map[string]any

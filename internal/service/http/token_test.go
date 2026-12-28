@@ -148,7 +148,6 @@ type issuedTokens struct {
 	Scope     string `json:"scope"`
 }
 
-// redeem exchanges a parked code for tokens; live is the session the exchange opens.
 func (d tokenDesk) redeem(t *testing.T, live *dbsession.Session) issuedTokens {
 	t.Helper()
 	d.codes.EXPECT().Get(gomock.Any(), parkedCode).Return(&authcode.Code{
@@ -203,7 +202,6 @@ func TestACodeBecomesTokensThatOpenTheMCPEndpointUntilTheSessionIsRevoked(t *tes
 		t.Fatalf("refresh: %d %s", refreshed.Code, refreshed.Body.String())
 	}
 
-	// The bearer check finds the session live; it is revoked before the call is attached to it.
 	racing := desk.sessions.EXPECT().LiveByID(gomock.Any(), tokenSessionID).Return(live, nil).After(found)
 	desk.sessions.EXPECT().LiveByID(gomock.Any(), tokenSessionID).Return(nil, dbsession.ErrNotFound).AnyTimes().After(racing)
 	if rec := desk.mcp(t, tokens.Access); rec.Code != http.StatusUnauthorized {

@@ -25,23 +25,21 @@ const (
 	perimeterKeep    = 1042508032148 // the Perimeter structure the recorded bids sit in
 )
 
-// depthWant is one side of a walk. A side that filled nothing has no prices.
 type depthWant struct {
 	filled, shortfall int
 	total             float64
 	average, worst    float64
 	orders            int
-	stations          int // compared only when the whole region is walked
+	stations          int
 }
 
 type depthQuestion struct {
-	name        string
-	item        string
-	hub         string
-	region      string
-	wholeRegion bool
-	quantity    int
-	// bandPct is price_band_pct as the call gives it; nil leaves it out.
+	name            string
+	item            string
+	hub             string
+	region          string
+	wholeRegion     bool
+	quantity        int
 	bandPct         *int
 	buyNow, sellNow depthWant
 	note            []string
@@ -130,7 +128,6 @@ func thinBookDepthQuestions() []depthQuestion {
 	}
 }
 
-// The same Jita books with price_band_pct given.
 func depthQuestionsBanded() []depthQuestion {
 	return []depthQuestion{
 		{
@@ -337,8 +334,7 @@ func TestHubSystemsAreTheOnesTheRecordedOrdersName(t *testing.T) {
 	}
 }
 
-// bookOrder is one order of a book a test writes itself. A book in a chosen state cannot be
-// recorded on demand; the gate routes these orders depend on are recorded.
+// A book in a chosen state cannot be recorded on demand; the gate routes these orders depend on are recorded.
 type bookOrder struct {
 	buy       bool
 	price     float64
@@ -365,14 +361,11 @@ func jitaBid(price float64, volume int) bookOrder {
 	return bookOrder{buy: true, price: price, volume: volume, minVolume: 1, location: esitest.JitaStation, system: esitest.JitaSystem, reach: rangeStation}
 }
 
-// forgeBook serves the orders as the whole Forge book of every item asked; routeAsks counts
-// the route lookups that go out.
 type forgeBook struct {
 	orders    []bookOrder
 	routeAsks atomic.Int64
-	// routes answers a route lookup the recordings do not hold; nil leaves all to the recordings.
-	routes  func(path string) (any, bool)
-	headers map[string]string
+	routes    func(path string) (any, bool)
+	headers   map[string]string
 }
 
 func (b *forgeBook) session(t *testing.T) *actor {

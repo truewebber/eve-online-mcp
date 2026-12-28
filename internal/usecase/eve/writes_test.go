@@ -26,7 +26,6 @@ const (
 	autocannon      = "200mm AutoCannon I"
 )
 
-// writePreview is the first answer of a write: what it would do, and the token that confirms it.
 type writePreview struct {
 	willDo map[string]any
 	token  string
@@ -43,7 +42,6 @@ func previewOf(t *testing.T, got any, err error) writePreview {
 	return writePreview{willDo: asMap(t, answer[keyWillDo]), token: token}
 }
 
-// wroteOnce fails unless ESI got exactly this one write and the audit log one row saying it went through.
 func wroteOnce(t *testing.T, world *pilotESI, tools pilotTools, want esiWrite, tool, capability string) {
 	t.Helper()
 	if sent := world.written(); len(sent) != 1 || !reflect.DeepEqual(sent[0], want) {
@@ -55,7 +53,6 @@ func wroteOnce(t *testing.T, world *pilotESI, tools pilotTools, want esiWrite, t
 	}
 }
 
-// jsonOf is a JSON document as a client reads it.
 func jsonOf(t *testing.T, document string) any {
 	t.Helper()
 	var read any
@@ -106,7 +103,6 @@ func TestAFittingIsPreviewedByNameThenSavedToESIByTypeID(t *testing.T) {
 	}`)}, write.ToolFittingSave, write.CapFittings)
 }
 
-// refusedUnresolved fails unless the call named these names as unknown and neither ESI nor the audit log saw a write.
 func refusedUnresolved(t *testing.T, world *pilotESI, tools pilotTools, err error, names ...string) {
 	t.Helper()
 	unresolved, named := errors.AsType[UnresolvedError](err)

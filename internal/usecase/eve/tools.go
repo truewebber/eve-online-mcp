@@ -63,8 +63,8 @@ func New(opts Options) (*Tools, error) {
 	}, nil
 }
 
-// actor is one character calling the tools. Its ESI client carries the character's request
-// allowance and error budget, so it is kept for as long as the session is.
+// The ESI client carries the character's request allowance and error budget, so an actor is kept for as long as the
+// session is.
 type actor struct {
 	*session.Session
 

@@ -48,8 +48,6 @@ type pageAnswer struct {
 	err error
 }
 
-// joinPages appends n later pages to the first one. The result is as old as its oldest page
-// and comes from the cache only when every page does.
 func joinPages(first esi.Result, later <-chan pageAnswer, n int) (esi.Result, error) {
 	data := append([]any{}, j.Slice(first.Data)...)
 	oldest := first.AgeSeconds

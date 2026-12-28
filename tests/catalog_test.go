@@ -13,7 +13,6 @@ type documented struct {
 	calls   []esiCall
 }
 
-// readDocumented reads docs/TOOLS.md and docs/ESI.md, and the ESI calls the code makes.
 func readDocumented(t *testing.T) documented {
 	t.Helper()
 	root, err := moduleRoot()
@@ -44,7 +43,6 @@ func readDocumented(t *testing.T) documented {
 	return documented{catalog: cat, esi: esi, calls: calls}
 }
 
-// catalogFindings is where the documents and a running server disagree: tools, instructions, ESI calls.
 func catalogFindings(t *testing.T) []finding {
 	t.Helper()
 	docs := readDocumented(t)

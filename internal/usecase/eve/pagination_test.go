@@ -12,8 +12,6 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
 )
 
-// threeMailsThenOne answers the mail list with three headers, and with one older header after the mail 20.
-// The query of the latest mail list request is kept in lastParams.
 func threeMailsThenOne(t *testing.T, lastParams *map[string]any) *mocks.MockESIClient {
 	t.Helper()
 	client := mocks.NewMockESIClient(gomock.NewController(t))

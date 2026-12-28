@@ -36,7 +36,6 @@ func clientIP(r *http.Request, trustConnectingIP bool) string {
 	return host
 }
 
-// caller is who sent the request, without the Authorization header.
 func (h *API) caller(r *http.Request) map[string]any {
 	return map[string]any{
 		"ip":             clientIP(r, h.trustConnectingIP),
@@ -47,8 +46,6 @@ func (h *API) caller(r *http.Request) map[string]any {
 	}
 }
 
-// logSafe is what a client sent, fit for the log: secrets redacted by field name,
-// long text cut, long lists and deep nesting cut.
 func logSafe(v any, depth int) any {
 	switch value := v.(type) {
 	case string:
@@ -91,7 +88,6 @@ func logSafe(v any, depth int) any {
 	}
 }
 
-// secretField: client_secret, registration_access_token, software_statement and the like.
 // A name that only starts with "token", such as token_endpoint_auth_method, is a setting and is kept.
 func secretField(name string) bool {
 	name = strings.ToLower(name)

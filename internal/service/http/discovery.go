@@ -121,9 +121,7 @@ func (h *API) GetSecurityTxt(w http.ResponseWriter, _ *http.Request) {
 	writeDiscovery(w, textPlain, strings.Join(lines, "\n")+"\n")
 }
 
-// One calendar month from today's UTC midnight. A month that is shorter
-// clamps to its last day: 31 January expires on 28 or 29 February, not
-// on 3 March.
+// Go carries 31 February over into March, so the day is clamped to the last day of a shorter month.
 func securityTxtExpires(now time.Time) time.Time {
 	year, month, day := now.UTC().Date()
 	firstOfNext := time.Date(year, month+1, 1, 0, 0, 0, 0, time.UTC)

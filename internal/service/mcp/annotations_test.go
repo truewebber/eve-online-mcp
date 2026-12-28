@@ -11,7 +11,6 @@ import (
 
 const toolCount = 52
 
-// announced is what tools/list says about one tool beyond its name, description and parameters.
 type announced struct {
 	Title       string
 	ReadOnly    bool
@@ -19,7 +18,6 @@ type announced struct {
 	OpenWorld   bool
 }
 
-// changeWant is one row of the issue's table of tools that change something.
 type changeWant struct {
 	tool        string
 	title       string

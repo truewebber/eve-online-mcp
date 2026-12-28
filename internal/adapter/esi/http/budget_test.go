@@ -95,7 +95,6 @@ func TestErrorBudgetIsolatesCharacters(t *testing.T) {
 	})
 }
 
-// okOnceThenForbidden answers the first request with a body that may be cached for an hour and every later one with 403.
 func okOnceThenForbidden(t *testing.T, hits *int) nhttp.HandlerFunc {
 	t.Helper()
 

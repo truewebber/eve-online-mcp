@@ -139,8 +139,6 @@ func (c *Client) PrepareLogin(scopes []string) (*sso.PreparedLogin, error) {
 	}, nil
 }
 
-// ExchangeCode takes the PKCE verifier from the persisted login_states row,
-// not process memory — any replica can finish the handshake.
 func (c *Client) ExchangeCode(ctx context.Context, code, verifier string) (*sso.CharacterToken, error) {
 	data := url.Values{
 		"grant_type":    {"authorization_code"},
@@ -206,8 +204,7 @@ func (c *Client) ForgetAccess(refreshToken string) {
 	c.access.drop(refreshToken)
 }
 
-// formRequest sends the client credentials once: CCP answers 400 when they are in both the
-// Authorization header and the form.
+// CCP answers 400 when the client credentials are in both the Authorization header and the form.
 func (c *Client) formRequest(ctx context.Context, path string, data url.Values) (*nhttp.Request, error) {
 	if c.opts.ClientSecret != "" {
 		data.Del(formClientID)

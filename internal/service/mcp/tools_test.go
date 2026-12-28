@@ -69,7 +69,6 @@ type refused struct {
 	raw  string
 }
 
-// refusedWith is the answer to a tool call whose ESI read failed with cause.
 func refusedWith(t *testing.T, cause error) refused {
 	t.Helper()
 	esiClient := mocks.NewMockESIClient(gomock.NewController(t))

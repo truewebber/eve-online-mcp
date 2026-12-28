@@ -49,9 +49,6 @@ const (
 	ReasonNoRoute
 )
 
-// ToolError is a tool call that did not answer. Kind and Reason are what the transport may say
-// about it; the cause is for the log. What an adapter said about waiting or a status is
-// copied into this package's types, so the transport reads it without the adapter.
 type ToolError struct {
 	Kind   Kind
 	Reason Reason

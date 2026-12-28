@@ -26,7 +26,6 @@ const (
 	countCodesSQL       = `SELECT count(*) FROM auth_codes`
 )
 
-// parkedFor is an authorization code that waits two minutes for its exchange.
 func parkedFor(characterID int64, code, refresh string) authcode.Code {
 	return authcode.Code{
 		Value: code, CharacterID: characterID, RefreshToken: refresh,
