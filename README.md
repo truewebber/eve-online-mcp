@@ -4,9 +4,11 @@
 
 <p align="center">
   <a href="https://eve-mcp.twb.one"><img src="https://img.shields.io/badge/public-eve--mcp.twb.one-0b1018?style=flat-square&labelColor=05070b&color=e4c56a" alt="Public instance"></a>
+  <a href="https://registry.modelcontextprotocol.io/?q=one.twb.eve-mcp"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fregistry.modelcontextprotocol.io%2Fv0%2Fservers%2Fone.twb.eve-mcp%252Feve-online%2Fversions%2Flatest&query=%24.server.version&prefix=v&label=MCP%20Registry&style=flat-square&labelColor=05070b&color=e4c56a" alt="Latest version in the MCP Registry"></a>
   <img src="https://img.shields.io/badge/tools-52-111827?style=flat-square" alt="52 tools">
   <img src="https://img.shields.io/badge/auth-EVE_SSO-111827?style=flat-square" alt="EVE SSO">
   <img src="https://img.shields.io/badge/Go-1.27.5-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.27.5">
+  <a href="https://mcptry.com/servers/one.twb.eve-mcp/eve-online"><img src="https://mcptry.com/badge/one.twb.eve-mcp/eve-online" alt="mcptry"></a>
 </p>
 
 <p align="center">
