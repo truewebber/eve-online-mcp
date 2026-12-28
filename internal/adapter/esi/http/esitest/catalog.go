@@ -1,6 +1,9 @@
 package esitest
 
-import nhttp "net/http"
+import (
+	nhttp "net/http"
+	"slices"
+)
 
 const (
 	CompatDate = "2026-08-18"
@@ -76,11 +79,22 @@ type Spec struct {
 }
 
 func Catalog() []Spec {
+	specs := slices.Concat(characterSpecs(), universeSpecs(), refusedSpecs(), marketSpecs())
+	for _, bids := range BidSystems() {
+		for _, system := range bids.Systems {
+			specs = append(specs, gateRoute(system, bids.HubSystem))
+		}
+	}
+
+	return specs
+}
+
+func characterSpecs() []Spec {
 	wallet := Path("characters", id(FixtureCharacterID), "wallet")
 	assets := Path("characters", id(FixtureCharacterID), "assets")
 	mail := Path("characters", id(FixtureCharacterID), "mail")
 
-	specs := []Spec{
+	return []Spec{
 		{Method: nhttp.MethodGet, Path: "/status"},
 		{Method: nhttp.MethodGet, Path: Path("characters", id(PublicCharacterID))},
 		{Method: nhttp.MethodGet, Path: wallet, Written: true},
@@ -89,6 +103,11 @@ func Catalog() []Spec {
 		{Method: nhttp.MethodGet, Path: mail, Written: true},
 		{Method: nhttp.MethodGet, Path: Path("characters", id(FixtureCharacterID), "orders"), Written: true},
 		{Method: nhttp.MethodGet, Path: Path("universe", "structures", id(FixtureStructureID)), Written: true},
+	}
+}
+
+func universeSpecs() []Spec {
+	return []Spec{
 		{Method: nhttp.MethodPost, Path: "/universe/names", Body: []int{
 			TritaniumType, JitaSystem,
 			JitaStation, AmarrStation, DodixieStation, RensStation, HekStation, JitaMoon5Station, JitaParagonStation,
@@ -103,8 +122,18 @@ func Catalog() []Spec {
 		}},
 		{Method: nhttp.MethodGet, Path: "/markets/prices"},
 		{Method: nhttp.MethodPost, Path: Path("route", id(JitaSystem), id(AmarrSystem)), Body: map[string]any{"preference": "Shorter"}},
+	}
+}
+
+func refusedSpecs() []Spec {
+	return []Spec{
 		{Method: nhttp.MethodGet, Path: Path("characters", id(errorCharacterID), "wallet"), Status: nhttp.StatusForbidden, Written: true},
 		{Method: nhttp.MethodGet, Path: Path("characters", id(errorCharacterID), "assets"), Status: statusErrorLimited, Written: true},
+	}
+}
+
+func marketSpecs() []Spec {
+	return []Spec{
 		orderBook(ForgeRegion, TritaniumType),
 		orderBook(ForgeRegion, DrakeType),
 		orderBook(ForgeRegion, SpaceshipCommandType),
@@ -122,13 +151,6 @@ func Catalog() []Spec {
 		gateRoute(UrlenSystem, JitaSystem),
 		noGateRoute(TheraSystem, JitaSystem),
 	}
-	for _, bids := range BidSystems() {
-		for _, system := range bids.Systems {
-			specs = append(specs, gateRoute(system, bids.HubSystem))
-		}
-	}
-
-	return specs
 }
 
 // HubBids names the systems away from a hub whose buy orders in the recorded books

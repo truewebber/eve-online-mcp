@@ -79,30 +79,34 @@ func TestCalendarListAttendeesOneGetPerEvent(t *testing.T) {
 	}
 }
 
-func TestMailComposePostsNewmailNotMail(t *testing.T) {
-	t.Parallel()
-	ctrl := gomock.NewController(t)
-	client := mocks.NewMockESIClient(ctrl)
-	var newmail any
+// newmailClient resolves the recipient's name and keeps the body of the one request that opens the New Mail window.
+func newmailClient(t *testing.T, newmail *any) *mocks.MockESIClient {
+	t.Helper()
+	client := mocks.NewMockESIClient(gomock.NewController(t))
 	client.EXPECT().Post(gomock.Any(), esi.Path("/universe/ids"), gomock.Any(), gomock.Any(), gomock.Any()).Return(map[string]any{
 		fCharacters: []any{map[string]any{"id": 243070982, fName: testRecipient}},
 	}, nil).AnyTimes()
 	client.EXPECT().Post(gomock.Any(), esi.Path("/ui/openwindow/newmail"), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, _ esi.Route, _ *int, _ map[string]any, body any) (any, error) {
-			newmail = body
+			*newmail = body
 
 			return true, nil
 		},
 	)
-	writing := writingSession(t, client, false)
-	a, confs := writing.actor, writing.confirms
+
+	return client
+}
+
+// previewedCompose asks to compose a mail and expects its confirm token to be read and deleted once.
+func previewedCompose(t *testing.T, writing writingActor) string {
+	t.Helper()
 	var stored confirm.Confirm
-	confs.EXPECT().Put(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, c confirm.Confirm) error {
+	writing.confirms.EXPECT().Put(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, c confirm.Confirm) error {
 		stored = c
 
 		return nil
 	})
-	preview, err := eveMailCompose(t.Context(), a, MailComposeIn{
+	preview, err := eveMailCompose(t.Context(), writing.actor, MailComposeIn{
 		To: []string{testRecipient}, Subject: "hi", Body: "there",
 	})
 	if err != nil {
@@ -112,8 +116,18 @@ func TestMailComposePostsNewmailNotMail(t *testing.T) {
 	if token == "" {
 		t.Fatalf("no token: %+v", preview)
 	}
-	confs.EXPECT().Get(gomock.Any(), token).Return(&stored, nil)
-	confs.EXPECT().Delete(gomock.Any(), token).Return(nil)
+	writing.confirms.EXPECT().Get(gomock.Any(), token).Return(&stored, nil)
+	writing.confirms.EXPECT().Delete(gomock.Any(), token).Return(nil)
+
+	return token
+}
+
+func TestMailComposePostsNewmailNotMail(t *testing.T) {
+	t.Parallel()
+	var newmail any
+	writing := writingSession(t, newmailClient(t, &newmail), false)
+	a := writing.actor
+	token := previewedCompose(t, writing)
 	muts := writing.mutations
 	muts.EXPECT().Append(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, m mutation.Mutation) error {
 		if m.Tool != "eve_mail_compose" || m.Capability != "openwindow" {

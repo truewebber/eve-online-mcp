@@ -19,11 +19,8 @@ func eveSocialKillmails(ctx context.Context, a *actor, in SocialKillmailsIn) (an
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-killmails.read_killmails.v1", fKillmails)
 	if err != nil {
-		return nil, wrap("eveSocialKillmails", err)
-	}
-	if err := a.RequireScope(token, "esi-killmails.read_killmails.v1", fKillmails); err != nil {
 		return nil, wrap("eveSocialKillmails", err)
 	}
 
@@ -119,7 +116,7 @@ func fetchKillmailBodies(ctx context.Context, a *actor, refs []map[string]any) k
 	return killmailFetch{kills: kills, failed: failed}
 }
 
-func buildKillmailRows(ctx context.Context, a *actor, kills []map[string]any, characterID, corpID int) (killmailSummary, error) {
+func killmailIDs(kills []map[string]any) []int {
 	idSet := map[int]struct{}{}
 	for _, kill := range kills {
 		victim := j.Map(kill["victim"])
@@ -132,7 +129,12 @@ func buildKillmailRows(ctx context.Context, a *actor, kills []map[string]any, ch
 			idSet[j.Int(kill["solar_system_id"])] = struct{}{}
 		}
 	}
-	names, err := a.Resolver.Names(ctx, setToList(idSet), nil)
+
+	return setToList(idSet)
+}
+
+func buildKillmailRows(ctx context.Context, a *actor, kills []map[string]any, characterID, corpID int) (killmailSummary, error) {
+	names, err := a.Resolver.Names(ctx, killmailIDs(kills), nil)
 	if err != nil {
 		return killmailSummary{}, wrap("buildKillmailRows", err)
 	}

@@ -26,11 +26,8 @@ func eveCharacterSkills(ctx context.Context, a *actor, in CharacterSkillsIn) (an
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-skills.read_skills.v1", esiSkills)
 	if err != nil {
-		return nil, wrap("eveCharacterSkills", err)
-	}
-	if err := a.RequireScope(token, "esi-skills.read_skills.v1", esiSkills); err != nil {
 		return nil, wrap("eveCharacterSkills", err)
 	}
 	cid := token.CharacterID
@@ -40,14 +37,28 @@ func eveCharacterSkills(ctx context.Context, a *actor, in CharacterSkillsIn) (an
 	}
 	payload := j.Map(result.Data)
 	skills := j.Maps(payload[esiSkills])
-	var ids []int
-	for _, s := range skills {
-		ids = append(ids, j.Int(s["skill_id"]))
-	}
-	names, err := a.Resolver.Names(ctx, ids, nil)
+	names, err := a.Resolver.Names(ctx, skillIDsOf(skills), nil)
 	if err != nil {
 		return nil, wrap("eveCharacterSkills", err)
 	}
+	out := characterSkillsAnswer(in, skills, names)
+	out[fCharacter], out[fDataAge] = token.CharacterName, result.StaleNote()
+	out["total_sp"], out["unallocated_sp"] = payload["total_sp"], payload["unallocated_sp"]
+	applySkillSubscription(out, payload)
+
+	return out, nil
+}
+
+func skillIDsOf(entries []map[string]any) []int {
+	ids := make([]int, 0, len(entries))
+	for _, entry := range entries {
+		ids = append(ids, j.Int(entry["skill_id"]))
+	}
+
+	return ids
+}
+
+func characterSkillsAnswer(in CharacterSkillsIn, skills []map[string]any, names map[int]string) map[string]any {
 	view := filterCharacterSkills(skills, names, in.Search, boolDef(in.TrainedOnly, true))
 	sort.Slice(view.rows, func(i, k int) bool { return j.Str(view.rows[i][fSkill]) < j.Str(view.rows[k][fSkill]) })
 	paged := applyLimit(view.rows, limitOr(in.Limit, limitMedium), "Narrow with `search`, or raise `limit`.")
@@ -58,17 +69,14 @@ func eveCharacterSkills(ctx context.Context, a *actor, in CharacterSkillsIn) (an
 		}
 	}
 	out := merge(map[string]any{
-		fCharacter: token.CharacterName, "total_sp": payload["total_sp"],
-		"unallocated_sp": payload["unallocated_sp"], "skills_known": len(skills),
-		"at_level_5": at5, "matching": len(view.rows), fDataAge: result.StaleNote(),
+		"skills_known": len(skills), "at_level_5": at5, "matching": len(view.rows),
 		esiSkills: project(paged.Rows, []string{fSkill, "level"}, concise(in.ResponseFormat)),
 	}, paged.fields)
-	applySkillSubscription(out, payload)
 	if view.capped > 0 {
 		out["alpha_clone_warning"] = fmt.Sprintf("%d skills have active_level below trained level — this account looks like it is on an Alpha clone, so trained levels are capped.", view.capped)
 	}
 
-	return out, nil
+	return out
 }
 
 type characterSkillsView struct {
@@ -114,11 +122,8 @@ func keepCharacterSkill(name string, level int, needle string, trainedOnly bool)
 }
 
 func eveCharacterSkillQueue(ctx context.Context, a *actor, _ NoArgs) (any, error) {
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-skills.read_skillqueue.v1", "the skill queue")
 	if err != nil {
-		return nil, wrap("eveCharacterSkillQueue", err)
-	}
-	if err := a.RequireScope(token, "esi-skills.read_skillqueue.v1", "the skill queue"); err != nil {
 		return nil, wrap("eveCharacterSkillQueue", err)
 	}
 	cid := token.CharacterID
@@ -137,28 +142,29 @@ func eveCharacterSkillQueue(ctx context.Context, a *actor, _ NoArgs) (any, error
 
 		return out, nil
 	}
-	var ids []int
-	for _, e := range entries {
-		ids = append(ids, j.Int(e["skill_id"]))
-	}
-	names, err := a.Resolver.Names(ctx, ids, nil)
+	names, err := a.Resolver.Names(ctx, skillIDsOf(entries), nil)
 	if err != nil {
 		return nil, wrap("eveCharacterSkillQueue", err)
 	}
-	now := time.Now().UTC()
+
+	return merge(out, skillQueueAnswer(entries, names, time.Now().UTC())), nil
+}
+
+func skillQueueAnswer(entries []map[string]any, names map[int]string, now time.Time) map[string]any {
 	sort.Slice(entries, func(i, k int) bool { return j.Int(entries[i]["queue_position"]) < j.Int(entries[k]["queue_position"]) })
 	rows := formatSkillQueue(entries, names, now)
 	emptyIn := vUnknown
 	if last := parseTime(j.Str(rows[len(rows)-1]["finish_date"])); last != nil {
 		emptyIn = humanDelta(last.Sub(now))
 	}
-	out["queued_skills"] = len(rows)
-	out["training_now"] = strings.TrimSpace(j.Str(rows[0][fSkill]) + " " + j.Str(rows[0]["to_level"]))
-	out["queue_empty_in"] = emptyIn
-	out["queue_ends"] = rows[len(rows)-1]["finish_date"]
-	out[fQueue] = rows
 
-	return out, nil
+	return map[string]any{
+		"queued_skills":  len(rows),
+		"training_now":   strings.TrimSpace(j.Str(rows[0][fSkill]) + " " + j.Str(rows[0]["to_level"])),
+		"queue_empty_in": emptyIn,
+		"queue_ends":     rows[len(rows)-1]["finish_date"],
+		fQueue:           rows,
+	}
 }
 
 type skillLevels struct {
@@ -237,11 +243,8 @@ func formatSkillQueue(entries []map[string]any, names map[int]string, now time.T
 }
 
 func eveCharacterClones(ctx context.Context, a *actor, _ NoArgs) (any, error) {
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-clones.read_clones.v1", "clones")
 	if err != nil {
-		return nil, wrap("eveCharacterClones", err)
-	}
-	if err := a.RequireScope(token, "esi-clones.read_clones.v1", "clones"); err != nil {
 		return nil, wrap("eveCharacterClones", err)
 	}
 	if err := a.RequireScope(token, "esi-clones.read_implants.v1", "the active clone's implants"); err != nil {
@@ -324,11 +327,8 @@ func formatJumpClones(jump []map[string]any, names map[int]string) []map[string]
 }
 
 func eveCharacterStandings(ctx context.Context, a *actor, in CharacterStandingsIn) (any, error) {
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-characters.read_standings.v1", "standings")
 	if err != nil {
-		return nil, wrap("eveCharacterStandings", err)
-	}
-	if err := a.RequireScope(token, "esi-characters.read_standings.v1", "standings"); err != nil {
 		return nil, wrap("eveCharacterStandings", err)
 	}
 	cid := token.CharacterID

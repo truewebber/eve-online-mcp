@@ -169,10 +169,8 @@ type hubSearch struct {
 	notAHub bool
 }
 
-func TestSearchListsTheHubStationFirstAmongStations(t *testing.T) {
-	t.Parallel()
-	strict := true
-	for _, c := range []hubSearch{
+func hubSearches() []hubSearch {
+	return []hubSearch{
 		{
 			name:     "ESI found the hub among others on a shorter prefix: it leads and is not listed twice",
 			in:       UniverseSearchIn{Query: shortJita44},
@@ -190,7 +188,7 @@ func TestSearchListsTheHubStationFirstAmongStations(t *testing.T) {
 		},
 		{
 			name:     "strict: ESI knows nothing by that name, the hub is the only station",
-			in:       UniverseSearchIn{Query: shortJita44, Strict: &strict},
+			in:       UniverseSearchIn{Query: shortJita44, Strict: new(true)},
 			stations: []int{esitest.JitaStation}, total: 1,
 		},
 		{
@@ -208,7 +206,12 @@ func TestSearchListsTheHubStationFirstAmongStations(t *testing.T) {
 			in:       UniverseSearchIn{Query: "Jita"},
 			stations: []int{esitest.JitaParagonStation, esitest.JitaStation, esitest.JitaMoon5Station}, total: 3, notAHub: true,
 		},
-	} {
+	}
+}
+
+func TestSearchListsTheHubStationFirstAmongStations(t *testing.T) {
+	t.Parallel()
+	for _, c := range hubSearches() {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			got, err := eveUniverseSearch(t.Context(), searchSession(t), c.in)

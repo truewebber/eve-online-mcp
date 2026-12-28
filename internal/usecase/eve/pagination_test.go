@@ -12,17 +12,17 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
 )
 
-func TestMailListCursorRoundTrip(t *testing.T) {
-	t.Parallel()
-	ctrl := gomock.NewController(t)
-	client := mocks.NewMockESIClient(ctrl)
-	var lastParams map[string]any
+// threeMailsThenOne answers the mail list with three headers, and with one older header after the mail 20.
+// The query of the latest mail list request is kept in lastParams.
+func threeMailsThenOne(t *testing.T, lastParams *map[string]any) *mocks.MockESIClient {
+	t.Helper()
+	client := mocks.NewMockESIClient(gomock.NewController(t))
 	client.EXPECT().Get(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, path esi.Route, _ *int, params map[string]any, _ *float64) (esi.Result, error) {
 			if !strings.HasSuffix(path.String(), "/mail") {
 				return esi.Result{Data: []any{}}, nil
 			}
-			lastParams = params
+			*lastParams = params
 			if j.Int(params[fLastMailID]) == 20 {
 				return esi.Result{Data: []any{mailHeader(10, "old", "2026-01-01T00:00:00Z")}}, nil
 			}
@@ -35,7 +35,14 @@ func TestMailListCursorRoundTrip(t *testing.T) {
 		},
 	).AnyTimes()
 	client.EXPECT().Post(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, errWanted).AnyTimes()
-	a := toolSession(t, client, false)
+
+	return client
+}
+
+func TestMailListCursorRoundTrip(t *testing.T) {
+	t.Parallel()
+	var lastParams map[string]any
+	a := toolSession(t, threeMailsThenOne(t, &lastParams), false)
 	first, err := eveMailList(t.Context(), a, MailListIn{Limit: 2})
 	if err != nil {
 		t.Fatal(err)

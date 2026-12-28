@@ -85,14 +85,7 @@ func eveFittingDelete(ctx context.Context, a *actor, in FittingDeleteIn) (any, e
 	if err != nil {
 		return nil, wrap("eveFittingDelete", err)
 	}
-	var match map[string]any
-	for _, f := range j.Maps(existing.Data) {
-		if j.Int(f[fFittingID]) == in.FittingID {
-			match = f
-
-			break
-		}
-	}
+	match := fittingWithID(j.Maps(existing.Data), in.FittingID)
 	if match == nil {
 		return nil, FittingNotFoundError{FittingID: in.FittingID}
 	}
@@ -120,6 +113,16 @@ func eveFittingDelete(ctx context.Context, a *actor, in FittingDeleteIn) (any, e
 	return map[string]any{fStatus: vDone, "deleted": match[fName]}, nil
 }
 
+func fittingWithID(fittings []map[string]any, fittingID int) map[string]any {
+	for _, f := range fittings {
+		if j.Int(f[fFittingID]) == fittingID {
+			return f
+		}
+	}
+
+	return nil
+}
+
 func resolveFittingModules(ctx context.Context, a *actor, ship string, modules []fittingModule) (fittingResolved, error) {
 	wanted := make([]string, 0, 1+len(modules))
 	wanted = append(wanted, ship)
@@ -140,9 +143,19 @@ func resolveFittingModules(ctx context.Context, a *actor, ship string, modules [
 	if shipID == 0 {
 		return fittingResolved{}, UnresolvedError{Names: []string{ship}}
 	}
-	var items []map[string]any
+	fitted, unknown := fittedModules(modules, byName)
+	if len(unknown) > 0 {
+		return fittingResolved{}, UnresolvedError{Names: unknown}
+	}
+	fitted.shipID = shipID
+
+	return fitted, nil
+}
+
+// fittedModules turns the named modules into ESI items; a module with no quantity is one, with no flag sits in the cargo.
+func fittedModules(modules []fittingModule, byName map[string]int) (fittingResolved, []string) {
+	var fitted fittingResolved
 	var unknown []string
-	var previewMods []string
 	for _, m := range modules {
 		name := strings.TrimSpace(m.Name)
 		tid := byName[strings.ToLower(name)]
@@ -159,12 +172,9 @@ func resolveFittingModules(ctx context.Context, a *actor, ship string, modules [
 		if flag == "" {
 			flag = "Cargo"
 		}
-		items = append(items, map[string]any{fTypeID: tid, "flag": flag, fQuantity: qty})
-		previewMods = append(previewMods, fmt.Sprintf("%s x%d [%s]", name, qty, flag))
-	}
-	if len(unknown) > 0 {
-		return fittingResolved{}, UnresolvedError{Names: unknown}
+		fitted.items = append(fitted.items, map[string]any{fTypeID: tid, "flag": flag, fQuantity: qty})
+		fitted.previewMods = append(fitted.previewMods, fmt.Sprintf("%s x%d [%s]", name, qty, flag))
 	}
 
-	return fittingResolved{shipID: shipID, items: items, previewMods: previewMods}, nil
+	return fitted, unknown
 }

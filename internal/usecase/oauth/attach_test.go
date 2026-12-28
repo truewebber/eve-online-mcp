@@ -104,6 +104,23 @@ func testSSO(t *testing.T) sso.Client {
 	return m
 }
 
+func seedJaneDoe(t *testing.T, db *postgres.DB, characterID int64) {
+	t.Helper()
+	if err := characters(t, db).Upsert(t.Context(), character.Character{ID: characterID, Name: janeDoe, OwnerHash: "h"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// signInMCP finishes a sign-in of the character whose grant at CCP carries the refresh token.
+func signInMCP(t *testing.T, s *Server, characterID int64, refreshToken string) {
+	t.Helper()
+	if err := s.finishMCP(t.Context(), signedIn(&loginstate.Login{
+		MCPClientID: "c", RedirectURI: redirect,
+	}, grantedToken(int(characterID), altName, refreshToken, "h"))); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func testServer(t *testing.T, db *postgres.DB) *Server {
 	t.Helper()
 
@@ -238,11 +255,7 @@ func TestLogoutSoftDeleteThenRelogin(t *testing.T) {
 	ctx := context.Background()
 	const charID int64 = 99
 	s := testServer(t, db)
-	if err := s.finishMCP(ctx, signedIn(&loginstate.Login{
-		MCPClientID: "c", RedirectURI: redirect,
-	}, grantedToken(int(charID), altName, "rt-1", "h"))); err != nil {
-		t.Fatal(err)
-	}
+	signInMCP(t, s, charID, "rt-1")
 	if err := characters(t, db).Delete(ctx, charID); err != nil {
 		t.Fatal(err)
 	}
@@ -250,11 +263,7 @@ func TestLogoutSoftDeleteThenRelogin(t *testing.T) {
 	if err != nil || row.Live() {
 		t.Fatalf("want soft-deleted, got %+v %v", row, err)
 	}
-	if err := s.finishMCP(ctx, signedIn(&loginstate.Login{
-		MCPClientID: "c", RedirectURI: redirect,
-	}, grantedToken(int(charID), altName, "rt-2", "h"))); err != nil {
-		t.Fatal(err)
-	}
+	signInMCP(t, s, charID, "rt-2")
 	row, err = characters(t, db).Get(ctx, charID)
 	if err != nil || !row.Live() {
 		t.Fatalf("want revived, got %+v %v", row, err)

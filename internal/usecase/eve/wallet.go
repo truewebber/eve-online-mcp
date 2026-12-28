@@ -3,6 +3,7 @@ package eve
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 
@@ -26,49 +27,39 @@ func walletHistory(ctx context.Context, a *actor, in WalletHistoryIn) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-wallet.read_character_wallet.v1", "wallet history")
 	if err != nil {
-		return nil, wrap("walletHistory", err)
-	}
-	if err := a.RequireScope(token, "esi-wallet.read_character_wallet.v1", "wallet history"); err != nil {
 		return nil, wrap("walletHistory", err)
 	}
 	cid := token.CharacterID
 	out := map[string]any{fCharacter: token.CharacterName, fPeriod: "last ~30 days (ESI retention limit)"}
-	if kind == fJournal || kind == vBoth {
-		sec, err := journalSection(ctx, a, journalQuery{
-			cid: cid, refType: in.RefType, offset: in.Offset,
-			limit: limitOr(in.Limit, limitDefault), conciseMode: concise(in.ResponseFormat),
-		})
+	limit, conciseMode := limitOr(in.Limit, limitDefault), concise(in.ResponseFormat)
+	var journal, trades map[string]any
+	if kind != fTransactions {
+		journal, err = journalSection(ctx, a, journalQuery{cid: cid, refType: in.RefType, offset: in.Offset, limit: limit, conciseMode: conciseMode})
 		if err != nil {
 			return nil, err
 		}
-		out["journal_section"] = sec
 	}
-	if kind == fTransactions || kind == vBoth {
-		sec, err := transactionSection(ctx, a, txQuery{
+	if kind != fJournal {
+		trades, err = transactionSection(ctx, a, txQuery{
 			path: esiPath("characters", esiID(cid), "wallet", "transactions"), cid: cid,
-			offset: in.Offset, limit: limitOr(in.Limit, limitDefault), conciseMode: concise(in.ResponseFormat),
+			offset: in.Offset, limit: limit, conciseMode: conciseMode,
 		})
 		if err != nil {
 			return nil, err
 		}
-		out["transactions_section"] = sec
 	}
-	if kind == fJournal {
-		sec := j.Map(out["journal_section"])
-		delete(out, "journal_section")
+	switch kind {
+	case fJournal:
+		return merge(out, journal), nil
+	case fTransactions:
+		return merge(out, trades), nil
+	default:
+		out["journal_section"], out["transactions_section"] = journal, trades
 
-		return merge(out, sec), nil
+		return out, nil
 	}
-	if kind == fTransactions {
-		sec := j.Map(out["transactions_section"])
-		delete(out, "transactions_section")
-
-		return merge(out, sec), nil
-	}
-
-	return out, nil
 }
 
 type journalQuery struct {
@@ -187,6 +178,12 @@ func tallyJournal(entries []map[string]any) journalTally {
 		}
 		b.n++
 	}
+
+	return journalTally{totals: totals, cats: journalCategories(totals)}
+}
+
+// journalCategories lists the categories that moved the most ISK either way, journalCategoryCap at most.
+func journalCategories(totals map[string]*journalTot) []map[string]any {
 	var byCat []map[string]any
 	for name, b := range totals {
 		byCat = append(byCat, map[string]any{
@@ -195,21 +192,13 @@ func tallyJournal(entries []map[string]any) journalTally {
 		})
 	}
 	sort.Slice(byCat, func(i, k int) bool {
-		ai, ak := j.Float(byCat[i]["net_isk"]), j.Float(byCat[k]["net_isk"])
-		if ai < 0 {
-			ai = -ai
-		}
-		if ak < 0 {
-			ak = -ak
-		}
-
-		return ai > ak
+		return math.Abs(j.Float(byCat[i]["net_isk"])) > math.Abs(j.Float(byCat[k]["net_isk"]))
 	})
 	if len(byCat) > journalCategoryCap {
-		byCat = byCat[:15]
+		byCat = byCat[:journalCategoryCap]
 	}
 
-	return journalTally{totals: totals, cats: byCat}
+	return byCat
 }
 
 func journalRows(entries []map[string]any) []map[string]any {
@@ -256,46 +245,45 @@ type txSummary struct {
 	conciseMode   bool
 }
 
+type tradeList struct {
+	rows         []map[string]any
+	bought, sold float64
+}
+
+// tradeRows lists the trades newest first and sums what was bought and what was sold.
+func tradeRows(entries []map[string]any, typeNames, placeNames map[int]string) tradeList {
+	sort.Slice(entries, func(i, k int) bool { return j.Str(entries[i][fDate]) > j.Str(entries[k][fDate]) })
+	trades := tradeList{rows: make([]map[string]any, 0, len(entries))}
+	for _, t := range entries {
+		total := j.Float(t["unit_price"]) * j.Float(t[fQuantity])
+		side := "sell"
+		if j.Bool(t["is_buy"]) {
+			side = "buy"
+			trades.bought += total
+		} else {
+			trades.sold += total
+		}
+		trades.rows = append(trades.rows, map[string]any{
+			fDate: t[fDate], fSide: side, fItem: typeNames[j.Int(t[fTypeID])],
+			fQuantity: t[fQuantity], fTotal: isk(total),
+			"unit_price": isk(t["unit_price"]), fLocation: nameOr(placeNames, j.Int(t["location_id"])),
+		})
+	}
+
+	return trades
+}
+
 func summarizeTransactions(ctx context.Context, a *actor, in txSummary) (map[string]any, error) {
 	entries := j.Maps(in.data)
 	if len(entries) == 0 {
 		return map[string]any{fTransactions: []any{}, fNote: "No market trades in the retained window.", fDataAge: in.stale}, nil
 	}
-	typeSet, placeSet := map[int]struct{}{}, map[int]struct{}{}
-	for _, t := range entries {
-		typeSet[j.Int(t[fTypeID])] = struct{}{}
-		placeSet[j.Int(t["location_id"])] = struct{}{}
-	}
-	typeNames, err := a.Resolver.Names(ctx, setToList(typeSet), nil)
+	named, err := typeAndPlaceNames(ctx, a, entries, in.cid)
 	if err != nil {
 		return nil, wrap("summarizeTransactions", err)
 	}
-	placeNames, err := a.Resolver.Names(ctx, setToList(placeSet), &in.cid)
-	if err != nil {
-		return nil, wrap("summarizeTransactions", err)
-	}
-	var bought, sold float64
-	for _, t := range entries {
-		total := j.Float(t["unit_price"]) * j.Float(t[fQuantity])
-		if j.Bool(t["is_buy"]) {
-			bought += total
-		} else {
-			sold += total
-		}
-	}
-	sort.Slice(entries, func(i, k int) bool { return j.Str(entries[i][fDate]) > j.Str(entries[k][fDate]) })
-	var rows []map[string]any
-	for _, t := range entries {
-		side := "sell"
-		if j.Bool(t["is_buy"]) {
-			side = "buy"
-		}
-		rows = append(rows, map[string]any{
-			fDate: t[fDate], fSide: side, fItem: typeNames[j.Int(t[fTypeID])],
-			fQuantity: t[fQuantity], fTotal: isk(j.Float(t["unit_price"]) * j.Float(t[fQuantity])),
-			"unit_price": isk(t["unit_price"]), fLocation: nameOr(placeNames, j.Int(t["location_id"])),
-		})
-	}
+	trades := tradeRows(entries, named.types, named.places)
+	rows, bought, sold := trades.rows, trades.bought, trades.sold
 	paged := pageByOffset(rows, in.offset, in.limit, "")
 	out := merge(map[string]any{
 		"total_bought": isk(bought), "total_sold": isk(sold), "gross_margin": isk(sold - bought),

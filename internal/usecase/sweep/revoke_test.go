@@ -108,18 +108,21 @@ func (a runnerAtCCP) code(t *testing.T, value string, expiresIn time.Duration) {
 	}
 }
 
-func TestTheSweepsRevokeAtCCPOnlyWhenNoSignInOfTheCharacterIsLeft(t *testing.T) { //nolint:tparallel // subtests share the parent's store lock
-	t.Parallel()
-	const (
-		parked    = 2 * time.Minute
-		abandoned = -time.Minute
-	)
-	for _, tc := range []struct {
-		name       string
-		seed       func(*testing.T, runnerAtCCP)
-		requests   int
-		grantsLeft int
-	}{
+// When a code expires: a parked one is still waiting for its exchange, an abandoned one is past it.
+const (
+	parked    = 2 * time.Minute
+	abandoned = -time.Minute
+)
+
+type sweptSignIns struct {
+	name       string
+	seed       func(*testing.T, runnerAtCCP)
+	requests   int
+	grantsLeft int
+}
+
+func signInsToSweep() []sweptSignIns {
+	return []sweptSignIns{
 		{name: "an expired session and nothing else", requests: 1, grantsLeft: 0, seed: func(t *testing.T, a runnerAtCCP) {
 			t.Helper()
 			a.session(t, true)
@@ -148,7 +151,12 @@ func TestTheSweepsRevokeAtCCPOnlyWhenNoSignInOfTheCharacterIsLeft(t *testing.T) 
 			a.code(t, "abandoned", abandoned)
 			a.code(t, "parked", parked)
 		}},
-	} {
+	}
+}
+
+func TestTheSweepsRevokeAtCCPOnlyWhenNoSignInOfTheCharacterIsLeft(t *testing.T) { //nolint:tparallel // subtests share the parent's store lock
+	t.Parallel()
+	for _, tc := range signInsToSweep() {
 		t.Run(tc.name, func(t *testing.T) {
 			a := openRunnerAtCCP(t)
 			tc.seed(t, a)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	jackpgx "github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/truewebber/eve-online-mcp/internal/domain/mutation"
@@ -93,19 +94,7 @@ func (r *Repo) CountMailCap(ctx context.Context, characterID int64) (int, error)
 
 func (r *Repo) HoldMailCap(ctx context.Context, characterID int64) (*mutation.Hold, error) {
 	if postgres.Tx(ctx) != nil {
-		n, err := r.CountMailCap(ctx, characterID)
-		if err != nil {
-			return nil, err
-		}
-
-		hold, herr := mutation.NewHold(n, func(fn func(context.Context) error) error {
-			return fn(ctx)
-		}, func(error) error { return nil })
-		if herr != nil {
-			return nil, wrap("HoldMailCap", herr)
-		}
-
-		return hold, nil
+		return r.holdInCallerTx(ctx, characterID)
 	}
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -120,12 +109,38 @@ func (r *Repo) HoldMailCap(ctx context.Context, characterID int64) (*mutation.Ho
 
 		return nil, err
 	}
+	hold, herr := mutation.NewHold(n, func(fn func(context.Context) error) error {
+		return fn(holdCtx)
+	}, endHoldTx(holdCtx, tx))
+	if herr != nil {
+		return nil, wrap("HoldMailCap", herr)
+	}
+
+	return hold, nil
+}
+
+// holdInCallerTx counts inside the transaction the caller already runs; that transaction ends the hold.
+func (r *Repo) holdInCallerTx(ctx context.Context, characterID int64) (*mutation.Hold, error) {
+	n, err := r.CountMailCap(ctx, characterID)
+	if err != nil {
+		return nil, err
+	}
+	hold, herr := mutation.NewHold(n, func(fn func(context.Context) error) error {
+		return fn(ctx)
+	}, func(error) error { return nil })
+	if herr != nil {
+		return nil, wrap("HoldMailCap", herr)
+	}
+
+	return hold, nil
+}
+
+// endHoldTx ends the hold's transaction once: rolled back after a failed write, committed otherwise.
+func endHoldTx(holdCtx context.Context, tx jackpgx.Tx) func(error) error {
 	var once sync.Once
 	var endErr error
 
-	hold, herr := mutation.NewHold(n, func(fn func(context.Context) error) error {
-		return fn(holdCtx)
-	}, func(execErr error) error {
+	return func(execErr error) error {
 		once.Do(func() {
 			if execErr != nil {
 				endErr = tx.Rollback(holdCtx)
@@ -139,12 +154,7 @@ func (r *Repo) HoldMailCap(ctx context.Context, characterID int64) (*mutation.Ho
 		})
 
 		return wrap("HoldMailCap", endErr)
-	})
-	if herr != nil {
-		return nil, wrap("HoldMailCap", herr)
 	}
-
-	return hold, nil
 }
 
 func (r *Repo) withMailCap(ctx context.Context, characterID int64, fn func(context.Context) error) error {

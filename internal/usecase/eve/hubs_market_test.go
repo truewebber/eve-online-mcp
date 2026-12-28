@@ -2,6 +2,7 @@ package eve
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -32,6 +33,10 @@ func amarrBidsBeyond() outside { return outside{units: 2_850_375_964, next: 2.51
 // read from the recordings: at a hub, the sell orders whose location_id is the hub station
 // and the buy orders that reach it.
 func marketQuestionsAtHubs() []marketQuestion {
+	return slices.Concat(amarrAndJitaQuestions(), smallerHubQuestions(), domainRegionQuestions(), delveRegionQuestions())
+}
+
+func amarrAndJitaQuestions() []marketQuestion {
 	return []marketQuestion{
 		{
 			// Elsewhere in Domain 2.99 is asked and 3.15 is bid: the ask is at another station,
@@ -53,6 +58,11 @@ func marketQuestionsAtHubs() []marketQuestion {
 			sell: 3.92, buy: 3.77, sellVolume: 10_310_235_054, buyVolume: 5_999_804_150, spread: 3.83,
 			sellBeyond: outside{units: 3_114_299_407, next: 4.32}, buyBeyond: outside{units: 4_513_991_348, next: 3.39},
 		},
+	}
+}
+
+func smallerHubQuestions() []marketQuestion {
+	return []marketQuestion{
 		{
 			// The region's cheapest ask is 3.00; at the station it is 3.49. The station's best
 			// bid is 2.90; a structure one jump away bids 3.02 with range 1. One ask of 16.7M
@@ -76,6 +86,11 @@ func marketQuestionsAtHubs() []marketQuestion {
 			sell: 3.63, buy: 2.57, sellVolume: 670_255_169, buyVolume: 828_331_462, spread: 29.2,
 			sellBeyond: outside{units: 100_000_000, next: 4.49}, buyBeyond: outside{units: 755_438_022, next: 2.22},
 		},
+	}
+}
+
+func domainRegionQuestions() []marketQuestion {
+	return []marketQuestion{
 		{
 			name: "a region with a hub, and nothing else said: the hub is priced",
 			item: itemTritanium, region: regionDomain, pricedAt: pricedAtAmarr,
@@ -102,6 +117,11 @@ func marketQuestionsAtHubs() []marketQuestion {
 			sell: 3.26, buy: 3.11, sellVolume: 778_169_736, buyVolume: 789_176_152, spread: 4.6,
 			sellBeyond: amarrAsksBeyond(), buyBeyond: amarrBidsBeyond(),
 		},
+	}
+}
+
+func delveRegionQuestions() []marketQuestion {
+	return []marketQuestion{
 		{
 			// Nine buy orders in Delve's NPC stations and nobody selling. One of them bids 5.00;
 			// the others start at 3.86.

@@ -28,11 +28,8 @@ func eveIndustryJobs(ctx context.Context, a *actor, in IndustryJobsIn) (any, err
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-industry.read_character_jobs.v1", "industry jobs")
 	if err != nil {
-		return nil, wrap("eveIndustryJobs", err)
-	}
-	if err := a.RequireScope(token, "esi-industry.read_character_jobs.v1", "industry jobs"); err != nil {
 		return nil, wrap("eveIndustryJobs", err)
 	}
 	cid := token.CharacterID
@@ -48,11 +45,8 @@ func eveIndustryJobs(ctx context.Context, a *actor, in IndustryJobsIn) (any, err
 }
 
 func eveIndustryPlanets(ctx context.Context, a *actor, in IndustryPlanetsIn) (any, error) {
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-planets.manage_planets.v1", "planetary colonies")
 	if err != nil {
-		return nil, wrap("eveIndustryPlanets", err)
-	}
-	if err := a.RequireScope(token, "esi-planets.manage_planets.v1", "planetary colonies"); err != nil {
 		return nil, wrap("eveIndustryPlanets", err)
 	}
 	cid := token.CharacterID
@@ -64,22 +58,9 @@ func eveIndustryPlanets(ctx context.Context, a *actor, in IndustryPlanetsIn) (an
 	if len(colonies) == 0 {
 		return map[string]any{fCharacter: token.CharacterName, "colonies": []any{}, fNote: "No PI colonies.", fDataAge: result.StaleNote()}, nil
 	}
-	idSet := map[int]struct{}{}
-	for _, c := range colonies {
-		idSet[j.Int(c["planet_id"])] = struct{}{}
-		idSet[j.Int(c["solar_system_id"])] = struct{}{}
-	}
-	names, err := a.Resolver.Names(ctx, setToList(idSet), nil)
+	rows, err := colonyRows(ctx, a, colonies)
 	if err != nil {
 		return nil, wrap("eveIndustryPlanets", err)
-	}
-	var rows []map[string]any
-	for _, c := range colonies {
-		rows = append(rows, map[string]any{
-			"planet": names[j.Int(c["planet_id"])], fSystem: names[j.Int(c["solar_system_id"])],
-			fType: c["planet_type"], "upgrade_level": c["upgrade_level"],
-			"pins": c["num_pins"], "planet_id": c["planet_id"],
-		})
 	}
 	ages := []float64{result.AgeSeconds}
 	if boolDef(in.Detail, false) {
@@ -92,12 +73,31 @@ func eveIndustryPlanets(ctx context.Context, a *actor, in IndustryPlanetsIn) (an
 	}, nil
 }
 
-func eveIndustryMining(ctx context.Context, a *actor, in IndustryMiningIn) (any, error) {
-	token, err := a.Character(ctx)
-	if err != nil {
-		return nil, wrap("eveIndustryMining", err)
+func colonyRows(ctx context.Context, a *actor, colonies []map[string]any) ([]map[string]any, error) {
+	idSet := map[int]struct{}{}
+	for _, c := range colonies {
+		idSet[j.Int(c["planet_id"])] = struct{}{}
+		idSet[j.Int(c["solar_system_id"])] = struct{}{}
 	}
-	if err := a.RequireScope(token, "esi-industry.read_character_mining.v1", "the mining ledger"); err != nil {
+	names, err := a.Resolver.Names(ctx, setToList(idSet), nil)
+	if err != nil {
+		return nil, wrap("colonyRows", err)
+	}
+	rows := make([]map[string]any, 0, len(colonies))
+	for _, c := range colonies {
+		rows = append(rows, map[string]any{
+			"planet": names[j.Int(c["planet_id"])], fSystem: names[j.Int(c["solar_system_id"])],
+			fType: c["planet_type"], "upgrade_level": c["upgrade_level"],
+			"pins": c["num_pins"], "planet_id": c["planet_id"],
+		})
+	}
+
+	return rows, nil
+}
+
+func eveIndustryMining(ctx context.Context, a *actor, in IndustryMiningIn) (any, error) {
+	token, err := a.scopedCharacter(ctx, "esi-industry.read_character_mining.v1", "the mining ledger")
+	if err != nil {
 		return nil, wrap("eveIndustryMining", err)
 	}
 	cid := token.CharacterID
@@ -197,30 +197,12 @@ func industryJobsResult(ctx context.Context, a *actor, in jobsView) (map[string]
 			fDataAge: in.stale,
 		}, nil
 	}
-	idSet := map[int]struct{}{}
-	placeSet := map[int]struct{}{}
-	people := map[int]struct{}{}
-	for _, job := range jobs {
-		idSet[j.Int(job["blueprint_type_id"])] = struct{}{}
-		if j.Int(job["product_type_id"]) != 0 {
-			idSet[j.Int(job["product_type_id"])] = struct{}{}
-		}
-		loc := j.Int(job["station_id"])
-		if loc == 0 {
-			loc = j.Int(job["output_location_id"])
-		}
-		if loc != 0 {
-			placeSet[loc] = struct{}{}
-		}
-		if in.withInstaller && j.Int(job["installer_id"]) != 0 {
-			people[j.Int(job["installer_id"])] = struct{}{}
-		}
-	}
-	names, err := a.Resolver.Names(ctx, append(setToList(idSet), setToList(people)...), nil)
+	named, placed := industryJobIDs(jobs, in.withInstaller)
+	names, err := a.Resolver.Names(ctx, named, nil)
 	if err != nil {
 		return nil, wrap("industryJobsResult", err)
 	}
-	places, err := a.Resolver.Names(ctx, setToList(placeSet), &in.cid)
+	places, err := a.Resolver.Names(ctx, placed, &in.cid)
 	if err != nil {
 		return nil, wrap("industryJobsResult", err)
 	}
@@ -236,6 +218,29 @@ func industryJobsResult(ctx context.Context, a *actor, in jobsView) (map[string]
 		fCharacter: in.character, "active_jobs": counts.active, "ready_to_deliver": counts.ready,
 		fDataAge: in.stale, fJobs: project(paged.Rows, keep, in.conciseMode),
 	}, paged.fields), nil
+}
+
+// industryJobIDs are the ids the jobs name: blueprints, products and installers, and the places the jobs run at.
+func industryJobIDs(jobs []map[string]any, withInstaller bool) ([]int, []int) {
+	idSet, placeSet := map[int]struct{}{}, map[int]struct{}{}
+	for _, job := range jobs {
+		idSet[j.Int(job["blueprint_type_id"])] = struct{}{}
+		if j.Int(job["product_type_id"]) != 0 {
+			idSet[j.Int(job["product_type_id"])] = struct{}{}
+		}
+		loc := j.Int(job["station_id"])
+		if loc == 0 {
+			loc = j.Int(job["output_location_id"])
+		}
+		if loc != 0 {
+			placeSet[loc] = struct{}{}
+		}
+		if withInstaller && j.Int(job["installer_id"]) != 0 {
+			idSet[j.Int(job["installer_id"])] = struct{}{}
+		}
+	}
+
+	return setToList(idSet), setToList(placeSet)
 }
 
 func industryJobRows(jobs []map[string]any, names, places map[int]string, withInstaller bool) []map[string]any {

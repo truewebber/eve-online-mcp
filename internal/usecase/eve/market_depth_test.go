@@ -52,6 +52,10 @@ type depthQuestion struct {
 // recordings by a separate script: sell orders at the station cheapest first, buy orders that
 // reach it highest first, by the recorded gate routes, each side as far as the price band goes.
 func depthQuestions() []depthQuestion {
+	return slices.Concat(mineralDepthQuestions(), shipDepthQuestions(), thinBookDepthQuestions())
+}
+
+func mineralDepthQuestions() []depthQuestion {
 	return []depthQuestion{
 		{
 			// One sell order at 3.92 holds it all. The bids are 3.77 and 3.76 at the station,
@@ -69,6 +73,11 @@ func depthQuestions() []depthQuestion {
 			buyNow:  depthWant{filled: 3_949_248_595, total: 15_610_163_703.68, average: 3.95, worst: 3.99, orders: 11},
 			sellNow: depthWant{filled: 3_949_248_595, total: 14_130_319_288.15, average: 3.58, worst: 3.42, orders: 27},
 		},
+	}
+}
+
+func shipDepthQuestions() []depthQuestion {
+	return []depthQuestion{
 		{
 			// Asks go up to 53.00M inside the band; the next is 53.08M. Bids go down to 42.00M;
 			// the next is 30.25M, and the last is 500 ISK for 50 hulls.
@@ -90,6 +99,11 @@ func depthQuestions() []depthQuestion {
 			sellNow: depthWant{filled: 39, shortfall: 361, total: 1_746_430_000, average: 44_780_256.41, worst: 42_000_000, orders: 9, stations: 3},
 			note:    []string{"All of The Forge " + cannotFill + " 400 units", "sell orders cover 165 and 238 more", "buy orders cover 39", adviceBand}, noteLacks: []string{adviceWiden},
 		},
+	}
+}
+
+func thinBookDepthQuestions() []depthQuestion {
+	return []depthQuestion{
 		{
 			// 48 books are for sale at the station, at one price. The one bid, from Perimeter, wants 9983.
 			name: "a skillbook: the station cannot sell a hundred, next door buys them all",

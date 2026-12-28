@@ -85,14 +85,12 @@ func (w writingActor) signedIn(t *testing.T) context.Context {
 	return session.With(t.Context(), w.session)
 }
 
-func writingSession(t *testing.T, esiClient esi.Client, refresh bool) writingActor {
+// fixtureRuntime is the session runtime over a store that holds the fixture pilot's one sign-in.
+// With refresh, CCP gives an access token for its refresh token.
+func fixtureRuntime(t *testing.T, ctrl *gomock.Controller, refresh bool) *session.Session {
 	t.Helper()
-	ctrl := gomock.NewController(t)
-	logger := mocks.QuietLogger(ctrl)
 	chars := mocks.NewMockCharacterRepository(ctrl)
 	sess := mocks.NewMockSessionRepository(ctrl)
-	muts := mocks.NewMockMutationRepository(ctrl)
-	confs := mocks.NewMockConfirmRepository(ctrl)
 	ssoC := mocks.NewMockSSOClient(ctrl)
 	id := esitest.FixtureCharacterID
 	sid := fixtureSessionID
@@ -103,7 +101,6 @@ func writingSession(t *testing.T, esiClient esi.Client, refresh bool) writingAct
 	chars.EXPECT().Get(gomock.Any(), int64(id)).Return(&character.Character{
 		ID: int64(id), Name: fixturePilotName,
 	}, nil).AnyTimes()
-	muts.EXPECT().CountMailCap(gomock.Any(), gomock.Any()).Return(0, nil).AnyTimes()
 	if refresh {
 		sess.EXPECT().LockForRefresh(gomock.Any(), sid, gomock.Any()).DoAndReturn(
 			func(_ context.Context, _ int64, fn func(string) (string, error)) error {
@@ -118,16 +115,27 @@ func writingSession(t *testing.T, esiClient esi.Client, refresh bool) writingAct
 			CharacterID:     id, CharacterName: fixturePilotName, Scopes: scopes,
 		}, nil).AnyTimes()
 	}
-	if mock, ok := esiClient.(*mocks.MockESIClient); ok {
-		mock.EXPECT().ForUser(gomock.Any()).Return(mock).AnyTimes()
-	}
 	runtime, err := session.Open(session.Options{
-		SSO: ssoC, Characters: chars, Sessions: sess, Logger: logger,
+		SSO: ssoC, Characters: chars, Sessions: sess, Logger: mocks.QuietLogger(ctrl),
 		Codes:    mocks.NewMockAuthcodeRepository(ctrl),
 		WithinTx: func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) },
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	return runtime
+}
+
+func writingSession(t *testing.T, esiClient esi.Client, refresh bool) writingActor {
+	t.Helper()
+	ctrl := gomock.NewController(t)
+	logger := mocks.QuietLogger(ctrl)
+	muts := mocks.NewMockMutationRepository(ctrl)
+	confs := mocks.NewMockConfirmRepository(ctrl)
+	muts.EXPECT().CountMailCap(gomock.Any(), gomock.Any()).Return(0, nil).AnyTimes()
+	if mock, ok := esiClient.(*mocks.MockESIClient); ok {
+		mock.EXPECT().ForUser(gomock.Any()).Return(mock).AnyTimes()
 	}
 	resolver, err := esihttp.NewResolver(esiClient, logger)
 	if err != nil {
@@ -137,10 +145,9 @@ func writingSession(t *testing.T, esiClient esi.Client, refresh bool) writingAct
 	if err != nil {
 		t.Fatal(err)
 	}
-	signedIn := runtime.ForCharacter(id, sid)
-	a := tools.actorOf(signedIn)
+	signedIn := fixtureRuntime(t, ctrl, refresh).ForCharacter(esitest.FixtureCharacterID, fixtureSessionID)
 
 	return writingActor{
-		actor: a, tools: tools, session: signedIn, confirms: confs, mutations: muts,
+		actor: tools.actorOf(signedIn), tools: tools, session: signedIn, confirms: confs, mutations: muts,
 	}
 }

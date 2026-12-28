@@ -29,7 +29,7 @@ linters:
     - godoclint
   settings:
     funlen:
-      lines: 80
+      lines: 40
       statements: 50
     gocyclo:
       min-complexity: 15

@@ -95,14 +95,15 @@ func TestErrorBudgetIsolatesCharacters(t *testing.T) {
 	})
 }
 
-func TestErrorBudgetClientCharges4xxNot2xx(t *testing.T) {
-	t.Parallel()
-	var hits int
-	srv := httptest.NewServer(nhttp.HandlerFunc(func(w nhttp.ResponseWriter, _ *nhttp.Request) {
-		hits++
+// okOnceThenForbidden answers the first request with a body that may be cached for an hour and every later one with 403.
+func okOnceThenForbidden(t *testing.T, hits *int) nhttp.HandlerFunc {
+	t.Helper()
+
+	return func(w nhttp.ResponseWriter, _ *nhttp.Request) {
+		*hits++
 		w.Header().Set("X-Esi-Error-Limit-Remain", "100")
 		w.Header().Set("X-Esi-Error-Limit-Reset", "60")
-		if hits == 1 {
+		if *hits == 1 {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("Cache-Control", "max-age=3600")
 			if _, err := w.Write([]byte(`{"ok":true}`)); err != nil {
@@ -115,7 +116,13 @@ func TestErrorBudgetClientCharges4xxNot2xx(t *testing.T) {
 		if _, err := w.Write([]byte(`{"error":"no"}`)); err != nil {
 			t.Fatal(err)
 		}
-	}))
+	}
+}
+
+func TestErrorBudgetClientCharges4xxNot2xx(t *testing.T) {
+	t.Parallel()
+	var hits int
+	srv := httptest.NewServer(okOnceThenForbidden(t, &hits))
 	t.Cleanup(srv.Close)
 	c := mustClient(t, testOptions(srv.URL), srv.Client())
 	if _, err := c.Get(t.Context(), esi.Path("/ok"), nil, nil, nil); err != nil {

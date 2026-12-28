@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/truewebber/gopkg/log"
 	"go.uber.org/mock/gomock"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi/http/esitest"
@@ -53,6 +54,22 @@ type ccpEnv struct {
 	clientID string
 }
 
+func ssoAtCCP(t *testing.T, ccp *ssotest.CCP, host *oauth.Host, clientSecret string, logger log.Logger) sso.Client {
+	t.Helper()
+	ssoClient, err := ssohttp.New(sso.Options{
+		ClientID:     eveClientID,
+		ClientSecret: clientSecret,
+		CallbackURL:  host.CallbackURL(),
+		UserAgent:    testUserAgent,
+		Scopes:       write.RequestedScopes(),
+	}, &nhttp.Client{Transport: ccp}, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return ssoClient
+}
+
 func openAtCCP(t *testing.T, clientSecret string) *ccpEnv {
 	t.Helper()
 	logged := mocks.RecordingLogger(gomock.NewController(t))
@@ -72,20 +89,10 @@ func openAtCCP(t *testing.T, clientSecret string) *ccpEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ssoClient, err := ssohttp.New(sso.Options{
-		ClientID:     eveClientID,
-		ClientSecret: clientSecret,
-		CallbackURL:  host.CallbackURL(),
-		UserAgent:    testUserAgent,
-		Scopes:       write.RequestedScopes(),
-	}, &nhttp.Client{Transport: ccp}, logger)
-	if err != nil {
-		t.Fatal(err)
-	}
 	server := wire(t, wireIn{
 		db: db, host: host, logger: logger,
 		httpClient: &nhttp.Client{Transport: &esitest.Fallback{Inner: recorded}},
-		sso:        ssoClient, loopbackRedirects: true,
+		sso:        ssoAtCCP(t, ccp, host, clientSecret, logger), loopbackRedirects: true,
 	})
 	hs.Config.Handler = mcpMux(t, server, logger)
 	hs.Start()
@@ -311,15 +318,37 @@ func (e *ccpEnv) assertPredecessorRevokedAndNothingSent(t *testing.T) {
 	}
 }
 
+// How the server names itself to CCP: a confidential client in the Authorization header, a public one in the body.
+type revokeAuth struct {
+	name          string
+	secret        string
+	authorization string
+	formClientID  string
+}
+
+func checkOneRevokeOf(t *testing.T, sent []ssotest.RevokeRequest, token string, want revokeAuth) {
+	t.Helper()
+	if len(sent) != 1 {
+		t.Fatalf("revoke requests: %+v", sent)
+	}
+	if !sent[0].Accepted {
+		t.Error("CCP did not accept the revoke")
+	}
+	if sent[0].Authorization != want.authorization {
+		t.Errorf("Authorization %q, want %q", sent[0].Authorization, want.authorization)
+	}
+	if got := strings.Join(sent[0].Form[formClientID], ","); got != want.formClientID {
+		t.Errorf("client_id in the body %q, want %q", got, want.formClientID)
+	}
+	if sent[0].Form.Get("token") != token || sent[0].Form.Get("token_type_hint") != "refresh_token" {
+		t.Errorf("body %+v", sent[0].Form)
+	}
+}
+
 func TestSigningOutEndsTheGrantAtCCP(t *testing.T) {
 	t.Parallel()
 	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(eveClientID+":"+eveClientSecret))
-	for _, tc := range []struct {
-		name          string
-		secret        string
-		authorization string
-		formClientID  string
-	}{
+	for _, tc := range []revokeAuth{
 		{name: withSecret, secret: eveClientSecret, authorization: basic, formClientID: ""},
 		{name: withoutSecret, secret: "", authorization: "", formClientID: eveClientID},
 	} {
@@ -329,22 +358,7 @@ func TestSigningOutEndsTheGrantAtCCP(t *testing.T) {
 			conn := e.signIn(t, fixturePilot(ownerHash))
 			token := e.liveToken(t)
 			logout(t, conn)
-			sent := e.ccp.Revokes()
-			if len(sent) != 1 {
-				t.Fatalf("revoke requests: %+v", sent)
-			}
-			if !sent[0].Accepted {
-				t.Error("CCP did not accept the revoke")
-			}
-			if sent[0].Authorization != tc.authorization {
-				t.Errorf("Authorization %q, want %q", sent[0].Authorization, tc.authorization)
-			}
-			if got := strings.Join(sent[0].Form[formClientID], ","); got != tc.formClientID {
-				t.Errorf("client_id in the body %q, want %q", got, tc.formClientID)
-			}
-			if sent[0].Form.Get("token") != token || sent[0].Form.Get("token_type_hint") != "refresh_token" {
-				t.Errorf("body %+v", sent[0].Form)
-			}
+			checkOneRevokeOf(t, e.ccp.Revokes(), token, tc)
 			if left := e.ccp.LiveGrants(esitest.FixtureCharacterID); left != 0 {
 				t.Errorf("grants left at CCP: %d", left)
 			}

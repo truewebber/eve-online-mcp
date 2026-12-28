@@ -23,11 +23,8 @@ func eveMailList(ctx context.Context, a *actor, in MailListIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-mail.read_mail.v1", "mail")
 	if err != nil {
-		return nil, wrap("eveMailList", err)
-	}
-	if err := a.RequireScope(token, "esi-mail.read_mail.v1", "mail"); err != nil {
 		return nil, wrap("eveMailList", err)
 	}
 	cid := token.CharacterID
@@ -109,11 +106,8 @@ func mailRows(mails []map[string]any, names map[int]string) []map[string]any {
 }
 
 func eveMailRead(ctx context.Context, a *actor, in MailReadIn) (any, error) {
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-mail.read_mail.v1", "mail")
 	if err != nil {
-		return nil, wrap("eveMailRead", err)
-	}
-	if err := a.RequireScope(token, "esi-mail.read_mail.v1", "mail"); err != nil {
 		return nil, wrap("eveMailRead", err)
 	}
 	cid := token.CharacterID

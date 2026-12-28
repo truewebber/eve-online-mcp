@@ -60,8 +60,13 @@ func openRunner(t *testing.T) openedRunner {
 	db := pgtest.Open(t, logger)
 	sso := mocks.NewMockSSOClient(ctrl)
 	sso.EXPECT().ForgetAccess(gomock.Any()).AnyTimes()
-	pool := db.Pool()
 
+	return openedRunner{runner: runnerOver(t, db, sso), db: db, sso: sso}
+}
+
+func runnerOver(t *testing.T, db *postgres.DB, sso *mocks.MockSSOClient) *Runner {
+	t.Helper()
+	pool := db.Pool()
 	lock, err := sweeplockpgx.New(pool)
 	if err != nil {
 		t.Fatal(err)
@@ -75,13 +80,13 @@ func openRunner(t *testing.T) openedRunner {
 		Mutations: pgtest.Repo(t, mutationpgx.New, pool),
 		Clients:   pgtest.Repo(t, oauthclientpgx.New, pool),
 		SSO:       sso,
-		Logger:    logger,
+		Logger:    mocks.QuietLogger(gomock.NewController(t)),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return openedRunner{runner: r, db: db, sso: sso}
+	return r
 }
 
 func seedCharacter(t *testing.T, db *postgres.DB, id int64) {
@@ -182,7 +187,17 @@ func TestAdjacentRowsSurvive(t *testing.T) {
 	assertAdjacentGone(t, r)
 }
 
+// seedAdjacent puts next to every row a sweep removes a row it must keep, and returns the live session.
 func seedAdjacent(t *testing.T, r *Runner, db *postgres.DB) int64 {
+	t.Helper()
+	live := seedLiveAndExpiredSession(t, r, db)
+	seedHandshakeRows(t, r, db, live)
+	seedMutationsAndClients(t, r, db)
+
+	return live
+}
+
+func seedLiveAndExpiredSession(t *testing.T, r *Runner, db *postgres.DB) int64 {
 	t.Helper()
 	ctx := t.Context()
 	seedCharacter(t, db, 33)
@@ -202,6 +217,14 @@ func seedAdjacent(t *testing.T, r *Runner, db *postgres.DB) int64 {
 	if _, err := db.Pool().Exec(ctx, ageValidTilSQL, expired.ID); err != nil {
 		t.Fatal(err)
 	}
+
+	return live.ID
+}
+
+// seedHandshakeRows: logins, codes and a confirm token, one of each past its time.
+func seedHandshakeRows(t *testing.T, r *Runner, db *postgres.DB, liveSession int64) {
+	t.Helper()
+	ctx := t.Context()
 	putLogin(t, r, "old-login")
 	putLogin(t, r, "live-login")
 	if _, err := db.Pool().Exec(ctx, ageLoginSQL, "old-login"); err != nil {
@@ -210,13 +233,18 @@ func seedAdjacent(t *testing.T, r *Runner, db *postgres.DB) int64 {
 	putCode(t, r, "old-code", "rt-code", time.Now().Add(-time.Minute))
 	putCode(t, r, "live-code", "rt-keep", time.Now().Add(2*time.Minute))
 	if err := r.confirms.Put(ctx, confirm.Confirm{
-		Value: "old-confirm", SessionID: live.ID, Tool: "t", ArgsDigest: "d",
+		Value: "old-confirm", SessionID: liveSession, Tool: "t", ArgsDigest: "d",
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, expireConfirmSQL, "old-confirm"); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func seedMutationsAndClients(t *testing.T, r *Runner, db *postgres.DB) {
+	t.Helper()
+	ctx := t.Context()
 	putMutation(t, r, "keep")
 	putMutation(t, r, "drop")
 	if _, err := db.Pool().Exec(ctx, ageMutationSQL, int64(33), "drop"); err != nil {
@@ -233,8 +261,6 @@ func seedAdjacent(t *testing.T, r *Runner, db *postgres.DB) int64 {
 	if _, err := db.Pool().Exec(ctx, softAgeSQL, "longgone"); err != nil {
 		t.Fatal(err)
 	}
-
-	return live.ID
 }
 
 func putLogin(t *testing.T, r *Runner, state string) {
@@ -354,26 +380,7 @@ func TestTwoSweepersDoTheWorkOnce(t *testing.T) {
 	t.Parallel()
 	opened := openRunner(t)
 	r1, db, sso := opened.runner, opened.db, opened.sso
-	logger := mocks.QuietLogger(gomock.NewController(t))
-	pool := db.Pool()
-	lock, err := sweeplockpgx.New(pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r2, err := New(Options{
-		Lock:      lock,
-		Logins:    pgtest.Repo(t, loginstatepgx.New, pool),
-		Codes:     pgtest.Repo(t, authcodepgx.New, pool),
-		Confirms:  pgtest.Repo(t, confirmpgx.New, pool),
-		Sessions:  pgtest.Repo(t, sessionpgx.New, pool),
-		Mutations: pgtest.Repo(t, mutationpgx.New, pool),
-		Clients:   pgtest.Repo(t, oauthclientpgx.New, pool),
-		SSO:       sso,
-		Logger:    logger,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	r2 := runnerOver(t, db, sso)
 	ctx := t.Context()
 	seedCharacter(t, db, 36)
 	row, err := r1.sessions.Create(ctx, dbsession.Session{

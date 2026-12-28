@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -369,65 +370,80 @@ func previewed(t *testing.T, g *writeGuard, args map[string]any) string {
 	return token
 }
 
-func TestEveryRefusalOfTheGuardHasItsKindAndReason(t *testing.T) {
-	t.Parallel()
-	waypoint := write.Capabilities()[write.CapWaypoint].Scopes
-	mail := write.Capabilities()[write.CapMailSend].Scopes
-	args := map[string]any{argDestination: testDestination}
-	for name, tc := range map[string]struct {
-		refused func(*testing.T, *writeGuard) error
-		kind    Kind
-		reason  Reason
-	}{
-		"the grant lacks the write scope": {kind: KindAuth, reason: ReasonScope, refused: func(t *testing.T, g *writeGuard) error {
+type guardRefusal struct {
+	name    string
+	refused func(*testing.T, *writeGuard) error
+	kind    Kind
+	reason  Reason
+}
+
+func waypointScopes() []string { return write.Capabilities()[write.CapWaypoint].Scopes }
+
+func waypointArgs() map[string]any { return map[string]any{argDestination: testDestination} }
+
+// ruleRefusals are the writes the guard refuses before it looks at a token.
+func ruleRefusals() []guardRefusal {
+	return []guardRefusal{
+		{name: "the grant lacks the write scope", kind: KindAuth, reason: ReasonScope, refused: func(t *testing.T, g *writeGuard) error {
 			t.Helper()
-			_, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, args, nil, "", nil))
+			_, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, waypointArgs(), nil, "", nil))
 
 			return err
 		}},
-		"a capability nobody declared": {kind: KindWriteBlocked, reason: ReasonCapability, refused: func(t *testing.T, g *writeGuard) error {
+		{name: "a capability nobody declared", kind: KindWriteBlocked, reason: ReasonCapability, refused: func(t *testing.T, g *writeGuard) error {
 			t.Helper()
-			_, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, "teleport", args, nil, "", waypoint))
+			_, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, "teleport", waypointArgs(), nil, "", waypointScopes()))
 
 			return err
 		}},
-		"a token nobody issued": {kind: KindWriteBlocked, reason: ReasonConfirmUnknown, refused: func(t *testing.T, g *writeGuard) error {
-			t.Helper()
-			_, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, args, nil, "made-up", waypoint))
-
-			return err
-		}},
-		"a token another session was given": {kind: KindWriteBlocked, reason: ReasonConfirmUnknown, refused: func(t *testing.T, g *writeGuard) error {
-			t.Helper()
-			token := previewed(t, g, args)
-			other := &writeGuard{confirms: g.confirms, mutations: g.mutations, characterID: g.characterID, sessionID: g.sessionID + 1, logger: g.logger}
-			_, err := other.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, args, nil, token, waypoint))
-
-			return err
-		}},
-		"a token issued for another tool": {kind: KindWriteBlocked, reason: ReasonConfirmTool, refused: func(t *testing.T, g *writeGuard) error {
-			t.Helper()
-			_, err := g.Authorize(t.Context(), asks(write.ToolUIOpenWindow, write.CapWaypoint, args, nil, previewed(t, g, args), waypoint))
-
-			return err
-		}},
-		"arguments changed after the preview": {kind: KindWriteBlocked, reason: ReasonConfirmArgs, refused: func(t *testing.T, g *writeGuard) error {
-			t.Helper()
-			_, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, map[string]any{argDestination: "Amarr"}, nil, previewed(t, g, args), waypoint))
-
-			return err
-		}},
-		"the sixth mail of the hour": {kind: KindWriteBlocked, reason: ReasonMailCap, refused: func(t *testing.T, g *writeGuard) error {
+		{name: "the sixth mail of the hour", kind: KindWriteBlocked, reason: ReasonMailCap, refused: func(t *testing.T, g *writeGuard) error {
 			t.Helper()
 			for range write.MailCap {
 				recordMail(t, g, nil)
 			}
-			_, err := g.Authorize(t.Context(), asks(write.ToolMailSend, write.CapMailSend, nil, nil, "", mail))
+			_, err := g.Authorize(t.Context(), asks(write.ToolMailSend, write.CapMailSend, nil, nil, "", write.Capabilities()[write.CapMailSend].Scopes))
 
 			return err
 		}},
-	} {
-		t.Run(name, func(t *testing.T) {
+	}
+}
+
+// tokenRefusals are the confirm tokens the guard does not take.
+func tokenRefusals() []guardRefusal {
+	return []guardRefusal{
+		{name: "a token nobody issued", kind: KindWriteBlocked, reason: ReasonConfirmUnknown, refused: func(t *testing.T, g *writeGuard) error {
+			t.Helper()
+			_, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, waypointArgs(), nil, "made-up", waypointScopes()))
+
+			return err
+		}},
+		{name: "a token another session was given", kind: KindWriteBlocked, reason: ReasonConfirmUnknown, refused: func(t *testing.T, g *writeGuard) error {
+			t.Helper()
+			token := previewed(t, g, waypointArgs())
+			other := &writeGuard{confirms: g.confirms, mutations: g.mutations, characterID: g.characterID, sessionID: g.sessionID + 1, logger: g.logger}
+			_, err := other.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, waypointArgs(), nil, token, waypointScopes()))
+
+			return err
+		}},
+		{name: "a token issued for another tool", kind: KindWriteBlocked, reason: ReasonConfirmTool, refused: func(t *testing.T, g *writeGuard) error {
+			t.Helper()
+			_, err := g.Authorize(t.Context(), asks(write.ToolUIOpenWindow, write.CapWaypoint, waypointArgs(), nil, previewed(t, g, waypointArgs()), waypointScopes()))
+
+			return err
+		}},
+		{name: "arguments changed after the preview", kind: KindWriteBlocked, reason: ReasonConfirmArgs, refused: func(t *testing.T, g *writeGuard) error {
+			t.Helper()
+			_, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, map[string]any{argDestination: "Amarr"}, nil, previewed(t, g, waypointArgs()), waypointScopes()))
+
+			return err
+		}},
+	}
+}
+
+func TestEveryRefusalOfTheGuardHasItsKindAndReason(t *testing.T) {
+	t.Parallel()
+	for _, tc := range slices.Concat(ruleRefusals(), tokenRefusals()) {
+		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			err := tc.refused(t, testGuard(t).guard)
 			if !errors.As(err, new(blockedError)) {

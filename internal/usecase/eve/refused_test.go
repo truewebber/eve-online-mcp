@@ -132,13 +132,7 @@ func TestAContactWriteThatStopsHalfwaySaysWhatWasDone(t *testing.T) {
 			if tc.updateErr == nil {
 				scripted.esi.EXPECT().Post(gomock.Any(), pilotPath(fContacts), gomock.Any(), gomock.Any(), []int{newFriendID}).Return(nil, tc.addErr)
 			}
-			scripted.mutations.EXPECT().Append(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, row mutation.Mutation) error {
-				if row.CharacterID != esitest.FixtureCharacterID || row.SessionID != fixtureSessionID || row.Tool != write.ToolContactsSet {
-					t.Errorf("the audit row is not this session's: %+v", row)
-				}
-
-				return nil
-			}).Times(tc.writes)
+			expectContactAuditRows(t, scripted, tc.writes)
 			_, err := scripted.tools.ContactsSet(ctx, in)
 			checkRefused(t, err, KindESI, tc.reason)
 			partial, isPartial := errors.AsType[PartialWriteError](err)
@@ -151,6 +145,17 @@ func TestAContactWriteThatStopsHalfwaySaysWhatWasDone(t *testing.T) {
 			}
 		})
 	}
+}
+
+func expectContactAuditRows(t *testing.T, scripted script, rows int) {
+	t.Helper()
+	scripted.mutations.EXPECT().Append(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, row mutation.Mutation) error {
+		if row.CharacterID != esitest.FixtureCharacterID || row.SessionID != fixtureSessionID || row.Tool != write.ToolContactsSet {
+			t.Errorf("the audit row is not this session's: %+v", row)
+		}
+
+		return nil
+	}).Times(rows)
 }
 
 // confirmedContactsSet previews a standing of 5 for an old and a new contact and returns the call that confirms it.

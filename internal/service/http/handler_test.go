@@ -259,18 +259,25 @@ type apiParts struct {
 	loopback bool
 }
 
+func hostAt(t *testing.T, publicURL string) *oauth.Host {
+	t.Helper()
+	callback, err := url.JoinPath(publicURL, "auth", "callback")
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, err := oauth.NewHost(publicURL, "/mcp", callback)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return host
+}
+
 func apiOver(t *testing.T, parts apiParts) *API {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	quiet := mocks.QuietLogger(ctrl)
-	callback, err := url.JoinPath(parts.publicURL, "auth", "callback")
-	if err != nil {
-		t.Fatal(err)
-	}
-	host, err := oauth.NewHost(parts.publicURL, "/mcp", callback)
-	if err != nil {
-		t.Fatal(err)
-	}
+	host := hostAt(t, parts.publicURL)
 	sessions := parts.sessions
 	if sessions == nil {
 		sessions = mocks.NewMockSessionRepository(ctrl)

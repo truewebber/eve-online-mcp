@@ -7,8 +7,15 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func TestCatalog(t *testing.T) {
-	t.Parallel()
+type documented struct {
+	catalog catalog
+	esi     esiDoc
+	calls   []esiCall
+}
+
+// readDocumented reads docs/TOOLS.md and docs/ESI.md, and the ESI calls the code makes.
+func readDocumented(t *testing.T) documented {
+	t.Helper()
 	root, err := moduleRoot()
 	if err != nil {
 		t.Fatal(err)
@@ -33,20 +40,32 @@ func TestCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	return documented{catalog: cat, esi: esi, calls: calls}
+}
+
+// catalogFindings is where the documents and a running server disagree: tools, instructions, ESI calls.
+func catalogFindings(t *testing.T) []finding {
+	t.Helper()
+	docs := readDocumented(t)
 	e := openEnv(t)
 	got, err := e.client.ListTools(t.Context(), &mcp.ListToolsParams{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	live := marshalTools(t, got.Tools)
-	init := e.client.InitializeResult()
 	served := ""
-	if init != nil {
+	if init := e.client.InitializeResult(); init != nil {
 		served = init.Instructions
 	}
-	findings := diffTools(cat, live)
-	findings = append(findings, diffInstructions(cat.Instructions, served)...)
-	findings = append(findings, diffESI(esi, calls)...)
+	findings := diffTools(docs.catalog, marshalTools(t, got.Tools))
+	findings = append(findings, diffInstructions(docs.catalog.Instructions, served)...)
+
+	return append(findings, diffESI(docs.esi, docs.calls)...)
+}
+
+func TestCatalog(t *testing.T) {
+	t.Parallel()
+	findings := catalogFindings(t)
 	if len(findings) == 0 {
 		return
 	}
@@ -63,42 +82,8 @@ func TestCatalog(t *testing.T) {
 
 func TestCatalogT26Clean(t *testing.T) {
 	t.Parallel()
-	root, err := moduleRoot()
-	if err != nil {
-		t.Fatal(err)
-	}
-	toolsText, err := readDoc(root, docsTOOLS)
-	if err != nil {
-		t.Fatal(err)
-	}
-	esiText, err := readDoc(root, docsESI)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cat, err := parseTOOLS(toolsText)
-	if err != nil {
-		t.Fatal(err)
-	}
-	esi, err := parseESI(esiText)
-	if err != nil {
-		t.Fatal(err)
-	}
-	calls, err := extractCalls(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	e := openEnv(t)
-	got, err := e.client.ListTools(t.Context(), &mcp.ListToolsParams{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	init := e.client.InitializeResult()
-	served := ""
-	if init != nil {
-		served = init.Instructions
-	}
 	var leftover []finding
-	for _, f := range append(append(diffTools(cat, marshalTools(t, got.Tools)), diffInstructions(cat.Instructions, served)...), diffESI(esi, calls)...) {
+	for _, f := range catalogFindings(t) {
 		if findingOwner(f) == "T26" {
 			leftover = append(leftover, f)
 		}

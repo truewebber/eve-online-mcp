@@ -69,11 +69,8 @@ func eveUniverseSearch(ctx context.Context, a *actor, in UniverseSearchIn) (any,
 	if invalid := universeSearchInvalid(wanted); len(invalid) > 0 {
 		return nil, ValidationError{Field: fieldCategories, Invariant: "must be a known search category"}
 	}
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-search.search_structures.v1", "the search index")
 	if err != nil {
-		return nil, wrap("eveUniverseSearch", err)
-	}
-	if err := a.RequireScope(token, "esi-search.search_structures.v1", "the search index"); err != nil {
 		return nil, wrap("eveUniverseSearch", err)
 	}
 	hit, err := searchWithFallback(ctx, a, searchQuery{

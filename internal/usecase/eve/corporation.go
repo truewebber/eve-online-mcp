@@ -65,30 +65,38 @@ func (a *actor) ResolveCorporation(ctx context.Context) (*corporation, error) {
 		return nil, wrap("ResolveCorporation", err)
 	}
 	public := j.Map(publicRes.Data)
-	roles := map[string]struct{}{}
-	hq, base, other := map[string]struct{}{}, map[string]struct{}{}, map[string]struct{}{}
-	if a.HasScope(token, "esi-characters.read_corporation_roles.v1") {
-		granted, err := a.ESI.Get(ctx, esi.Path("characters", esi.ID(token.CharacterID), "roles"), &token.CharacterID, nil, nil)
-		if err != nil {
-			a.Logger.Error("eve: corporation roles", "character", token.CharacterName, "err", err)
-		} else {
-			payload := j.Map(granted.Data)
-			roles = stringSet(payload["roles"])
-			hq = stringSet(payload["roles_at_hq"])
-			base = stringSet(payload["roles_at_base"])
-			other = stringSet(payload["roles_at_other"])
-		}
-	}
 	name := j.Str(public["name"])
 	if name == "" {
 		name = fmt.Sprintf("Corporation #%d", corpID)
 	}
-
-	return &corporation{
+	corp := &corporation{
 		Character: *token, CorporationID: corpID, CorporationName: name,
 		Ticker: j.Str(public["ticker"]), Public: public,
-		Roles: roles, RolesAtHQ: hq, RolesAtBase: base, RolesAtOther: other,
-	}, nil
+		Roles: map[string]struct{}{}, RolesAtHQ: map[string]struct{}{},
+		RolesAtBase: map[string]struct{}{}, RolesAtOther: map[string]struct{}{},
+	}
+	a.readCorpRoles(ctx, corp)
+
+	return corp, nil
+}
+
+// readCorpRoles fills in the character's roles when the grant lets it read them; without them the corporation has none.
+func (a *actor) readCorpRoles(ctx context.Context, corp *corporation) {
+	if !a.HasScope(&corp.Character, "esi-characters.read_corporation_roles.v1") {
+		return
+	}
+	cid := corp.Character.CharacterID
+	granted, err := a.ESI.Get(ctx, esi.Path("characters", esi.ID(cid), "roles"), &cid, nil, nil)
+	if err != nil {
+		a.Logger.Error("eve: corporation roles", "character", corp.Character.CharacterName, "err", err)
+
+		return
+	}
+	payload := j.Map(granted.Data)
+	corp.Roles = stringSet(payload["roles"])
+	corp.RolesAtHQ = stringSet(payload["roles_at_hq"])
+	corp.RolesAtBase = stringSet(payload["roles_at_base"])
+	corp.RolesAtOther = stringSet(payload["roles_at_other"])
 }
 
 func (a *actor) RequirePlayerCorp(corp *corporation) error {

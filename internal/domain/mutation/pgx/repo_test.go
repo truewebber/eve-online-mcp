@@ -3,6 +3,7 @@ package pgx
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -124,6 +125,33 @@ func TestDeleteOld(t *testing.T) {
 	}
 }
 
+// sendUnderHold records one more mail while holding the cap, or answers errOverCap when five are already counted.
+func sendUnderHold(ctx context.Context, repo *Repo) error {
+	hold, err := repo.HoldMailCap(ctx, characterID)
+	if err != nil {
+		return err
+	}
+	if hold.Count >= 5 {
+		if relErr := hold.Release(errOverCap); relErr != nil {
+			return fmt.Errorf("release the hold: %w", relErr)
+		}
+
+		return errOverCap
+	}
+	err = hold.Do(func(ctx context.Context) error {
+		return repo.Append(ctx, mutation.Mutation{
+			CharacterID: characterID, Tool: mutation.ToolMailSend, Capability: capMailSend,
+			ArgsDigest: "race16bytesxxxxx", Summary: "mail to 1 recipients, subject 'fifth'",
+			Outcome: mutation.OutcomeOK,
+		})
+	})
+	if relErr := hold.Release(err); err == nil {
+		err = relErr
+	}
+
+	return err
+}
+
 func TestHoldSerializesFifthMail(t *testing.T) {
 	t.Parallel()
 	repo := openRepo(t)
@@ -134,35 +162,7 @@ func TestHoldSerializesFifthMail(t *testing.T) {
 	var wg sync.WaitGroup
 	errc := make(chan error, 2)
 	for range 2 {
-		wg.Go(func() {
-			hold, err := repo.HoldMailCap(ctx, characterID)
-			if err != nil {
-				errc <- err
-
-				return
-			}
-			if hold.Count >= 5 {
-				if relErr := hold.Release(errOverCap); relErr != nil {
-					errc <- relErr
-
-					return
-				}
-				errc <- errOverCap
-
-				return
-			}
-			err = hold.Do(func(ctx context.Context) error {
-				return repo.Append(ctx, mutation.Mutation{
-					CharacterID: characterID, Tool: mutation.ToolMailSend, Capability: capMailSend,
-					ArgsDigest: "race16bytesxxxxx", Summary: "mail to 1 recipients, subject 'fifth'",
-					Outcome: mutation.OutcomeOK,
-				})
-			})
-			if relErr := hold.Release(err); err == nil {
-				err = relErr
-			}
-			errc <- err
-		})
+		wg.Go(func() { errc <- sendUnderHold(ctx, repo) })
 	}
 	wg.Wait()
 	close(errc)

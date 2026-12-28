@@ -53,28 +53,37 @@ func LiveRecorder() (*Recorder, error) {
 	return NewRecorder(esi.DefaultBaseURL, os.Getenv("CONTACT"), Testdata())
 }
 
-func (r *Recorder) record(ctx context.Context, spec Spec) (Fixture, error) {
+func (r *Recorder) request(ctx context.Context, spec Spec) (*nhttp.Request, error) {
 	u, err := r.esiURL(spec.Path, spec.Query)
 	if err != nil {
-		return Fixture{}, err
+		return nil, err
 	}
 	var body io.Reader
 	if spec.Body != nil {
 		raw, err := json.Marshal(spec.Body)
 		if err != nil {
-			return Fixture{}, fmt.Errorf("esitest: encode body: %w", err)
+			return nil, fmt.Errorf("esitest: encode body: %w", err)
 		}
 		body = bytes.NewReader(raw)
 	}
 	req, err := nhttp.NewRequestWithContext(ctx, spec.Method, u.String(), body)
 	if err != nil {
-		return Fixture{}, fmt.Errorf("esitest: request: %w", err)
+		return nil, fmt.Errorf("esitest: request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", userAgent+" "+r.contact)
 	req.Header.Set("X-Compatibility-Date", CompatDate)
 	if spec.Body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+
+	return req, nil
+}
+
+func (r *Recorder) record(ctx context.Context, spec Spec) (Fixture, error) {
+	req, err := r.request(ctx, spec)
+	if err != nil {
+		return Fixture{}, err
 	}
 	client := &nhttp.Client{Timeout: recordTimeout}
 	resp, err := client.Do(req)

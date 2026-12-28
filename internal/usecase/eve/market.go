@@ -42,53 +42,62 @@ type MarketContractsIn struct {
 }
 
 func eveMarketPrice(ctx context.Context, a *actor, in MarketPriceIn) (any, error) {
-	if strings.TrimSpace(in.Item) == "" {
-		return nil, ValidationError{Field: "item", Invariant: invariantRequired}
-	}
-	if in.Quantity != nil && *in.Quantity < 1 {
-		return nil, ValidationError{Field: fQuantity, Invariant: "must be at least 1"}
-	}
-	bandPct, err := priceBandOf(in)
+	asked, err := askedQuote(ctx, a, in)
 	if err != nil {
 		return nil, err
 	}
-	match, err := resolveNamed(ctx, a, in.Item, []string{catInventoryTypes})
-	if err != nil {
-		return nil, err
-	}
-	if match.Chosen == nil {
-		return nil, UnresolvedError{Names: []string{in.Item}}
-	}
-	place, err := marketPlace(ctx, a, in, match.Chosen.ID)
-	if err != nil {
-		return nil, err
-	}
-	if len(place.names) > 0 {
-		return nil, UnresolvedError{Names: place.names}
-	}
-	book, err := a.Resolver.OrderBook(ctx, match.Chosen.ID, place.regionID)
+	typeID, regionID := asked.match.Chosen.ID, asked.place.regionID
+	asked.book, err = a.Resolver.OrderBook(ctx, typeID, regionID)
 	if err != nil {
 		return nil, wrap("eveMarketPrice", err)
 	}
-	counted, err := countedOrders(ctx, a, book.Orders, place.hub)
+	asked.counted, err = countedOrders(ctx, a, asked.book.Orders, asked.place.hub)
 	if err != nil {
 		return nil, err
 	}
-	out, err := marketQuoteView(ctx, a, quoteView{
-		match: match, book: book, counted: counted, place: place, item: in.Item, quantity: in.Quantity,
-		bandPct: bandPct, sells: cutAtBand(counted.sells, bandPct), buys: cutAtBand(counted.buys, bandPct),
-	})
+	asked.sells, asked.buys = cutAtBand(asked.counted.sells, asked.bandPct), cutAtBand(asked.counted.buys, asked.bandPct)
+	out, err := marketQuoteView(ctx, a, asked)
 	if err != nil {
 		return nil, err
 	}
 	if in.HistoryDays > 0 {
-		h, histErr := marketHistory(ctx, a, match.Chosen.ID, place.regionID, in.HistoryDays)
+		h, histErr := marketHistory(ctx, a, typeID, regionID, in.HistoryDays)
 		if histErr == nil {
 			out["history"] = h
 		}
 	}
 
 	return out, nil
+}
+
+// askedQuote is what a call asks: the item, the place and the band, each checked and resolved.
+func askedQuote(ctx context.Context, a *actor, in MarketPriceIn) (quoteView, error) {
+	if strings.TrimSpace(in.Item) == "" {
+		return quoteView{}, ValidationError{Field: "item", Invariant: invariantRequired}
+	}
+	if in.Quantity != nil && *in.Quantity < 1 {
+		return quoteView{}, ValidationError{Field: fQuantity, Invariant: "must be at least 1"}
+	}
+	bandPct, err := priceBandOf(in)
+	if err != nil {
+		return quoteView{}, err
+	}
+	match, err := resolveNamed(ctx, a, in.Item, []string{catInventoryTypes})
+	if err != nil {
+		return quoteView{}, err
+	}
+	if match.Chosen == nil {
+		return quoteView{}, UnresolvedError{Names: []string{in.Item}}
+	}
+	place, err := marketPlace(ctx, a, in, match.Chosen.ID)
+	if err != nil {
+		return quoteView{}, err
+	}
+	if len(place.names) > 0 {
+		return quoteView{}, UnresolvedError{Names: place.names}
+	}
+
+	return quoteView{match: match, place: place, item: in.Item, quantity: in.Quantity, bandPct: bandPct}, nil
 }
 
 // priceBandOf is the band a call asks for: price_band_pct, or the default when it is not given.
@@ -275,14 +284,19 @@ func marketQuoteView(ctx context.Context, a *actor, in quoteView) (map[string]an
 		out[fNote] = note
 	}
 	if in.match.Ambiguous() {
-		others := make([]string, 0, len(in.match.Alternatives))
-		for _, m := range in.match.Alternatives {
-			others = append(others, fmt.Sprintf("#%d", m.ID))
-		}
-		out["ambiguity_note"] = fmt.Sprintf("%d item types are named %q; priced #%d. Others: %s. Call eve_universe_search with categories='inventory_type' to pick.", len(in.match.Alternatives)+1, in.item, typeID, strings.Join(others, ", "))
+		out["ambiguity_note"] = ambiguityNote(in)
 	}
 
 	return out, nil
+}
+
+func ambiguityNote(in quoteView) string {
+	others := make([]string, 0, len(in.match.Alternatives))
+	for _, m := range in.match.Alternatives {
+		others = append(others, fmt.Sprintf("#%d", m.ID))
+	}
+
+	return fmt.Sprintf("%d item types are named %q; priced #%d. Others: %s. Call eve_universe_search with categories='inventory_type' to pick.", len(in.match.Alternatives)+1, in.item, in.match.Chosen.ID, strings.Join(others, ", "))
 }
 
 // marketNote says what the numbers alone do not: a side with no orders, a quantity the orders
@@ -350,11 +364,8 @@ func eveMarketOrders(ctx context.Context, a *actor, in MarketOrdersIn) (any, err
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-markets.read_character_orders.v1", "market orders")
 	if err != nil {
-		return nil, wrap("eveMarketOrders", err)
-	}
-	if err := a.RequireScope(token, "esi-markets.read_character_orders.v1", "market orders"); err != nil {
 		return nil, wrap("eveMarketOrders", err)
 	}
 	cid := token.CharacterID
@@ -373,11 +384,8 @@ func eveMarketContracts(ctx context.Context, a *actor, in MarketContractsIn) (an
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-contracts.read_character_contracts.v1", fContracts)
 	if err != nil {
-		return nil, wrap("eveMarketContracts", err)
-	}
-	if err := a.RequireScope(token, "esi-contracts.read_character_contracts.v1", fContracts); err != nil {
 		return nil, wrap("eveMarketContracts", err)
 	}
 	cid := token.CharacterID
@@ -448,65 +456,26 @@ func formatOrders(ctx context.Context, a *actor, in orderView) (map[string]any, 
 	if len(orders) == 0 {
 		return map[string]any{fCharacter: in.character, fOrders: []any{}, fNote: "No open market orders.", fDataAge: in.stale}, nil
 	}
-	typeSet, placeSet := map[int]struct{}{}, map[int]struct{}{}
-	for _, o := range orders {
-		typeSet[j.Int(o[fTypeID])] = struct{}{}
-		placeSet[j.Int(o["location_id"])] = struct{}{}
-	}
-	names, err := a.Resolver.Names(ctx, setToList(typeSet), nil)
-	if err != nil {
-		return nil, wrap("formatOrders", err)
-	}
-	places, err := a.Resolver.Names(ctx, setToList(placeSet), &in.cid)
+	named, err := typeAndPlaceNames(ctx, a, orders, in.cid)
 	if err != nil {
 		return nil, wrap("formatOrders", err)
 	}
 	now := time.Now().UTC()
-	var rows []map[string]any
+	rows := make([]map[string]any, 0, len(orders))
 	var sellValue, buyEscrow float64
 	for _, o := range orders {
-		isBuy := j.Bool(o["is_buy_order"])
-		remaining := j.Int(o["volume_remain"])
-		if isBuy {
+		if j.Bool(o["is_buy_order"]) {
 			buyEscrow += j.Float(o["escrow"])
 		} else {
-			sellValue += j.Float(o[fPrice]) * float64(remaining)
+			sellValue += j.Float(o[fPrice]) * float64(j.Int(o["volume_remain"]))
 		}
-		issued := parseTime(j.Str(o["issued"]))
-		expiresIn := vUnknown
-		if issued != nil {
-			expires := issued.Add(time.Duration(j.Int(o["duration"])) * 24 * time.Hour)
-			expiresIn = humanDelta(expires.Sub(now))
-		}
-		var filled any
-		if tot := j.Float(o["volume_total"]); tot != 0 {
-			filled = mathRound(percentScale*(1-float64(remaining)/tot), 1)
-		}
-		side := "sell"
-		if isBuy {
-			side = "buy"
-		}
-		row := map[string]any{
-			fSide: side, fItem: names[j.Int(o[fTypeID])], fPrice: isk(o[fPrice]),
-			"remaining": remaining, "filled_pct": filled,
-			fLocation: nameOr(places, j.Int(o["location_id"])), "expires_in": expiresIn,
-		}
-		if isBuy {
-			row["range"] = o["range"]
-			row["escrow"] = isk(o["escrow"])
-		}
+		row := ownOrderRow(o, named.types, named.places, now)
 		if in.walletNames != nil {
 			row[fWallet] = walletLabel(j.Int(o["wallet_division"]), in.walletNames)
 		}
 		rows = append(rows, row)
 	}
-	sort.Slice(rows, func(i, k int) bool {
-		if j.Str(rows[i][fSide]) != j.Str(rows[k][fSide]) {
-			return j.Str(rows[i][fSide]) < j.Str(rows[k][fSide])
-		}
-
-		return j.Str(rows[i][fItem]) < j.Str(rows[k][fItem])
-	})
+	sortBySideThenItem(rows)
 	paged := applyLimit(rows, in.limit, "")
 	keep := []string{fSide, fItem, fPrice, "remaining", "filled_pct", fLocation, "expires_in"}
 	if in.walletNames != nil {
@@ -518,6 +487,41 @@ func formatOrders(ctx context.Context, a *actor, in orderView) (map[string]any, 
 		"sell_side_value": isk(sellValue), "buy_escrow_locked": isk(buyEscrow),
 		fDataAge: in.stale, fOrders: project(paged.Rows, keep, in.conciseMode),
 	}, paged.fields), nil
+}
+
+func sortBySideThenItem(rows []map[string]any) {
+	sort.Slice(rows, func(i, k int) bool {
+		if j.Str(rows[i][fSide]) != j.Str(rows[k][fSide]) {
+			return j.Str(rows[i][fSide]) < j.Str(rows[k][fSide])
+		}
+
+		return j.Str(rows[i][fItem]) < j.Str(rows[k][fItem])
+	})
+}
+
+func ownOrderRow(o map[string]any, names, places map[int]string, now time.Time) map[string]any {
+	remaining := j.Int(o["volume_remain"])
+	expiresIn := vUnknown
+	if issued := parseTime(j.Str(o["issued"])); issued != nil {
+		expires := issued.Add(time.Duration(j.Int(o["duration"])) * 24 * time.Hour)
+		expiresIn = humanDelta(expires.Sub(now))
+	}
+	var filled any
+	if tot := j.Float(o["volume_total"]); tot != 0 {
+		filled = mathRound(percentScale*(1-float64(remaining)/tot), 1)
+	}
+	row := map[string]any{
+		fSide: "sell", fItem: names[j.Int(o[fTypeID])], fPrice: isk(o[fPrice]),
+		"remaining": remaining, "filled_pct": filled,
+		fLocation: nameOr(places, j.Int(o["location_id"])), "expires_in": expiresIn,
+	}
+	if j.Bool(o["is_buy_order"]) {
+		row[fSide] = "buy"
+		row["range"] = o["range"]
+		row["escrow"] = isk(o["escrow"])
+	}
+
+	return row
 }
 
 type contractView struct {

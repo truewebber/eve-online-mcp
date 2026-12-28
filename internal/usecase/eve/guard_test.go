@@ -88,47 +88,44 @@ func TestGuardMailCapUsesMutations(t *testing.T) {
 	}
 }
 
+func mailPreviewed(t *testing.T, g *writeGuard, scopes []string) string {
+	t.Helper()
+	out, err := g.Authorize(t.Context(), mailAsks(nil, "", scopes))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, ok := out.Required["confirm_token"].(string)
+	if !ok || token == "" {
+		t.Fatalf("preview %+v", out)
+	}
+
+	return token
+}
+
+func sendConfirmedMail(ctx context.Context, g *writeGuard, token string, scopes []string) error {
+	if _, err := g.Authorize(ctx, mailAsks(nil, token, scopes)); err != nil {
+		return err
+	}
+
+	return g.Record(ctx, writeRecord{
+		Tool: write.ToolMailSend, Capability: write.CapMailSend, Outcome: mutation.OutcomeOK,
+	})
+}
+
 func TestConcurrentFifthMailWriteBlocked(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	opened := openGuardedSession(t)
-	g := opened.guard()
 	scopes := write.Capabilities()[write.CapMailSend].Scopes
 	for range 4 {
-		recordOK(t, g, nil)
-	}
-	preview := func(g *writeGuard) string {
-		t.Helper()
-		out, err := g.Authorize(ctx, mailAsks(nil, "", scopes))
-		if err != nil {
-			t.Fatal(err)
-		}
-		token, ok := out.Required["confirm_token"].(string)
-		if !ok || token == "" {
-			t.Fatalf("preview %+v", out)
-		}
-
-		return token
+		recordOK(t, opened.guard(), nil)
 	}
 	g1, g2 := opened.guard(), opened.guard()
-	t1, t2 := preview(g1), preview(g2)
+	t1, t2 := mailPreviewed(t, g1, scopes), mailPreviewed(t, g2, scopes)
 	var wg sync.WaitGroup
 	errc := make(chan error, 2)
-	send := func(g *writeGuard, token string) {
-		defer wg.Done()
-		_, err := g.Authorize(ctx, mailAsks(nil, token, scopes))
-		if err != nil {
-			errc <- err
-
-			return
-		}
-		errc <- g.Record(ctx, writeRecord{
-			Tool: write.ToolMailSend, Capability: write.CapMailSend, Outcome: mutation.OutcomeOK,
-		})
-	}
-	wg.Add(2)
-	go send(g1, t1)
-	go send(g2, t2)
+	wg.Go(func() { errc <- sendConfirmedMail(ctx, g1, t1, scopes) })
+	wg.Go(func() { errc <- sendConfirmedMail(ctx, g2, t2, scopes) })
 	wg.Wait()
 	close(errc)
 	var sent, blocked int

@@ -7,6 +7,11 @@ import (
 )
 
 func registerCorp(s *mcp.Server, tools *eve.Tools) {
+	registerCorpHoldings(s, tools)
+	registerCorpActivity(s, tools)
+}
+
+func registerCorpHoldings(s *mcp.Server, tools *eve.Tools) {
 	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_corp_overview",
 		Title:       "Corporation overview",
@@ -32,16 +37,9 @@ func registerCorp(s *mcp.Server, tools *eve.Tools) {
 		Title:       "Corporation wallet",
 		Description: "Corporation ISK: the seven wallet divisions, plus journal and market trades. Needs Accountant or Junior_Accountant. Personal wallet stays on eve_wallet_history.",
 	}), call(tools.CorpWallet))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_corp_industry_jobs",
-		Title:       "Corporation industry jobs",
-		Description: "Corporation manufacturing, research, invention and reaction jobs. Needs Factory_Manager. Each row names the installer. Personal jobs stay on eve_industry_jobs.",
-	}), call(tools.CorpIndustryJobs))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_corp_mining",
-		Title:       "Corporation mining",
-		Description: "Corporation moon-mining ledger and extraction timers. Accountant unlocks the observer ledger; Station_Manager unlocks extraction timers.",
-	}), call(tools.CorpMining))
+}
+
+func registerCorpActivity(s *mcp.Server, tools *eve.Tools) {
 	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_corp_orders",
 		Title:       "Corporation orders",
@@ -52,6 +50,16 @@ func registerCorp(s *mcp.Server, tools *eve.Tools) {
 		Title:       "Corporation contracts",
 		Description: "Contracts issued by or assigned to the corporation. Any member with the corporation-contracts scope can read them. Use outstanding_only to hide finished ones.",
 	}), call(tools.CorpContracts))
+	addTool(s, reading(&mcp.Tool{
+		Name:        "eve_corp_industry_jobs",
+		Title:       "Corporation industry jobs",
+		Description: "Corporation manufacturing, research, invention and reaction jobs. Needs Factory_Manager. Each row names the installer. Personal jobs stay on eve_industry_jobs.",
+	}), call(tools.CorpIndustryJobs))
+	addTool(s, reading(&mcp.Tool{
+		Name:        "eve_corp_mining",
+		Title:       "Corporation mining",
+		Description: "Corporation moon-mining ledger and extraction timers. Accountant unlocks the observer ledger; Station_Manager unlocks extraction timers.",
+	}), call(tools.CorpMining))
 	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_corp_killmails",
 		Title:       "Corporation killmails",

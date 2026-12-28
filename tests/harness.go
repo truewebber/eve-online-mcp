@@ -178,19 +178,6 @@ type wired struct {
 func wire(t *testing.T, in wireIn) wired {
 	t.Helper()
 	pool := in.db.Pool()
-	esiClient, err := esihttp.New(esi.Options{
-		BaseURL:    esi.DefaultBaseURL,
-		UserAgent:  testUserAgent,
-		CompatDate: esitest.CompatDate,
-		Observe:    observe.New(),
-	}, in.httpClient, in.logger)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resolver, err := esihttp.NewResolver(esiClient, in.logger)
-	if err != nil {
-		t.Fatal(err)
-	}
 	characters := pgtest.Repo(t, characterpgx.New, pool)
 	sessions := pgtest.Repo(t, sessionpgx.New, pool)
 	codes := pgtest.Repo(t, authcodepgx.New, pool)
@@ -222,6 +209,26 @@ func wire(t *testing.T, in wireIn) wired {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	return wired{host: in.host, oauth: oauthServer, tools: wireTools(t, in), characters: characters, sessions: sessions}
+}
+
+func wireTools(t *testing.T, in wireIn) *eve.Tools {
+	t.Helper()
+	esiClient, err := esihttp.New(esi.Options{
+		BaseURL:    esi.DefaultBaseURL,
+		UserAgent:  testUserAgent,
+		CompatDate: esitest.CompatDate,
+		Observe:    observe.New(),
+	}, in.httpClient, in.logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolver, err := esihttp.NewResolver(esiClient, in.logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool := in.db.Pool()
 	tools, err := eve.New(eve.Options{
 		ESI: esiClient, Resolver: resolver,
 		Confirms:  pgtest.Repo(t, confirmpgx.New, pool),
@@ -232,7 +239,7 @@ func wire(t *testing.T, in wireIn) wired {
 		t.Fatal(err)
 	}
 
-	return wired{host: in.host, oauth: oauthServer, tools: tools, characters: characters, sessions: sessions}
+	return tools
 }
 
 func fixtureSSO(t *testing.T, host *oauth.Host, httpClient *nhttp.Client, logger log.Logger) sso.Client {

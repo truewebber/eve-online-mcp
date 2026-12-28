@@ -20,11 +20,8 @@ func eveCalendarList(ctx context.Context, a *actor, in CalendarListIn) (any, err
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-calendar.read_calendar_events.v1", "calendar")
 	if err != nil {
-		return nil, wrap("eveCalendarList", err)
-	}
-	if err := a.RequireScope(token, "esi-calendar.read_calendar_events.v1", "calendar"); err != nil {
 		return nil, wrap("eveCalendarList", err)
 	}
 	listed, err := fetchCalendarPage(ctx, a, token.CharacterID, in.FromEvent)

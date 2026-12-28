@@ -18,6 +18,23 @@ type UISetWaypointIn struct {
 	ConfirmToken        string `json:"confirm_token,omitempty"         jsonschema:"Leave empty on the first call: the tool returns a preview of exactly what it would do plus a single-use token. Show that preview to the user, get an explicit yes, then call again with identical arguments and the token here."`
 }
 
+func waypointPreview(target map[string]any, clearOthers, add bool) map[string]any {
+	pos := "final stop"
+	if add {
+		pos = "next hop"
+	}
+	preview := map[string]any{
+		fAction:                 "Set an autopilot waypoint in the game client",
+		"destination":           fmt.Sprintf("%v (%v)", target[fName], target[fKind]),
+		"clears_existing_route": clearOthers, "position": pos,
+	}
+	if amb := j.Str(target["ambiguity"]); amb != "" {
+		preview["ambiguous_name"] = amb + " — this routes to the first. Cancel and use eve_universe_search if the other one was meant."
+	}
+
+	return preview
+}
+
 func eveUISetWaypoint(ctx context.Context, a *actor, in UISetWaypointIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
@@ -33,19 +50,8 @@ func eveUISetWaypoint(ctx context.Context, a *actor, in UISetWaypointIn) (any, e
 		"destination_id": target["id"], fCharacterID: token.CharacterID,
 		"clear_other_waypoints": clearOthers, "add_to_beginning": add,
 	}
-	pos := "final stop"
-	if add {
-		pos = "next hop"
-	}
-	preview := map[string]any{
-		fAction:                 "Set an autopilot waypoint in the game client",
-		fCharacter:              token.CharacterName,
-		"destination":           fmt.Sprintf("%v (%v)", target[fName], target[fKind]),
-		"clears_existing_route": clearOthers, "position": pos,
-	}
-	if amb := j.Str(target["ambiguity"]); amb != "" {
-		preview["ambiguous_name"] = amb + " — this routes to the first. Cancel and use eve_universe_search if the other one was meant."
-	}
+	preview := waypointPreview(target, clearOthers, add)
+	preview[fCharacter] = token.CharacterName
 	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolUISetWaypoint, Capability: write.CapWaypoint,
 		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
@@ -159,13 +165,7 @@ func resolveDestination(ctx context.Context, a *actor, name string, characterID 
 
 func resolveEntity(ctx context.Context, a *actor, name string, characterID int, kind string) (map[string]any, error) {
 	if _, err := strconv.Atoi(strings.TrimSpace(name)); err == nil {
-		id := j.Int(name)
-		n, err := a.Resolver.Name(ctx, id, &characterID)
-		if err != nil {
-			return nil, wrap("resolveEntity", err)
-		}
-
-		return map[string]any{"id": id, fName: n, fKind: "id"}, nil
+		return entityByID(ctx, a, j.Int(name), characterID)
 	}
 	var prefer, only []string
 	if kind == windowMarket {
@@ -180,18 +180,9 @@ func resolveEntity(ctx context.Context, a *actor, name string, characterID int, 
 	}
 	match := resolved[strings.ToLower(strings.TrimSpace(name))]
 	if kind == windowInfo {
-		named, err := namedHub(ctx, a, name)
-		if err != nil {
-			return nil, err
-		}
-		if named.found {
-			hub := named.station
-			out := map[string]any{"id": hub.Hub.StationID, fName: hub.Name, fKind: kindStation}
-			if also := hubNameAlsoMeans(name, hub, match); also != "" {
-				out["ambiguity"] = also
-			}
-
-			return out, nil
+		hub, err := hubEntity(ctx, a, name, match)
+		if err != nil || hub != nil {
+			return hub, err
 		}
 	}
 	if match.Chosen != nil {
@@ -204,6 +195,30 @@ func resolveEntity(ctx context.Context, a *actor, name string, characterID int, 
 	}
 
 	return nil, UnresolvedError{Names: []string{name}}
+}
+
+func entityByID(ctx context.Context, a *actor, id, characterID int) (map[string]any, error) {
+	n, err := a.Resolver.Name(ctx, id, &characterID)
+	if err != nil {
+		return nil, wrap("entityByID", err)
+	}
+
+	return map[string]any{"id": id, fName: n, fKind: "id"}, nil
+}
+
+// hubEntity is the station of the trade hub the name means, or nil when the name is no hub's.
+func hubEntity(ctx context.Context, a *actor, name string, match esi.NameResolution) (map[string]any, error) {
+	named, err := namedHub(ctx, a, name)
+	if err != nil || !named.found {
+		return nil, err
+	}
+	hub := named.station
+	out := map[string]any{"id": hub.Hub.StationID, fName: hub.Name, fKind: kindStation}
+	if also := hubNameAlsoMeans(name, hub, match); also != "" {
+		out["ambiguity"] = also
+	}
+
+	return out, nil
 }
 
 type windowPlan struct {

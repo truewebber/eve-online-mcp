@@ -184,21 +184,10 @@ func (c *Client) request(ctx context.Context, in httpCall) (*nhttp.Response, err
 	if err := c.bucket.take(); err != nil {
 		return nil, err
 	}
-	u := c.endpoint(in.route.String(), in.params)
-	var body io.Reader
-	if in.jsonBody != nil {
-		raw, err := json.Marshal(in.jsonBody)
-		if err != nil {
-			return nil, wrap("request", err)
-		}
-		body = bytes.NewReader(raw)
-	}
-	req, err := nhttp.NewRequestWithContext(ctx, in.method, u.String(), body)
+	req, err := c.newRequest(ctx, in)
 	if err != nil {
-		return nil, wrap("request", err)
+		return nil, err
 	}
-	req.Header = in.headers.Clone()
-	req.Pattern = in.route.Pattern()
 	c.sem <- struct{}{}
 	start := time.Now()
 	resp, err := c.http.Do(req)
@@ -226,6 +215,26 @@ func (c *Client) request(ctx context.Context, in httpCall) (*nhttp.Response, err
 	}
 
 	return resp, nil
+}
+
+func (c *Client) newRequest(ctx context.Context, in httpCall) (*nhttp.Request, error) {
+	u := c.endpoint(in.route.String(), in.params)
+	var body io.Reader
+	if in.jsonBody != nil {
+		raw, err := json.Marshal(in.jsonBody)
+		if err != nil {
+			return nil, wrap("newRequest", err)
+		}
+		body = bytes.NewReader(raw)
+	}
+	req, err := nhttp.NewRequestWithContext(ctx, in.method, u.String(), body)
+	if err != nil {
+		return nil, wrap("newRequest", err)
+	}
+	req.Header = in.headers.Clone()
+	req.Pattern = in.route.Pattern()
+
+	return req, nil
 }
 
 func (c *Client) retryOrNetErr(ctx context.Context, in httpCall, err error) (*nhttp.Response, error) {

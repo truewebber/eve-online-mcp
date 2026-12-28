@@ -41,6 +41,18 @@ func seedCharacter(t *testing.T, chars character.Repository, id int64) {
 	}
 }
 
+func signIn(t *testing.T, repo *Repo, characterID int64, refreshToken string) *session.Session {
+	t.Helper()
+	created, err := repo.Create(t.Context(), session.Session{
+		CharacterID: characterID, RefreshToken: refreshToken, Scopes: []string{}, MCPClientID: "c",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return created
+}
+
 func TestCreateAndLiveByID(t *testing.T) {
 	t.Parallel()
 	opened := openRepo(t)
@@ -69,13 +81,7 @@ func TestRevokeAllClearsTokens(t *testing.T) {
 	repo, chars := opened.repo, opened.characters
 	ctx := context.Background()
 	seedCharacter(t, chars, 12)
-	created, err := repo.Create(ctx, session.Session{
-		CharacterID: 12, RefreshToken: "rt-live", Scopes: []string{},
-		MCPClientID: "c",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	created := signIn(t, repo, 12, "rt-live")
 	revoked, err := repo.RevokeAllForCharacter(ctx, 12)
 	if err != nil {
 		t.Fatal(err)
@@ -97,13 +103,7 @@ func TestExpiredUnrevokedDoesNotBlockCreate(t *testing.T) {
 	repo, chars, db := opened.repo, opened.characters, opened.db
 	ctx := context.Background()
 	seedCharacter(t, chars, 13)
-	old, err := repo.Create(ctx, session.Session{
-		CharacterID: 13, RefreshToken: "old", Scopes: []string{},
-		MCPClientID: "c",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	old := signIn(t, repo, 13, "old")
 	if _, err := db.Pool().Exec(ctx, ageValidTilSQL, old.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -117,13 +117,7 @@ func TestExpiredUnrevokedDoesNotBlockCreate(t *testing.T) {
 	if len(revoked.IDs) != 1 {
 		t.Fatalf("want expired row revoked, got %+v", revoked)
 	}
-	next, err := repo.Create(ctx, session.Session{
-		CharacterID: 13, RefreshToken: "new", Scopes: []string{},
-		MCPClientID: "c",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	next := signIn(t, repo, 13, "new")
 	if next.ID == old.ID {
 		t.Fatal("replaced session reused id")
 	}
@@ -135,13 +129,7 @@ func TestLockForRefreshSerializesAndRereads(t *testing.T) {
 	repo, chars := opened.repo, opened.characters
 	ctx := context.Background()
 	seedCharacter(t, chars, 14)
-	row, err := repo.Create(ctx, session.Session{
-		CharacterID: 14, RefreshToken: "old", Scopes: []string{},
-		MCPClientID: "c",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	row := signIn(t, repo, 14, "old")
 	race := startRefreshLockRace(ctx, repo, row.ID)
 	race.assertHeld(t)
 	race.finish(t)
@@ -254,18 +242,8 @@ func TestExpireValidTil(t *testing.T) {
 	ctx := context.Background()
 	seedCharacter(t, chars, 15)
 	seedCharacter(t, chars, 16)
-	expired, err := repo.Create(ctx, session.Session{
-		CharacterID: 15, RefreshToken: "rt-exp", Scopes: []string{}, MCPClientID: "c",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	live, err := repo.Create(ctx, session.Session{
-		CharacterID: 16, RefreshToken: "rt-ok", Scopes: []string{}, MCPClientID: "c",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	expired := signIn(t, repo, 15, "rt-exp")
+	live := signIn(t, repo, 16, "rt-ok")
 	if _, err := db.Pool().Exec(ctx, ageValidTilSQL, expired.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -332,18 +310,8 @@ func TestPurgeRevoked(t *testing.T) {
 	ctx := context.Background()
 	seedCharacter(t, chars, 17)
 	seedCharacter(t, chars, 18)
-	old, err := repo.Create(ctx, session.Session{
-		CharacterID: 17, RefreshToken: "aged", Scopes: []string{}, MCPClientID: "c",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	recent, err := repo.Create(ctx, session.Session{
-		CharacterID: 18, RefreshToken: "new", Scopes: []string{}, MCPClientID: "c",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	old := signIn(t, repo, 17, "aged")
+	recent := signIn(t, repo, 18, "new")
 	if _, err := repo.Revoke(ctx, old.ID); err != nil {
 		t.Fatal(err)
 	}

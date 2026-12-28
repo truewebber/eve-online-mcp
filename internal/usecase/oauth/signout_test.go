@@ -9,7 +9,6 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/truewebber/eve-online-mcp/internal/domain/authcode"
-	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	"github.com/truewebber/eve-online-mcp/internal/domain/loginstate"
 	dbsession "github.com/truewebber/eve-online-mcp/internal/domain/session"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
@@ -83,14 +82,18 @@ func waitUntilSignOutWaitsForCharacterLock(t *testing.T, db *postgres.DB, charac
 	}
 }
 
-func TestASignOutInTheMiddleOfACallbackWaitsAndThenSeesItsCode(t *testing.T) {
-	t.Parallel()
-	db := openDB(t)
+type callbackHeld struct {
+	server *Server
+	codes  codesWithPutHeld
+	old    *dbsession.Session
+}
+
+// holdCallback is a server whose callback for the character stops right before it stores its code.
+// The character already has a session, and a login waits for the callback "eve-code", "eve-state".
+func holdCallback(t *testing.T, db *postgres.DB, characterID int64) callbackHeld {
+	t.Helper()
 	ctx := t.Context()
-	const characterID int64 = 2112000733
-	if err := characters(t, db).Upsert(ctx, character.Character{ID: characterID, Name: janeDoe, OwnerHash: "h"}); err != nil {
-		t.Fatal(err)
-	}
+	seedJaneDoe(t, db, characterID)
 	old, err := sessions(t, db).Create(ctx, dbsession.Session{
 		CharacterID: characterID, RefreshToken: "rt-old", Scopes: write.RequestedScopes(), MCPClientID: "c",
 	})
@@ -105,25 +108,35 @@ func TestASignOutInTheMiddleOfACallbackWaitsAndThenSeesItsCode(t *testing.T) {
 	ccp := ssoNotExpectingRevoke(t)
 	ccp.EXPECT().ExchangeCode(gomock.Any(), "eve-code", "v").Return(grantedToken(int(characterID), janeDoe, newRT, "h"), nil)
 	held := holdPutOfCodes(t, db)
-	s := testServerOver(t, db, ccp, held.repo)
 
-	type callbackResult struct {
-		authorized Authorization
-		err        error
-	}
+	return callbackHeld{server: testServerOver(t, db, ccp, held.repo), codes: held, old: old}
+}
+
+type callbackResult struct {
+	authorized Authorization
+	err        error
+}
+
+func TestASignOutInTheMiddleOfACallbackWaitsAndThenSeesItsCode(t *testing.T) {
+	t.Parallel()
+	db := openDB(t)
+	ctx := t.Context()
+	const characterID int64 = 2112000733
+	held := holdCallback(t, db, characterID)
+	s := held.server
 	calledBack := make(chan callbackResult, 1)
 	go func() {
 		authorized, err := s.CompleteCallback(ctx, "eve-code", "eve-state")
 		calledBack <- callbackResult{authorized: authorized, err: err}
 	}()
-	<-held.reached
+	<-held.codes.reached
 	signedOut := make(chan error, 1)
 	go func() {
-		_, err := s.sessionFor(int(characterID), old.ID).Logout(ctx)
+		_, err := s.sessionFor(int(characterID), held.old.ID).Logout(ctx)
 		signedOut <- err
 	}()
 	waitUntilSignOutWaitsForCharacterLock(t, db, characterID, signedOut)
-	held.release()
+	held.codes.release()
 	parked := <-calledBack
 	if parked.err != nil {
 		t.Fatal(parked.err)
@@ -131,16 +144,22 @@ func TestASignOutInTheMiddleOfACallbackWaitsAndThenSeesItsCode(t *testing.T) {
 	if err := <-signedOut; err != nil {
 		t.Fatal(err)
 	}
+	checkTheNewSignInStands(t, db, s, characterID, parked.authorized)
+}
 
+// checkTheNewSignInStands: the character is not deleted, the callback's code exchanges, and the session it gives answers.
+func checkTheNewSignInStands(t *testing.T, db *postgres.DB, s *Server, characterID int64, authorized Authorization) {
+	t.Helper()
+	ctx := t.Context()
 	var deleted bool
 	if err := db.Pool().QueryRow(ctx, characterDeletedSQL, characterID).Scan(&deleted); err != nil || deleted {
 		t.Fatalf("character soft-deleted %v err %v", deleted, err)
 	}
-	if parked.authorized.RedirectURI != redirect || parked.authorized.Code == "" {
-		t.Fatalf("authorized %+v", parked.authorized)
+	if authorized.RedirectURI != redirect || authorized.Code == "" {
+		t.Fatalf("authorized %+v", authorized)
 	}
 	if _, err := s.Exchange(ctx, CodeExchange{
-		Code: parked.authorized.Code, Verifier: pkceVerifier, RedirectURI: redirect,
+		Code: authorized.Code, Verifier: pkceVerifier, RedirectURI: redirect,
 	}); err != nil {
 		t.Fatalf("exchange: %v", err)
 	}

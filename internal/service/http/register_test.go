@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -136,6 +137,10 @@ type refusal struct {
 }
 
 func refusals() []refusal {
+	return slices.Concat(redirectRefusals(), metadataRefusals())
+}
+
+func redirectRefusals() []refusal {
 	return []refusal{
 		{
 			name: "ChatGPT on an instance that has not added its callback",
@@ -165,6 +170,17 @@ func refusals() []refusal {
 			logLacks: []string{"statement.signature", "s3cr3t-value", "reg-token-value", "nested-token-value"},
 		},
 		{
+			name:        "a client name ten thousand characters long",
+			body:        `{"redirect_uris":["` + chatGPTCallback + `"],"client_name":"` + strings.Repeat("A", 10_000) + `"}`,
+			contentType: contentJSON, code: codeInvalidRedirect, reason: reasonNotOnList,
+			logHas: []string{chatGPTCallback, logCut}, logLacks: []string{strings.Repeat("A", logTextMax+1)},
+		},
+	}
+}
+
+func metadataRefusals() []refusal {
+	return []refusal{
+		{
 			name:        "a client that sends no redirect_uris",
 			body:        `{"client_name":"Some Agent"}`,
 			contentType: contentJSON, code: codeInvalidMetadata, reason: reasonNoRedirects,
@@ -181,12 +197,6 @@ func refusals() []refusal {
 			body:        `{"redirect_uris":["` + chatGPTCallback + `"],"client_name":"` + strings.Repeat("A", 64<<10) + `"}`,
 			contentType: contentJSON, code: codeInvalidMetadata, reason: reasonTooLarge,
 			logHas: []string{`"request":{}`}, logLacks: []string{"AAAA"},
-		},
-		{
-			name:        "a client name ten thousand characters long",
-			body:        `{"redirect_uris":["` + chatGPTCallback + `"],"client_name":"` + strings.Repeat("A", 10_000) + `"}`,
-			contentType: contentJSON, code: codeInvalidRedirect, reason: reasonNotOnList,
-			logHas: []string{chatGPTCallback, logCut}, logLacks: []string{strings.Repeat("A", logTextMax+1)},
 		},
 	}
 }

@@ -29,11 +29,8 @@ func eveSocialNotifications(ctx context.Context, a *actor, in SocialNotification
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-characters.read_notifications.v1", "notifications")
 	if err != nil {
-		return nil, wrap("eveSocialNotifications", err)
-	}
-	if err := a.RequireScope(token, "esi-characters.read_notifications.v1", "notifications"); err != nil {
 		return nil, wrap("eveSocialNotifications", err)
 	}
 	cid := token.CharacterID
@@ -45,40 +42,22 @@ func eveSocialNotifications(ctx context.Context, a *actor, in SocialNotification
 	if len(notes) == 0 {
 		return map[string]any{fCharacter: token.CharacterName, "notifications": []any{}, fDataAge: result.StaleNote()}, nil
 	}
-	senders := map[int]struct{}{}
+	senders := make([]int, 0, len(notes))
 	for _, n := range notes {
-		if j.Int(n["sender_id"]) != 0 {
-			senders[j.Int(n["sender_id"])] = struct{}{}
-		}
+		senders = append(senders, j.Int(n["sender_id"]))
 	}
-	names, err := a.Resolver.Names(ctx, setToList(senders), nil)
+	names, err := a.Resolver.Names(ctx, senders, nil)
 	if err != nil {
 		return nil, wrap("eveSocialNotifications", err)
 	}
 	sort.Slice(notes, func(i, k int) bool { return j.Str(notes[i][fTimestamp]) > j.Str(notes[k][fTimestamp]) })
-	var rows []map[string]any
+	rows := make([]map[string]any, 0, len(notes))
 	unread := 0
 	for _, n := range notes {
-		from := names[j.Int(n["sender_id"])]
-		if from == "" {
-			from = j.Str(n["sender_type"])
-		}
-		detail := strings.ReplaceAll(j.Str(n["text"]), "\n", " ")
-		if len(detail) > textPreview {
-			detail = detail[:textPreview]
-		}
-		var det any
-		if detail != "" {
-			det = detail
-		}
-		read := j.Bool(n["is_read"])
-		if !read {
+		if !j.Bool(n["is_read"]) {
 			unread++
 		}
-		rows = append(rows, map[string]any{
-			fType: n[fType], fFrom: from, fTimestamp: n[fTimestamp],
-			fRead: read, "detail": det,
-		})
+		rows = append(rows, notificationRow(n, names))
 	}
 	paged := applyLimit(rows, limitOr(in.Limit, limitDefault), "")
 
@@ -88,15 +67,32 @@ func eveSocialNotifications(ctx context.Context, a *actor, in SocialNotification
 	}, paged.fields), nil
 }
 
+func notificationRow(n map[string]any, names map[int]string) map[string]any {
+	from := names[j.Int(n["sender_id"])]
+	if from == "" {
+		from = j.Str(n["sender_type"])
+	}
+	detail := strings.ReplaceAll(j.Str(n["text"]), "\n", " ")
+	if len(detail) > textPreview {
+		detail = detail[:textPreview]
+	}
+	var det any
+	if detail != "" {
+		det = detail
+	}
+
+	return map[string]any{
+		fType: n[fType], fFrom: from, fTimestamp: n[fTimestamp],
+		fRead: j.Bool(n["is_read"]), "detail": det,
+	}
+}
+
 func eveFittingList(ctx context.Context, a *actor, in FittingListIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.Character(ctx)
+	token, err := a.scopedCharacter(ctx, "esi-fittings.read_fittings.v1", fFittings)
 	if err != nil {
-		return nil, wrap("eveFittingList", err)
-	}
-	if err := a.RequireScope(token, "esi-fittings.read_fittings.v1", fFittings); err != nil {
 		return nil, wrap("eveFittingList", err)
 	}
 	cid := token.CharacterID
@@ -119,24 +115,9 @@ func eveFittingList(ctx context.Context, a *actor, in FittingListIn) (any, error
 	if err != nil {
 		return nil, wrap("eveFittingList", err)
 	}
-	var rows []map[string]any
+	rows := make([]map[string]any, 0, len(fittings))
 	for _, f := range fittings {
-		var mods []string
-		for _, i := range j.Maps(f[fItems]) {
-			mods = append(mods, fmt.Sprintf("%v x%v [%v]", nameOr(names, j.Int(i[fTypeID])), i[fQuantity], i["flag"]))
-		}
-		desc := j.Str(f[fDescription])
-		if len(desc) > fittingDescPreview {
-			desc = desc[:fittingDescPreview]
-		}
-		var d any
-		if desc != "" {
-			d = desc
-		}
-		rows = append(rows, map[string]any{
-			fFittingID: f[fFittingID], fName: f[fName], fShip: names[j.Int(f[fShipTypeID])],
-			"module_count": len(j.Slice(f[fItems])), fDescription: d, fModules: mods,
-		})
+		rows = append(rows, fittingRow(f, names))
 	}
 	paged := applyLimit(rows, limitOr(in.Limit, limitShort), "")
 
@@ -144,6 +125,27 @@ func eveFittingList(ctx context.Context, a *actor, in FittingListIn) (any, error
 		fCharacter: token.CharacterName, fDataAge: result.StaleNote(),
 		fFittings: project(paged.Rows, []string{fFittingID, fName, fShip, "module_count"}, concise(in.ResponseFormat)),
 	}, paged.fields), nil
+}
+
+func fittingRow(f map[string]any, names map[int]string) map[string]any {
+	items := j.Maps(f[fItems])
+	mods := make([]string, 0, len(items))
+	for _, i := range items {
+		mods = append(mods, fmt.Sprintf("%v x%v [%v]", nameOr(names, j.Int(i[fTypeID])), i[fQuantity], i["flag"]))
+	}
+	desc := j.Str(f[fDescription])
+	if len(desc) > fittingDescPreview {
+		desc = desc[:fittingDescPreview]
+	}
+	var d any
+	if desc != "" {
+		d = desc
+	}
+
+	return map[string]any{
+		fFittingID: f[fFittingID], fName: f[fName], fShip: names[j.Int(f[fShipTypeID])],
+		"module_count": len(j.Slice(f[fItems])), fDescription: d, fModules: mods,
+	}
 }
 
 func stripMarkup(body string) string {

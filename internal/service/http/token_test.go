@@ -84,14 +84,15 @@ func codeGrant(code string) string {
 	}.Encode()
 }
 
-func TestTokenEndpointRefusesWithACodeAndNoDescription(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name, path, contentType, body string
-		stub                          func(tokenDesk)
-		status                        int
-		code                          string
-	}{
+type tokenRefusal struct {
+	name, path, contentType, body string
+	stub                          func(tokenDesk)
+	status                        int
+	code                          string
+}
+
+func tokenRefusals() []tokenRefusal {
+	return []tokenRefusal{
 		{
 			name: "a grant type it does not serve", path: exchangeEndpoint, contentType: contentForm,
 			body: "grant_type=password", status: http.StatusBadRequest, code: codeUnsupported,
@@ -119,7 +120,12 @@ func TestTokenEndpointRefusesWithACodeAndNoDescription(t *testing.T) {
 			name: "a registration that is not JSON", path: "/oauth/register", contentType: contentJSON, body: "{",
 			status: http.StatusBadRequest, code: codeInvalidMetadata,
 		},
-	} {
+	}
+}
+
+func TestTokenEndpointRefusesWithACodeAndNoDescription(t *testing.T) {
+	t.Parallel()
+	for _, tc := range tokenRefusals() {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			desk := openTokenDesk(t)

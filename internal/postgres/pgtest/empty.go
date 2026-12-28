@@ -18,13 +18,8 @@ const (
 	dropDatabaseForce = " WITH (FORCE)"
 )
 
-func EmptyDatabase(tb testing.TB) string {
+func parseDatabaseURL(tb testing.TB, src string) *url.URL {
 	tb.Helper()
-	src := os.Getenv("DATABASE_URL")
-	if src == "" {
-		tb.Skip("DATABASE_URL is unset; run `make postgres` then `make migrate`")
-	}
-
 	u, err := url.Parse(src)
 	if err != nil {
 		tb.Fatalf("DATABASE_URL: %v", err)
@@ -33,11 +28,28 @@ func EmptyDatabase(tb testing.TB) string {
 		tb.Fatal("DATABASE_URL must be a URL with a host")
 	}
 
+	return u
+}
+
+func randomDatabaseName(tb testing.TB) string {
+	tb.Helper()
 	var id [8]byte
 	if _, err := rand.Read(id[:]); err != nil {
 		tb.Fatal(err)
 	}
-	name := fmt.Sprintf("eve_mcp_mig_%x", id)
+
+	return fmt.Sprintf("eve_mcp_mig_%x", id)
+}
+
+func EmptyDatabase(tb testing.TB) string {
+	tb.Helper()
+	src := os.Getenv("DATABASE_URL")
+	if src == "" {
+		tb.Skip("DATABASE_URL is unset; run `make postgres` then `make migrate`")
+	}
+
+	u := parseDatabaseURL(tb, src)
+	name := randomDatabaseName(tb)
 	ident := pgx.Identifier{name}.Sanitize()
 
 	ctx := context.Background()

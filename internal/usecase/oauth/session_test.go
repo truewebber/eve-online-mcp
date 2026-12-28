@@ -11,7 +11,6 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
 	"github.com/truewebber/eve-online-mcp/internal/domain/authcode"
-	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	dbsession "github.com/truewebber/eve-online-mcp/internal/domain/session"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
 	"github.com/truewebber/eve-online-mcp/internal/postgres"
@@ -27,15 +26,20 @@ const (
 	countCodesSQL       = `SELECT count(*) FROM auth_codes`
 )
 
-func exchangeOK(t *testing.T, s *Server, db *postgres.DB, characterID int64, code, refresh string) Access {
-	t.Helper()
-	ctx := context.Background()
-	if err := codes(t, db).Put(ctx, authcode.Code{
+// parkedFor is an authorization code that waits two minutes for its exchange.
+func parkedFor(characterID int64, code, refresh string) authcode.Code {
+	return authcode.Code{
 		Value: code, CharacterID: characterID, RefreshToken: refresh,
 		Scopes: []string{scopePublic}, MCPClientID: "c",
 		RedirectURI: redirect, CodeChallenge: pkceChallenge,
 		ExpiresAt: time.Now().Add(2 * time.Minute),
-	}); err != nil {
+	}
+}
+
+func exchangeOK(t *testing.T, s *Server, db *postgres.DB, characterID int64, code, refresh string) Access {
+	t.Helper()
+	ctx := context.Background()
+	if err := codes(t, db).Put(ctx, parkedFor(characterID, code, refresh)); err != nil {
 		t.Fatal(err)
 	}
 	tokens, err := s.Exchange(ctx, CodeExchange{Code: code, Verifier: pkceVerifier, RedirectURI: redirect})
@@ -55,11 +59,7 @@ func TestConcurrentExchangesReplace(t *testing.T) {
 	db := openDB(t)
 	ctx := context.Background()
 	const characterID int64 = 501
-	if err := characters(t, db).Upsert(ctx, character.Character{
-		ID: characterID, Name: janeDoe, OwnerHash: "h",
-	}); err != nil {
-		t.Fatal(err)
-	}
+	seedJaneDoe(t, db, characterID)
 	s := testServerSSO(t, db, ssoNotExpectingRevoke(t))
 
 	var wg sync.WaitGroup
@@ -69,12 +69,7 @@ func TestConcurrentExchangesReplace(t *testing.T) {
 		{"ex-b", "rt-b"},
 	} {
 		wg.Go(func() {
-			if err := codes(t, db).Put(ctx, authcode.Code{
-				Value: spec.code, CharacterID: characterID, RefreshToken: spec.rt,
-				Scopes: []string{scopePublic}, MCPClientID: "c",
-				RedirectURI: redirect, CodeChallenge: pkceChallenge,
-				ExpiresAt: time.Now().Add(2 * time.Minute),
-			}); err != nil {
+			if err := codes(t, db).Put(ctx, parkedFor(characterID, spec.code, spec.rt)); err != nil {
 				errc <- err
 
 				return
@@ -104,11 +99,7 @@ func TestRevokedSIDIsUnauthorized(t *testing.T) {
 	db := openDB(t)
 	ctx := context.Background()
 	const characterID int64 = 502
-	if err := characters(t, db).Upsert(ctx, character.Character{
-		ID: characterID, Name: janeDoe, OwnerHash: "h",
-	}); err != nil {
-		t.Fatal(err)
-	}
+	seedJaneDoe(t, db, characterID)
 	s := testServer(t, db)
 	ref := exchangeOK(t, s, db, characterID, "kick", "rt-kick")
 	raw, err := s.IssueAccess(ref.CharacterID, ref.SessionID)
@@ -131,11 +122,7 @@ func TestExpiredUnrevokedDoesNotBlockSignIn(t *testing.T) {
 	db := openDB(t)
 	ctx := context.Background()
 	const characterID int64 = 503
-	if err := characters(t, db).Upsert(ctx, character.Character{
-		ID: characterID, Name: janeDoe, OwnerHash: "h",
-	}); err != nil {
-		t.Fatal(err)
-	}
+	seedJaneDoe(t, db, characterID)
 	old, err := sessions(t, db).Create(ctx, dbsession.Session{
 		CharacterID: characterID, RefreshToken: "old-rt", Scopes: []string{},
 		MCPClientID: "c",
@@ -160,13 +147,8 @@ func TestExpiredUnrevokedDoesNotBlockSignIn(t *testing.T) {
 func TestRuntimeRebuildsGrantOnNewSID(t *testing.T) {
 	t.Parallel()
 	db := openDB(t)
-	ctx := context.Background()
 	const characterID int64 = 504
-	if err := characters(t, db).Upsert(ctx, character.Character{
-		ID: characterID, Name: janeDoe, OwnerHash: "h",
-	}); err != nil {
-		t.Fatal(err)
-	}
+	seedJaneDoe(t, db, characterID)
 	s := testServer(t, db)
 	a := exchangeOK(t, s, db, characterID, "sid-a", "rt-a")
 	runtimeA := s.sessionFor(int(characterID), a.SessionID)
@@ -198,11 +180,7 @@ func TestAReplacedGrantIsForgottenAfterTheCommitAndNotRevokedAtCCP(t *testing.T)
 	db := openDB(t)
 	ctx := context.Background()
 	const characterID int64 = 505
-	if err := characters(t, db).Upsert(ctx, character.Character{
-		ID: characterID, Name: janeDoe, OwnerHash: "h",
-	}); err != nil {
-		t.Fatal(err)
-	}
+	seedJaneDoe(t, db, characterID)
 	m := mocks.NewMockSSOClient(gomock.NewController(t))
 	m.EXPECT().ForgetAccess("rt-first").Do(func(string) {
 		var live string
@@ -223,11 +201,7 @@ func TestScopeDriftRevokesThen401(t *testing.T) {
 	db := openDB(t)
 	ctx := context.Background()
 	const characterID int64 = 507
-	if err := characters(t, db).Upsert(ctx, character.Character{
-		ID: characterID, Name: janeDoe, OwnerHash: "h",
-	}); err != nil {
-		t.Fatal(err)
-	}
+	seedJaneDoe(t, db, characterID)
 	row, err := sessions(t, db).Create(ctx, dbsession.Session{
 		CharacterID: characterID, RefreshToken: "rt", Scopes: []string{scopePublic},
 		MCPClientID: "c",

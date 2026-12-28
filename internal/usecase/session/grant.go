@@ -240,24 +240,10 @@ func (s *Session) AccessToken(ctx context.Context) (string, error) {
 
 	var access string
 	err := s.sessions.LockForRefresh(ctx, sid, func(row string) (string, error) {
-		s.grantMu.Lock()
-		defer s.grantMu.Unlock()
-		if expected != "" && row != expected {
-			s.grant.refresh = row
-			if tok := s.grant.live(); tok != "" {
-				access = tok
+		fresh, err := s.refreshLocked(ctx, expected, row)
+		access = fresh.access
 
-				return row, nil
-			}
-		}
-		tok, err := s.sso.AccessToken(ctx, row)
-		if err != nil {
-			return "", wrap("AccessToken", err)
-		}
-		s.grant = &grantState{refresh: tok.RefreshToken, access: tok.AccessToken, expiry: tok.AccessExpiresAt}
-		access = tok.AccessToken
-
-		return tok.RefreshToken, nil
+		return fresh.refresh, err
 	})
 	if errors.Is(err, sso.ErrInvalidGrant) {
 		if _, revErr := s.sessions.Revoke(ctx, sid); revErr != nil {
@@ -271,6 +257,30 @@ func (s *Session) AccessToken(ctx context.Context) (string, error) {
 	}
 
 	return access, nil
+}
+
+type freshGrant struct {
+	access, refresh string
+}
+
+// refreshLocked runs while the session row is locked. A refresh token other than the expected one means
+// another holder of the session refreshed first; its access token is used while it lives. Otherwise CCP is asked.
+func (s *Session) refreshLocked(ctx context.Context, expected, row string) (freshGrant, error) {
+	s.grantMu.Lock()
+	defer s.grantMu.Unlock()
+	if expected != "" && row != expected {
+		s.grant.refresh = row
+		if tok := s.grant.live(); tok != "" {
+			return freshGrant{access: tok, refresh: row}, nil
+		}
+	}
+	tok, err := s.sso.AccessToken(ctx, row)
+	if err != nil {
+		return freshGrant{}, wrap("AccessToken", err)
+	}
+	s.grant = &grantState{refresh: tok.RefreshToken, access: tok.AccessToken, expiry: tok.AccessExpiresAt}
+
+	return freshGrant{access: tok.AccessToken, refresh: tok.RefreshToken}, nil
 }
 
 func (s *Session) revokeIfScopesFallShort(ctx context.Context, granted []string) error {

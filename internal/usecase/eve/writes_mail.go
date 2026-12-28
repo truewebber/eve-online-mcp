@@ -119,24 +119,34 @@ func eveMailDelete(ctx context.Context, a *actor, in MailDeleteIn) (any, error) 
 	return map[string]any{fStatus: vDone, "deleted_subject": mail[fSubject]}, nil
 }
 
+// pricedRecipients resolves who the mail goes to and what CSPA they charge, and refuses a charge above the approved one.
+func pricedRecipients(ctx context.Context, a *actor, senderID int, in MailSendIn) (mailRecipients, float64, error) {
+	if len(in.To) > mailRecipientsMax {
+		return mailRecipients{}, 0, ValidationError{Field: "to", Invariant: "must have at most 20 names"}
+	}
+	resolved, err := resolveMailRecipients(ctx, a, in.To)
+	if err != nil {
+		return mailRecipients{}, 0, err
+	}
+	charge, err := priceCSPA(ctx, a, senderID, resolved.characterIDs)
+	if err != nil {
+		return mailRecipients{}, 0, err
+	}
+	if charge > float64(in.ApprovedCost) {
+		return mailRecipients{}, 0, CSPAExceedsError{Cost: charge, Approved: in.ApprovedCost}
+	}
+
+	return resolved, charge, nil
+}
+
 func eveMailSend(ctx context.Context, a *actor, in MailSendIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveMailSend", err)
 	}
-	if len(in.To) > mailRecipientsMax {
-		return nil, ValidationError{Field: "to", Invariant: "must have at most 20 names"}
-	}
-	resolved, err := resolveMailRecipients(ctx, a, in.To)
+	resolved, charge, err := pricedRecipients(ctx, a, token.CharacterID, in)
 	if err != nil {
 		return nil, err
-	}
-	charge, err := priceCSPA(ctx, a, token.CharacterID, resolved.characterIDs)
-	if err != nil {
-		return nil, err
-	}
-	if charge > float64(in.ApprovedCost) {
-		return nil, CSPAExceedsError{Cost: charge, Approved: in.ApprovedCost}
 	}
 	clipped := clipMail(in.Subject, in.Body)
 	payload := map[string]any{fRecipients: resolved.recipients, fSubject: clipped.subject, fBody: clipped.body, fApprovedCost: in.ApprovedCost}
@@ -341,6 +351,12 @@ func resolveComposeRecipients(ctx context.Context, a *actor, to []string, toGrou
 	if strings.TrimSpace(toGroup) == "" {
 		return out, nil
 	}
+
+	return composeGroup(ctx, a, out, toGroup)
+}
+
+// composeGroup adds the corporation or alliance the draft is addressed to; any other name is not a group.
+func composeGroup(ctx context.Context, a *actor, out composeRecipients, toGroup string) (composeRecipients, error) {
 	group, err := resolveMailRecipients(ctx, a, []string{toGroup})
 	if err != nil {
 		return composeRecipients{}, err

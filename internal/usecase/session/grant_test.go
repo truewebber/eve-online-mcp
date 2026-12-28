@@ -31,24 +31,35 @@ func testRuntime(t *testing.T, db *postgres.DB, ssoClient sso.Client) *Session {
 	return runtime
 }
 
+func seedPilot(t *testing.T, db *postgres.DB, characterID int64) {
+	t.Helper()
+	if err := pgtest.Repo(t, characterpgx.New, db.Pool()).Upsert(t.Context(), character.Character{
+		ID: characterID, Name: "P", OwnerHash: "h",
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func signIn(t *testing.T, db *postgres.DB, characterID int64, refreshToken string) *dbsession.Session {
+	t.Helper()
+	row, err := pgtest.Repo(t, sessionpgx.New, db.Pool()).Create(t.Context(), dbsession.Session{
+		CharacterID: characterID, RefreshToken: refreshToken, Scopes: []string{}, MCPClientID: "c",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return row
+}
+
 func TestConcurrentRefreshOneCCPCall(t *testing.T) {
 	t.Parallel()
 	logger := mocks.QuietLogger(gomock.NewController(t))
 	db := pgtest.Open(t, logger)
 	ctx := context.Background()
 	const characterID int64 = 701
-	if err := pgtest.Repo(t, characterpgx.New, db.Pool()).Upsert(ctx, character.Character{
-		ID: characterID, Name: "P", OwnerHash: "h",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	row, err := pgtest.Repo(t, sessionpgx.New, db.Pool()).Create(ctx, dbsession.Session{
-		CharacterID: characterID, RefreshToken: "R", Scopes: []string{},
-		MCPClientID: "c",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	seedPilot(t, db, characterID)
+	row := signIn(t, db, characterID, "R")
 	var calls atomic.Int64
 	ctrl := gomock.NewController(t)
 	m := mocks.NewMockSSOClient(ctrl)
@@ -90,29 +101,13 @@ func TestRebuildGrantClearsAccess(t *testing.T) {
 	db := pgtest.Open(t, logger)
 	ctx := context.Background()
 	const characterID int64 = 702
-	if err := pgtest.Repo(t, characterpgx.New, db.Pool()).Upsert(ctx, character.Character{
-		ID: characterID, Name: "P", OwnerHash: "h",
-	}); err != nil {
-		t.Fatal(err)
-	}
+	seedPilot(t, db, characterID)
 	repo := pgtest.Repo(t, sessionpgx.New, db.Pool())
-	a, err := repo.Create(ctx, dbsession.Session{
-		CharacterID: characterID, RefreshToken: "ra", Scopes: []string{},
-		MCPClientID: "c",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := signIn(t, db, characterID, "ra")
 	if _, err := repo.Revoke(ctx, a.ID); err != nil {
 		t.Fatal(err)
 	}
-	b, err := repo.Create(ctx, dbsession.Session{
-		CharacterID: characterID, RefreshToken: "rb", Scopes: []string{},
-		MCPClientID: "c",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := signIn(t, db, characterID, "rb")
 	ctrl := gomock.NewController(t)
 	m := mocks.NewMockSSOClient(ctrl)
 	m.EXPECT().AccessToken(gomock.Any(), "rb").Return(&sso.CharacterToken{
@@ -140,18 +135,8 @@ func TestInvalidGrantRevokesRequestingSID(t *testing.T) {
 	db := pgtest.Open(t, logger)
 	ctx := context.Background()
 	const characterID int64 = 703
-	if err := pgtest.Repo(t, characterpgx.New, db.Pool()).Upsert(ctx, character.Character{
-		ID: characterID, Name: "P", OwnerHash: "h",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	row, err := pgtest.Repo(t, sessionpgx.New, db.Pool()).Create(ctx, dbsession.Session{
-		CharacterID: characterID, RefreshToken: "dead", Scopes: []string{},
-		MCPClientID: "c",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	seedPilot(t, db, characterID)
+	row := signIn(t, db, characterID, "dead")
 	ctrl := gomock.NewController(t)
 	m := mocks.NewMockSSOClient(ctrl)
 	m.EXPECT().AccessToken(gomock.Any(), "dead").Return(nil, sso.ErrInvalidGrant)
@@ -211,11 +196,7 @@ func TestCharacterRevokesOnScopeDrift(t *testing.T) {
 	db := pgtest.Open(t, logger)
 	ctx := context.Background()
 	const characterID int64 = 708
-	if err := pgtest.Repo(t, characterpgx.New, db.Pool()).Upsert(ctx, character.Character{
-		ID: characterID, Name: "P", OwnerHash: "h",
-	}); err != nil {
-		t.Fatal(err)
-	}
+	seedPilot(t, db, characterID)
 	row, err := pgtest.Repo(t, sessionpgx.New, db.Pool()).Create(ctx, dbsession.Session{
 		CharacterID: characterID, RefreshToken: "rt", Scopes: []string{"publicData"},
 		MCPClientID: "c",

@@ -52,12 +52,23 @@ func countedOrders(ctx context.Context, a *actor, orders []esi.MarketOrder, hub 
 
 		return out, nil
 	}
+	var err error
+	out.buys, out.unmeasured, err = buysReaching(ctx, a, buys, *hub)
+
+	return out, err
+}
+
+// buysReaching keeps the buy orders that reach the hub and counts those left out because
+// maxMeasuredSystems was reached.
+func buysReaching(ctx context.Context, a *actor, buys []esi.MarketOrder, hub tradeHub) ([]esi.MarketOrder, int, error) {
+	var reaching []esi.MarketOrder
+	unmeasured := 0
 	measured := map[int]gateDistance{}
 	for _, o := range buys {
-		reach := reachOf(o, *hub)
+		reach := reachOf(o, hub)
 		if reach.decided {
 			if reach.reaches {
-				out.buys = append(out.buys, o)
+				reaching = append(reaching, o)
 			}
 
 			continue
@@ -65,23 +76,23 @@ func countedOrders(ctx context.Context, a *actor, orders []esi.MarketOrder, hub 
 		distance, known := measured[o.SystemID]
 		if !known {
 			if len(measured) == maxMeasuredSystems {
-				out.unmeasured++
+				unmeasured++
 
 				continue
 			}
 			route, err := a.Resolver.Jumps(ctx, o.SystemID, hub.SystemID)
 			if err != nil {
-				return countedBook{}, wrap("countedOrders", err)
+				return nil, 0, wrap("buysReaching", err)
 			}
 			distance = gateDistance{jumps: route.Jumps, connected: route.Connected}
 			measured[o.SystemID] = distance
 		}
 		if distance.connected && distance.jumps <= reach.jumps {
-			out.buys = append(out.buys, o)
+			reaching = append(reaching, o)
 		}
 	}
 
-	return out, nil
+	return reaching, unmeasured, nil
 }
 
 type gateDistance struct {

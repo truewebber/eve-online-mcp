@@ -57,6 +57,10 @@ type marketQuestion struct {
 }
 
 func marketQuestions() []marketQuestion {
+	return slices.Concat(shipAndMineralQuestions(), blueprintAndSkillbookQuestions(), capitalAndCapsuleQuestions())
+}
+
+func shipAndMineralQuestions() []marketQuestion {
 	return []marketQuestion{
 		{
 			// A Perimeter structure bids 46.40M with range 1, one jump from Jita: a seller at
@@ -79,6 +83,11 @@ func marketQuestions() []marketQuestion {
 			sell: 3.92, buy: 3.77, sellVolume: 10_310_235_054, buyVolume: 5_999_804_150, spread: 3.83,
 			sellBeyond: outside{units: 3_114_299_407, next: 4.32}, buyBeyond: outside{units: 4_513_991_348, next: 3.39},
 		},
+	}
+}
+
+func blueprintAndSkillbookQuestions() []marketQuestion {
+	return []marketQuestion{
 		{
 			// The bug: 39 sell orders elsewhere in the region used to be shown as the Jita price.
 			name: "a blueprint nobody sells at Jita: no price, and a way forward",
@@ -104,6 +113,11 @@ func marketQuestions() []marketQuestion {
 			sell: 19_700, buy: 100, sellVolume: 1, buyVolume: 9983, spread: 99.49,
 			sellBeyond: outside{units: 8817, next: 29_400},
 		},
+	}
+}
+
+func capitalAndCapsuleQuestions() []marketQuestion {
+	return []marketQuestion{
 		{
 			// Bids reach Jita 4-4, the hulls are sold elsewhere in the region. The best bid, 165M,
 			// is from Perimeter with range 40; one more reaches from ten jumps away. The station
@@ -140,6 +154,10 @@ func plexAsksBeyond() outside { return outside{units: 2379, next: 6_500_000} }
 func plexBidsBeyond() outside { return outside{units: 1_193_844_791, next: 4_713_000} }
 
 func marketQuestionsElsewhere() []marketQuestion {
+	return slices.Concat(plexRegionQuestions(), plexHubQuestions())
+}
+
+func plexRegionQuestions() []marketQuestion {
 	return []marketQuestion{
 		{
 			// The best bid, 5.237M, is at a Perimeter structure; Jita 4-4 bids 5.223M.
@@ -171,6 +189,11 @@ func marketQuestionsElsewhere() []marketQuestion {
 			sellBeyond: plexAsksBeyond(), buyBeyond: plexBidsBeyond(),
 			note: []string{plexOneMarket, plexIgnored},
 		},
+	}
+}
+
+func plexHubQuestions() []marketQuestion {
+	return []marketQuestion{
 		{
 			name: "PLEX asked at a hub: the same quote, and the hub is said to be ignored",
 			item: itemPLEX, hub: hubAmarr, pricedAt: pricedAtPLEX,
