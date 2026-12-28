@@ -129,7 +129,12 @@ func (g *Game) withRenames(path string, body []byte) []byte {
 		}
 	}
 
-	return mustJSON(decoded)
+	renamed, err := json.Marshal(decoded)
+	if err != nil {
+		return body
+	}
+
+	return renamed
 }
 
 func structureAt(path string) int {
@@ -149,7 +154,7 @@ func stampNow(h nhttp.Header, etag string) {
 }
 
 func gameError(status int, message string) *nhttp.Response {
-	body := mustJSON(map[string]any{fieldError: message})
+	body := fmt.Appendf(nil, `{"error":%q}`, message)
 	header := nhttp.Header{}
 	header.Set("Content-Type", "application/json")
 	header.Set("X-Esi-Error-Limit-Remain", "100")

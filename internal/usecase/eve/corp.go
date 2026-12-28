@@ -193,7 +193,7 @@ func corpOverviewIdentity(ctx context.Context, a *actor, corp *corporation) (map
 		"corporation_kind": map[bool]string{true: "npc", false: "player"}[corp.IsNPC()],
 		"member_count":     public["member_count"], "ceo": n[j.Int(public["ceo_id"])],
 		fAlliance: n[j.Int(public["alliance_id"])],
-		"tax_pct": mathRound(j.Float(public["tax_rate"])*percentScale, decimalPlaces),
+		"tax_pct": mathRound(j.Float(j.Map(public["tax_rates"])["isk"]), decimalPlaces),
 	}, rolesForDisplay(corp)), nil
 }
 

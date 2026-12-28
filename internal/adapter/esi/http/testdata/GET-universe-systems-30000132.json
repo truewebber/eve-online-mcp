@@ -1,0 +1,169 @@
+{
+  "method": "GET",
+  "path": "/universe/systems/30000132",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 02:53:48 GMT",
+    "Etag": "W/\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Mon, 28 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Sun, 27 Dec 2026 11:03:23 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "12",
+    "X-Esi-Request-Id": "d68efdfa-0a0e-4637-b554-6e0293cc63a5"
+  },
+  "body": {
+    "constellation_id": 20000019,
+    "name": "Ansila",
+    "planets": [
+      {
+        "asteroid_belts": [
+          40008393
+        ],
+        "planet_id": 40008392
+      },
+      {
+        "asteroid_belts": [
+          40008395
+        ],
+        "planet_id": 40008394
+      },
+      {
+        "planet_id": 40008396
+      },
+      {
+        "moons": [
+          40008398
+        ],
+        "planet_id": 40008397
+      },
+      {
+        "asteroid_belts": [
+          40008401
+        ],
+        "moons": [
+          40008400
+        ],
+        "planet_id": 40008399
+      },
+      {
+        "moons": [
+          40008403,
+          40008404,
+          40008405,
+          40008406,
+          40008407,
+          40008408
+        ],
+        "planet_id": 40008402
+      },
+      {
+        "asteroid_belts": [
+          40008410
+        ],
+        "moons": [
+          40008411,
+          40008412,
+          40008413,
+          40008414,
+          40008415,
+          40008416,
+          40008417,
+          40008418,
+          40008419,
+          40008420,
+          40008421,
+          40008422,
+          40008423,
+          40008424,
+          40008425,
+          40008426,
+          40008427
+        ],
+        "planet_id": 40008409
+      },
+      {
+        "asteroid_belts": [
+          40008447,
+          40008450
+        ],
+        "moons": [
+          40008429,
+          40008430,
+          40008431,
+          40008432,
+          40008433,
+          40008434,
+          40008435,
+          40008436,
+          40008437,
+          40008438,
+          40008439,
+          40008440,
+          40008441,
+          40008442,
+          40008443,
+          40008444,
+          40008445,
+          40008446,
+          40008448,
+          40008449,
+          40008451
+        ],
+        "planet_id": 40008428
+      },
+      {
+        "moons": [
+          40008453,
+          40008454,
+          40008455,
+          40008456
+        ],
+        "planet_id": 40008452
+      },
+      {
+        "asteroid_belts": [
+          40008460
+        ],
+        "moons": [
+          40008458,
+          40008459
+        ],
+        "planet_id": 40008457
+      }
+    ],
+    "position": {
+      "x": -141907839349533490.0,
+      "y": 55430726626926010.0,
+      "z": 109208016114025860.0
+    },
+    "security_class": "B",
+    "security_status": 0.9120169878005981,
+    "star_id": 40008391,
+    "stargates": [
+      50001743,
+      50001744,
+      50001745
+    ],
+    "stations": [
+      60002998,
+      60003001,
+      60003151,
+      60003730,
+      60004066,
+      60004366,
+      60006424
+    ],
+    "system_id": 30000132
+  }
+}

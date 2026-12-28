@@ -21,10 +21,7 @@ const (
 func TestAPagedReadIsAsOldAsItsOldestPageAndCachedOnlyWhenEveryPageIs(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		recorded, err := esitest.Load()
-		if err != nil {
-			t.Fatal(err)
-		}
+		recorded := esitest.Recorded(t)
 		c := mustClient(t, testOptions(esi.DefaultBaseURL), &nhttp.Client{Transport: &esitest.Game{Inner: recorded}})
 		assets := esi.Path("characters", esi.ID(esitest.FixtureCharacterID), "assets")
 		if _, err := c.Get(t.Context(), assets, nil, map[string]any{"page": 1}, nil); err != nil {

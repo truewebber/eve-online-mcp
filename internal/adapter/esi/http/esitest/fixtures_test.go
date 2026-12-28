@@ -3,8 +3,11 @@ package esitest
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
+	"fmt"
 	nhttp "net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -36,10 +39,7 @@ func TestFixtures(t *testing.T) { //nolint:paralleltest // -update writes testda
 
 func assertCatalog(t *testing.T) {
 	t.Helper()
-	tr, err := Load()
-	if err != nil {
-		t.Fatal(err)
-	}
+	tr := Recorded(t)
 	for _, spec := range Catalog() {
 		f, ok := tr.Fixture(fixtureKey(spec))
 		if !ok {
@@ -70,10 +70,7 @@ func assertCatalog(t *testing.T) {
 
 func assertStatusRoundTrip(t *testing.T) {
 	t.Helper()
-	tr, err := Load()
-	if err != nil {
-		t.Fatal(err)
-	}
+	tr := Recorded(t)
 	c, err := esihttp.New(esi.Options{
 		BaseURL:    esi.DefaultBaseURL,
 		CompatDate: CompatDate,
@@ -97,5 +94,58 @@ func assertStatusRoundTrip(t *testing.T) {
 	}
 	if _, ok := body["players"]; !ok {
 		t.Fatalf("status missing players: %s", raw)
+	}
+}
+
+// Jita I. No recording names a planet.
+const jitaFirstPlanet = 40009077
+
+func TestARequestNothingRecordedAnswersFailsTheTest(t *testing.T) {
+	t.Parallel()
+	medalsPath := Path("characters", id(FixtureCharacterID), "medals")
+	failed := mocks.NewMockTestHelper(gomock.NewController(t))
+	failed.EXPECT().Helper().AnyTimes()
+	failed.EXPECT().Errorf(gomock.Any(), "GET "+medalsPath)
+	failed.EXPECT().Errorf(gomock.Any(), jitaFirstPlanet, namesPath)
+	recorded := Recorded(failed)
+	for _, asked := range []struct{ method, path, body string }{
+		{method: nhttp.MethodGet, path: medalsPath},
+		{method: nhttp.MethodPost, path: namesPath, body: fmt.Sprintf("[%d, %d]", TritaniumType, jitaFirstPlanet)},
+	} {
+		req, err := nhttp.NewRequestWithContext(t.Context(), asked.method, esi.DefaultBaseURL+asked.path, strings.NewReader(asked.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := recorded.RoundTrip(req)
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
+		if !errors.Is(err, ErrNoFixture) || resp != nil {
+			t.Fatalf("%s %s was answered: %v", asked.method, asked.path, err)
+		}
+	}
+}
+
+func TestNamesAreAnsweredForTheIDsAskedAndNoOthers(t *testing.T) {
+	t.Parallel()
+	req, err := nhttp.NewRequestWithContext(t.Context(), nhttp.MethodPost, esi.DefaultBaseURL+namesPath,
+		strings.NewReader(fmt.Sprintf("[%d, %d]", JitaSystem, TritaniumType)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := Recorded(t).RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var named []struct {
+		Name string `json:"name"`
+		ID   int    `json:"id"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&named); err != nil {
+		t.Fatal(err)
+	}
+	if len(named) != 2 || named[0].ID != JitaSystem || named[0].Name != "Jita" || named[1].ID != TritaniumType || named[1].Name != "Tritanium" {
+		t.Fatalf("%+v", named)
 	}
 }

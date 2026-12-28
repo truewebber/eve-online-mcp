@@ -43,9 +43,26 @@ func checkSmokeAnswer(t *testing.T, text string) {
 	}
 }
 
+// The pilot of this test has what is recorded for him and nothing else: every other list ESI keeps for him is empty.
+func pilotWithNothing() map[string]any {
+	told := map[string]any{
+		"GET /characters/2112000001/clones": json.RawMessage(`{"jump_clones": []}`),
+		"GET /characters/2112000001/roles":  json.RawMessage(`{"roles": []}`),
+		"GET " + searchPath:                 json.RawMessage(`{"inventory_type": [587]}`),
+	}
+	for _, list := range []string{
+		"blueprints", "contracts", "fittings", "implants", "industry/jobs", "killmails/recent", "loyalty/points",
+		"mining", "notifications", "planets", "standings", "wallet/journal",
+	} {
+		told["GET /characters/2112000001/"+list] = json.RawMessage(`[]`)
+	}
+
+	return told
+}
+
 func TestReadToolsSmoke(t *testing.T) { //nolint:tparallel // one session is shared across tool calls
 	t.Parallel()
-	e := openEnv(t)
+	e := openEnvTold(t, pilotWithNothing())
 	got, err := e.client.ListTools(t.Context(), &mcp.ListToolsParams{})
 	if err != nil {
 		t.Fatal(err)

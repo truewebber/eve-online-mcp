@@ -811,3 +811,19 @@ func overviewNameIDs(body any) []int {
 		return nil
 	}
 }
+
+func TestTheOverviewSaysWhoThePilotIsWhereHeIsAndWhatHeFlies(t *testing.T) {
+	t.Parallel()
+	got, err := eveCharacterOverview(t.Context(), fixtureSession(t), NoArgs{})
+	wantJSON(t, answered(t, got, err), `{
+		"character_id": 2112000001, "name": "Fixture Pilot", "corporation": "Caldari Provisions",
+		"birthday": "2010-01-01T00:00:00Z", "security_status": 0.5,
+		"wallet": "1.00m", "wallet_isk": 1000000,
+		"online": false, "last_login": "2026-08-17T18:00:00Z",
+		"solar_system": "Jita", "docked_at": "Jita IV - Moon 4 - Caldari Navy Assembly Plant", "location_age": "0s old",
+		"ship_type": "Rifter", "ship_name": "Fixture Pilot's Rifter",
+		"subscription": "omega", "remaps_available": 1,
+		"warning": "Skill queue is empty — training time is being wasted.",
+		"data_age": "0s old"
+	}`)
+}

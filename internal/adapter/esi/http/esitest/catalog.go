@@ -54,10 +54,9 @@ const (
 	CONCORDCorp          = 1000125
 	CaldariNavyCorp      = 1000035
 	// The office a corporation rents at a station: ESI lists it as the item its hangars sit in.
-	OfficeType          = 27
-	VeldsparType        = 1230
-	AstrahusType        = 35832
-	CaldariStateFaction = 500001
+	OfficeType = 27
+	// Caldari Provisions, the NPC corporation the fixture pilot is a member of.
+	PilotCorp = 1000009
 
 	// PLEX trades only in a region of its own.
 	PLEXType   = 44992
@@ -71,6 +70,10 @@ const (
 	CapsuleType           = 670   // never on the market
 
 	errorCharacterID = 1
+
+	pilotCorpCEO      = 3004073  // the NPC who heads Caldari Provisions
+	frigateGroup      = 25       // the group of the Rifter
+	jitaConstellation = 20000020 // Kimotoro
 
 	queryPage   = "page"
 	queryTypeID = "type_id"
@@ -98,6 +101,14 @@ type Spec struct {
 
 func Catalog() []Spec {
 	specs := slices.Concat(characterSpecs(), universeSpecs(), refusedSpecs(), marketSpecs())
+	for _, typeID := range []int{
+		TritaniumType, RifterType, CapsuleType, SpaceshipCommandType, ShieldBoostAmpBPOType, ThanatosType, DrakeType, PLEXType,
+	} {
+		specs = append(specs, Spec{Method: nhttp.MethodGet, Path: Path("universe", "types", id(typeID))})
+	}
+	for _, system := range JitaToAmarr() {
+		specs = append(specs, Spec{Method: nhttp.MethodGet, Path: Path("universe", "systems", id(system))})
+	}
 	for _, bids := range BidSystems() {
 		for _, system := range bids.Systems {
 			specs = append(specs, gateRoute(system, bids.HubSystem))
@@ -112,7 +123,12 @@ func characterSpecs() []Spec {
 	assets := Path("characters", id(FixtureCharacterID), "assets")
 	mail := Path("characters", id(FixtureCharacterID), "mail")
 
-	return []Spec{
+	specs := []Spec{{Method: nhttp.MethodGet, Path: Path("characters", id(FixtureCharacterID)), Written: true}}
+	for _, part := range []string{"attributes", "location", "online", "ship", "skillqueue", "skills"} {
+		specs = append(specs, Spec{Method: nhttp.MethodGet, Path: Path("characters", id(FixtureCharacterID), part), Written: true})
+	}
+
+	return append(specs, []Spec{
 		{Method: nhttp.MethodGet, Path: "/status"},
 		{Method: nhttp.MethodGet, Path: Path("characters", id(PublicCharacterID))},
 		{Method: nhttp.MethodGet, Path: wallet, Written: true},
@@ -121,7 +137,7 @@ func characterSpecs() []Spec {
 		{Method: nhttp.MethodGet, Path: mail, Written: true},
 		{Method: nhttp.MethodGet, Path: Path("characters", id(FixtureCharacterID), "orders"), Written: true},
 		{Method: nhttp.MethodGet, Path: Path("universe", "structures", id(FixtureStructureID)), Written: true},
-	}
+	}...)
 }
 
 func universeSpecs() []Spec {
@@ -135,7 +151,9 @@ func universeSpecs() []Spec {
 			SpaceshipCommandType, MinmatarFrigateSkill, GunnerySkill, IndustrySkill,
 			DamageControlType, AutoCannonType, AfterburnerType,
 			AmarrSystem, PerimeterSystem, CONCORDCorp, CaldariNavyCorp,
-			OfficeType, VeldsparType, AstrahusType, CaldariStateFaction,
+			OfficeType, PilotCorp, pilotCorpCEO, PublicCharacterID,
+			// With Jita, the ten systems where most ships and pods died in the recorded hour of /universe/system_kills.
+			30004806, 30003060, 30045353, 30001967, 30002537, 30004127, 30004702, 30000240, 30004844,
 		}},
 		{Method: nhttp.MethodPost, Path: "/universe/ids", Body: []string{
 			"Jita", "Amarr", "Tritanium", "Rifter", "Drake",
@@ -147,6 +165,11 @@ func universeSpecs() []Spec {
 			"Damage Control I", "200mm AutoCannon I", "1MN Afterburner I",
 		}},
 		{Method: nhttp.MethodGet, Path: "/markets/prices"},
+		{Method: nhttp.MethodGet, Path: Path("corporations", id(PilotCorp))},
+		{Method: nhttp.MethodGet, Path: Path("universe", "groups", id(frigateGroup))},
+		{Method: nhttp.MethodGet, Path: Path("universe", "constellations", id(jitaConstellation))},
+		{Method: nhttp.MethodGet, Path: "/universe/system_kills", Snapshot: true},
+		{Method: nhttp.MethodGet, Path: "/universe/system_jumps", Snapshot: true},
 		{Method: nhttp.MethodPost, Path: Path("route", id(JitaSystem), id(AmarrSystem)), Body: map[string]any{"preference": "Shorter"}},
 	}
 }
@@ -176,6 +199,13 @@ func marketSpecs() []Spec {
 		priceHistory(PLEXRegion, PLEXType),
 		gateRoute(UrlenSystem, JitaSystem),
 		noGateRoute(TheraSystem, JitaSystem),
+	}
+}
+
+// JitaToAmarr is the recorded shorter route between the two hubs, system by system.
+func JitaToAmarr() []int {
+	return []int{
+		JitaSystem, 30000138, 30000132, 30000134, 30005196, 30005192, 30004083, 30004081, 30002197, 30002193, 30003491, AmarrSystem,
 	}
 }
 

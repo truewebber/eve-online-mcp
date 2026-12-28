@@ -1,0 +1,21 @@
+{
+  "method": "GET",
+  "path": "/characters/2112000001/ship",
+  "source": "written",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Cache-Control": "public",
+    "Content-Type": "application/json",
+    "ETag": "\"written\"",
+    "Expires": "Wed, 19 Aug 2026 00:00:00 GMT",
+    "X-Compatibility-Date": "2026-08-18",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "60"
+  },
+  "body": {
+    "ship_type_id": 587,
+    "ship_item_id": 1000000000002,
+    "ship_name": "Fixture Pilot's Rifter"
+  }
+}

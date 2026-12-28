@@ -242,10 +242,7 @@ func routeSystems(scripted *mocks.MockESIResolver) {
 
 func TestARouteOutOfWormholeSpaceIsNoRouteOnWhatESIRecordedlyAnswers(t *testing.T) {
 	t.Parallel()
-	recorded, err := esitest.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
+	recorded := esitest.Recorded(t)
 	client := clientOver(t, recorded)
 	ctrl := gomock.NewController(t)
 	resolver := mocks.NewMockESIResolver(ctrl)

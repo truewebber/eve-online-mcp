@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"encoding/json"
 	"maps"
 	"strconv"
 	"strings"
@@ -20,6 +21,7 @@ const (
 	showInfoPath  = "/ui/openwindow/information"
 	newMailPath   = "/ui/openwindow/newmail"
 	contactsPath  = "/characters/2112000001/contacts"
+	searchPath    = "/characters/2112000001/search"
 	argHub        = "hub"
 	argTarget     = "target"
 	argWindow     = "window"
@@ -96,7 +98,7 @@ type waypointCase struct {
 
 func TestWaypointTakesAHubStationByTheNamePlayersUse(t *testing.T) {
 	t.Parallel()
-	e := openEnv(t)
+	e := openEnvTold(t, map[string]any{"POST " + waypointPath: nil})
 	for _, c := range []waypointCase{
 		{destination: jita44Short, preview: jita44Full + " (station)", id: esitest.JitaStation},
 		{destination: "jita 4-4", preview: jita44Full + " (station)", id: esitest.JitaStation},
@@ -124,7 +126,7 @@ func TestWaypointTakesAHubStationByTheNamePlayersUse(t *testing.T) {
 
 func TestWaypointDoesNotGuessAStationFromALookAlikeName(t *testing.T) {
 	t.Parallel()
-	e := openEnv(t)
+	e := openEnvTold(t, map[string]any{"GET " + searchPath: json.RawMessage(`{}`)})
 	for _, name := range []string{"Jita 4-5", "Jita 4 4", "Amarr 9", "Perimeter 4-4"} {
 		res, err := e.client.CallTool(t.Context(), &mcp.CallToolParams{Name: "eve_ui_set_waypoint", Arguments: map[string]any{"destination": name}})
 		if err != nil {
@@ -141,7 +143,7 @@ func TestWaypointDoesNotGuessAStationFromALookAlikeName(t *testing.T) {
 
 func TestShowInfoOpensTheHubStationAndSaysACharacterSharesTheName(t *testing.T) {
 	t.Parallel()
-	e := openEnv(t)
+	e := openEnvTold(t, map[string]any{"POST " + showInfoPath: nil})
 	got := confirm(t, e, "eve_ui_open_window", map[string]any{argWindow: "info", argTarget: jita44Short}, showInfoPath)
 	if j.Str(got.willDo[argTarget]) != jita44Full+" (station)" {
 		t.Fatalf("target %v", got.willDo["target"])
@@ -177,7 +179,7 @@ func TestMarketWindowDoesNotTakeAStationName(t *testing.T) {
 
 func TestSearchPutsTheHubStationFirst(t *testing.T) {
 	t.Parallel()
-	e := openEnv(t)
+	e := openEnvTold(t, map[string]any{"GET " + searchPath: json.RawMessage(`{}`)})
 	got := call(t, e, "eve_universe_search", map[string]any{"query": jita44Short})
 	stations := j.Maps(j.Map(got["station"])[keyResults])
 	if len(stations) == 0 || j.Int(stations[0]["id"]) != esitest.JitaStation || j.Str(stations[0]["name"]) != jita44Full {
@@ -210,7 +212,7 @@ func TestAssetsAtAHubStationByItsShortName(t *testing.T) {
 
 func TestMailAndContactsTakeTheShortNamesAsCharacters(t *testing.T) {
 	t.Parallel()
-	e := openEnv(t)
+	e := openEnvTold(t, map[string]any{"GET " + contactsPath: json.RawMessage(`[]`), "POST " + contactsPath: json.RawMessage(`[2123761320]`)})
 	mail := confirm(t, e, "eve_mail_compose", map[string]any{"to": []string{jita44Short}, "subject": "hello", "body": "o7"}, newMailPath)
 	if to := j.Slice(mail.willDo["to"]); len(to) != 1 || !strings.Contains(j.Str(to[0]), jita44Short) || strings.Contains(j.Str(to[0]), jita44Full) {
 		t.Fatalf("to %+v", mail.willDo["to"])

@@ -1,0 +1,40 @@
+{
+  "method": "GET",
+  "path": "/universe/types/34",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 02:53:48 GMT",
+    "Etag": "W/\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Mon, 28 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Sun, 27 Dec 2026 11:03:23 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "12",
+    "X-Esi-Request-Id": "13439f9e-7002-4e41-a7ca-86f537fead36"
+  },
+  "body": {
+    "capacity": 0.0,
+    "description": "The main building block in space structures. A very hard, yet bendable metal. Cannot be used in human habitats due to its instability at atmospheric temperatures. Very common throughout the central regions of known universe.\r\n\r\nMay be obtained by reprocessing the following ores and their variations available in high security status star systems: \u003ca href=showinfo:1230\u003eveldspar\u003c\/a\u003e, \u003ca href=showinfo:1228\u003escordite\u003c\/a\u003e, and \u003ca href=showinfo:18\u003eplagioclase\u003c\/a\u003e.\r\n\r\nIt is also present in huge amounts in rare ores such as \u003ca href=showinfo:19\u003espodumain\u003c\/a\u003e, \u003ca href=showinfo:52316\u003ebezdnacine\u003c\/a\u003e, \u003ca href=showinfo:52315\u003erakovene\u003c\/a\u003e and \u003ca href=showinfo:52306\u003etalassonite\u003c\/a\u003e.\r\n\r\nTritanium can also be found in null security status star systems in \u003ca href=showinfo:81900\u003ekylixium\u003c\/a\u003e, \u003ca href=showinfo:82016\u003enocxite\u003c\/a\u003e, \u003ca href=showinfo:82205\u003eueganite\u003c\/a\u003e, \u003ca href=showinfo:82163\u003ehezorime\u003c\/a\u003e, and \u003ca href=showinfo:81975\u003egriemeer\u003c\/a\u003e, but only in trace quantities.",
+    "group_id": 18,
+    "icon_id": 22,
+    "market_group_id": 1857,
+    "mass": 0.0,
+    "name": "Tritanium",
+    "packaged_volume": 0.01,
+    "portion_size": 1,
+    "published": true,
+    "radius": 1.0,
+    "type_id": 34,
+    "volume": 0.01
+  }
+}

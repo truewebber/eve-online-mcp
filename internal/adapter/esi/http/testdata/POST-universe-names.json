@@ -9,14 +9,14 @@
     "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
     "Content-Language": "en",
     "Content-Type": "application/json; charset=UTF-8",
-    "Date": "Mon, 28 Dec 2026 02:17:48 GMT",
+    "Date": "Mon, 28 Dec 2026 03:12:48 GMT",
     "Strict-Transport-Security": "max-age=31536000",
     "Vary": "X-Tenant",
     "X-Compatibility-Date": "2020-01-01",
     "X-Esi-Cache-Status": "MISS",
     "X-Esi-Error-Limit-Remain": "100",
     "X-Esi-Error-Limit-Reset": "12",
-    "X-Esi-Request-Id": "1ce085d9-50b1-4853-aa13-d25971df3fba"
+    "X-Esi-Request-Id": "cd04afcc-ef82-4c92-96ea-9dea8c194c46"
   },
   "body": [
     {
@@ -126,11 +126,6 @@
     },
     {
       "category": "inventory_type",
-      "id": 11562,
-      "name": "Shield Boost Amplifier I Blueprint"
-    },
-    {
-      "category": "inventory_type",
       "id": 691,
       "name": "Rifter Blueprint"
     },
@@ -195,19 +190,69 @@
       "name": "Office"
     },
     {
-      "category": "inventory_type",
-      "id": 1230,
-      "name": "Veldspar"
+      "category": "corporation",
+      "id": 1000009,
+      "name": "Caldari Provisions"
+    },
+    {
+      "category": "character",
+      "id": 3004073,
+      "name": "Murvunauvas Ralpas"
+    },
+    {
+      "category": "character",
+      "id": 196379789,
+      "name": "Chribba"
+    },
+    {
+      "category": "solar_system",
+      "id": 30004806,
+      "name": "DT-PXH"
+    },
+    {
+      "category": "solar_system",
+      "id": 30003060,
+      "name": "Mannar"
+    },
+    {
+      "category": "solar_system",
+      "id": 30045353,
+      "name": "Pynekastoh"
+    },
+    {
+      "category": "solar_system",
+      "id": 30001967,
+      "name": "X47L-Q"
+    },
+    {
+      "category": "solar_system",
+      "id": 30002537,
+      "name": "Amamake"
+    },
+    {
+      "category": "solar_system",
+      "id": 30004127,
+      "name": "Zimse"
+    },
+    {
+      "category": "solar_system",
+      "id": 30004702,
+      "name": "MP5-KR"
+    },
+    {
+      "category": "solar_system",
+      "id": 30000240,
+      "name": "4-HWWF"
+    },
+    {
+      "category": "solar_system",
+      "id": 30004844,
+      "name": "TY2X-C"
     },
     {
       "category": "inventory_type",
-      "id": 35832,
-      "name": "Astrahus"
-    },
-    {
-      "category": "faction",
-      "id": 500001,
-      "name": "Caldari State"
+      "id": 11562,
+      "name": "Shield Boost Amplifier I Blueprint"
     }
   ]
 }

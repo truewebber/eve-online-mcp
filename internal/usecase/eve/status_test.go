@@ -16,10 +16,7 @@ import (
 
 func TestServerStatusAgainstFixtures(t *testing.T) {
 	t.Parallel()
-	tr, err := esitest.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
+	tr := esitest.Recorded(t)
 	client, err := esihttp.New(esi.Options{
 		BaseURL:    esi.DefaultBaseURL,
 		CompatDate: esitest.CompatDate,

@@ -100,13 +100,18 @@ func (l *sentLog) requests() []sentRequest {
 
 func openEnv(t *testing.T) *env {
 	t.Helper()
+
+	return openEnvTold(t, nil)
+}
+
+// openEnvTold opens the server with what ESI tells the fixture pilot alone in this test,
+// by method and path: "GET /characters/2112000001/roles".
+func openEnvTold(t *testing.T, told map[string]any) *env {
+	t.Helper()
 	logger := mocks.QuietLogger(gomock.NewController(t))
 	db := openThrowaway(t, logger)
-	tr, err := esitest.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	sent := &sentLog{inner: &esitest.Fallback{Inner: tr}}
+	tr := esitest.Recorded(t)
+	sent := &sentLog{inner: &esitest.Scripted{Inner: tr, Answer: esitest.Told(told)}}
 	httpClient := &nhttp.Client{Transport: sent}
 	hs := httptest.NewUnstartedServer(nhttp.NotFoundHandler())
 	baseURL := url.URL{Scheme: "http", Host: hs.Listener.Addr().String()}

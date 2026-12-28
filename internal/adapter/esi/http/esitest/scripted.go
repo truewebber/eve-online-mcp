@@ -16,6 +16,15 @@ type Scripted struct {
 	Headers map[string]string
 }
 
+// Told answers the requests a test lists by method and path, "GET /characters/2112000001/skills".
+func Told(answers map[string]any) func(*nhttp.Request) (any, bool) {
+	return func(req *nhttp.Request) (any, bool) {
+		body, told := answers[req.Method+" "+req.URL.Path]
+
+		return body, told
+	}
+}
+
 func (s *Scripted) RoundTrip(req *nhttp.Request) (*nhttp.Response, error) {
 	body, played := s.Answer(req)
 	if !played {
@@ -26,8 +35,22 @@ func (s *Scripted) RoundTrip(req *nhttp.Request) (*nhttp.Response, error) {
 
 		return resp, nil
 	}
-	fixture := generic(req)
-	fixture.Body = mustJSON(body)
+	raw, err := marshalBody(body)
+	if err != nil {
+		return nil, err
+	}
+	fixture := Fixture{
+		Method: req.Method, Path: req.URL.Path, Source: SourceWritten, CompatDate: CompatDate, Status: nhttp.StatusOK,
+		Headers: map[string]string{
+			"Content-Type":             "application/json",
+			"X-Compatibility-Date":     CompatDate,
+			"X-Esi-Error-Limit-Remain": "100",
+			"X-Esi-Error-Limit-Reset":  "60",
+			"ETag":                     `"scripted"`,
+			"Expires":                  "Wed, 19 Aug 2026 00:00:00 GMT",
+		},
+		Body: raw,
+	}
 	maps.Copy(fixture.Headers, s.Headers)
 
 	return fixture.Response(), nil

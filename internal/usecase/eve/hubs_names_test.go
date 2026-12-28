@@ -82,9 +82,10 @@ func corporationSession(t *testing.T) *actor {
 		}
 	}
 	answers := map[string]any{
-		"/characters/2112000001":       map[string]any{fName: fixturePilotName, "corporation_id": corpOfPlayers},
-		"/corporations/98000001":       map[string]any{fName: "Fixture Industries", "ticker": "FIXI", "ceo_id": esitest.FixtureCharacterID, "member_count": 3},
-		"/characters/2112000001/roles": map[string]any{"roles": []string{roleDirector}},
+		"/characters/2112000001":           map[string]any{fName: fixturePilotName, "corporation_id": corpOfPlayers},
+		"/corporations/98000001":           map[string]any{fName: "Fixture Industries", "ticker": "FIXI", "ceo_id": esitest.FixtureCharacterID, "member_count": 3},
+		"/characters/2112000001/roles":     map[string]any{"roles": []string{roleDirector}},
+		"/corporations/98000001/divisions": map[string]any{},
 		"/corporations/98000001/assets": slices.Concat(
 			office(corpOfficeItem, esitest.JitaStation),
 			office(corpOfficeAmarr, esitest.AmarrStation),

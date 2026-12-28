@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -12,7 +13,10 @@ import (
 
 func TestConfirmCycleDoesNotDependOnTheAnnotations(t *testing.T) {
 	t.Parallel()
-	e := openEnv(t)
+	e := openEnvTold(t, map[string]any{"GET /characters/2112000001/mail/1": json.RawMessage(`{
+		"subject": "example", "from": 196379789, "timestamp": "2026-08-18T00:00:00Z", "body": "o7", "read": false, "labels": [1],
+		"recipients": [{"recipient_id": 2112000001, "recipient_type": "character"}]
+	}`)})
 	listed, err := e.client.CallTool(t.Context(), &mcp.CallToolParams{Name: "eve_mail_list", Arguments: map[string]any{"limit": 1}})
 	if err != nil {
 		t.Fatal(err)

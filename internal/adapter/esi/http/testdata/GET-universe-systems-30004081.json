@@ -1,0 +1,175 @@
+{
+  "method": "GET",
+  "path": "/universe/systems/30004081",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 02:53:49 GMT",
+    "Etag": "W/\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Mon, 28 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Sun, 27 Dec 2026 11:03:23 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "11",
+    "X-Esi-Request-Id": "ac23c06c-6153-48ac-a20f-709dac43623b"
+  },
+  "body": {
+    "constellation_id": 20000596,
+    "name": "Zororzih",
+    "planets": [
+      {
+        "asteroid_belts": [
+          40258461
+        ],
+        "planet_id": 40258460
+      },
+      {
+        "moons": [
+          40258463
+        ],
+        "planet_id": 40258462
+      },
+      {
+        "asteroid_belts": [
+          40258465
+        ],
+        "planet_id": 40258464
+      },
+      {
+        "asteroid_belts": [
+          40258467
+        ],
+        "moons": [
+          40258468
+        ],
+        "planet_id": 40258466
+      },
+      {
+        "moons": [
+          40258470
+        ],
+        "planet_id": 40258469
+      },
+      {
+        "moons": [
+          40258472,
+          40258473,
+          40258474,
+          40258475,
+          40258476,
+          40258477,
+          40258478,
+          40258479,
+          40258480,
+          40258481,
+          40258482,
+          40258483,
+          40258484,
+          40258485,
+          40258486,
+          40258487,
+          40258488,
+          40258489,
+          40258490,
+          40258491,
+          40258492
+        ],
+        "planet_id": 40258471
+      },
+      {
+        "asteroid_belts": [
+          40258494,
+          40258496,
+          40258498,
+          40258506,
+          40258508,
+          40258510,
+          40258512,
+          40258514
+        ],
+        "moons": [
+          40258495,
+          40258497,
+          40258499,
+          40258500,
+          40258501,
+          40258502,
+          40258503,
+          40258504,
+          40258505,
+          40258507,
+          40258509,
+          40258511,
+          40258513
+        ],
+        "planet_id": 40258493
+      },
+      {
+        "asteroid_belts": [
+          40258516,
+          40258526
+        ],
+        "moons": [
+          40258517,
+          40258518,
+          40258519,
+          40258520,
+          40258521,
+          40258522,
+          40258523,
+          40258524,
+          40258525,
+          40258527
+        ],
+        "planet_id": 40258515
+      },
+      {
+        "asteroid_belts": [
+          40258529
+        ],
+        "moons": [
+          40258530
+        ],
+        "planet_id": 40258528
+      },
+      {
+        "moons": [
+          40258532,
+          40258533
+        ],
+        "planet_id": 40258531
+      },
+      {
+        "planet_id": 40258534
+      }
+    ],
+    "position": {
+      "x": -222498851420642140.0,
+      "y": 45194922765255120.0,
+      "z": -39137460281828890.0
+    },
+    "security_class": "B1",
+    "security_status": 0.7421519756317139,
+    "star_id": 40258459,
+    "stargates": [
+      50000785,
+      50000786,
+      50000787,
+      50000788
+    ],
+    "stations": [
+      60006241,
+      60007813
+    ],
+    "system_id": 30004081
+  }
+}

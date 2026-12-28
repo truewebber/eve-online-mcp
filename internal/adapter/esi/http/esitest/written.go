@@ -85,8 +85,35 @@ func writtenBody(spec Spec) (json.RawMessage, error) {
 	case spec.Path == Path("universe", "structures", id(FixtureStructureID)):
 		return marshalBody(writtenStructure())
 	default:
-		return nil, errNoWritten(spec)
+		return writtenPilot(spec)
 	}
+}
+
+// What every sign-in reads of the fixture pilot: a Caldari in Caldari Provisions, docked at Jita 4-4
+// in the Rifter of his hangar, offline, with Spaceship Command at V and nothing in training.
+func writtenPilot(spec Spec) (json.RawMessage, error) {
+	pilot := map[string]string{
+		"": `{"name": "Fixture Pilot", "corporation_id": 1000009, "birthday": "2010-01-01T00:00:00Z",
+			"race_id": 1, "bloodline_id": 1, "gender": "male", "security_status": 0.5}`,
+		"attributes": `{"charisma": 19, "intelligence": 20, "memory": 20, "perception": 20, "willpower": 20, "bonus_remaps": 1}`,
+		"location":   `{"solar_system_id": 30000142, "station_id": 60003760}`,
+		"online":     `{"online": false, "last_login": "2026-08-17T18:00:00Z", "last_logout": "2026-08-17T21:00:00Z", "logins": 42}`,
+		"ship":       `{"ship_type_id": 587, "ship_item_id": 1000000000002, "ship_name": "Fixture Pilot's Rifter"}`,
+		"skillqueue": `[]`,
+		"skills": `{"total_sp": 256000, "skills": [
+			{"skill_id": 3327, "trained_skill_level": 5, "active_skill_level": 5, "skillpoints_in_skill": 256000}]}`,
+	}
+	for part, body := range pilot {
+		at := Path("characters", id(FixtureCharacterID))
+		if part != "" {
+			at = Path("characters", id(FixtureCharacterID), part)
+		}
+		if spec.Path == at {
+			return compactJSON([]byte(body)), nil
+		}
+	}
+
+	return nil, errNoWritten(spec)
 }
 
 // Hangars at Jita 4-4, at the station next door, at the Amarr hub and in a player structure in Jita.

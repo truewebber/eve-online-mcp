@@ -1,0 +1,154 @@
+{
+  "method": "GET",
+  "path": "/universe/systems/30002187",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 02:53:49 GMT",
+    "Etag": "W/\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Mon, 28 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Sun, 27 Dec 2026 11:03:23 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "11",
+    "X-Esi-Request-Id": "2f4fbe55-ce11-48e0-914c-eab78f89b606"
+  },
+  "body": {
+    "constellation_id": 20000322,
+    "name": "Amarr",
+    "planets": [
+      {
+        "planet_id": 40139384
+      },
+      {
+        "asteroid_belts": [
+          40139386
+        ],
+        "planet_id": 40139385
+      },
+      {
+        "asteroid_belts": [
+          40139388
+        ],
+        "planet_id": 40139387
+      },
+      {
+        "asteroid_belts": [
+          40139390
+        ],
+        "planet_id": 40139389
+      },
+      {
+        "asteroid_belts": [
+          40139392
+        ],
+        "moons": [
+          40139393
+        ],
+        "planet_id": 40139391
+      },
+      {
+        "asteroid_belts": [
+          40139395
+        ],
+        "moons": [
+          40139396,
+          40139397
+        ],
+        "planet_id": 40139394
+      },
+      {
+        "asteroid_belts": [
+          40139399
+        ],
+        "moons": [
+          40139400,
+          40139401,
+          40139402
+        ],
+        "planet_id": 40139398
+      },
+      {
+        "asteroid_belts": [
+          40139404,
+          40139407,
+          40139416,
+          40139418,
+          40139420,
+          40139422,
+          40139423
+        ],
+        "moons": [
+          40139405,
+          40139406,
+          40139408,
+          40139409,
+          40139410,
+          40139411,
+          40139412,
+          40139413,
+          40139414,
+          40139415,
+          40139417,
+          40139419,
+          40139421
+        ],
+        "planet_id": 40139403
+      },
+      {
+        "asteroid_belts": [
+          40139425,
+          40139426
+        ],
+        "moons": [
+          40139427,
+          40139428,
+          40139429,
+          40139430,
+          40139431,
+          40139432,
+          40139433,
+          40139434,
+          40139435,
+          40139436,
+          40139437,
+          40139438,
+          40139439
+        ],
+        "planet_id": 40139424
+      }
+    ],
+    "position": {
+      "x": -204748707250000000.0,
+      "y": 40238379936600000.0,
+      "z": -57621278902400000.0
+    },
+    "security_class": "A",
+    "security_status": 0.9490000009536743,
+    "star_id": 40139383,
+    "stargates": [
+      50000621,
+      50000622,
+      50000623,
+      50000625,
+      50013733,
+      50013735
+    ],
+    "stations": [
+      60002569,
+      60008494,
+      60008950,
+      60015168
+    ],
+    "system_id": 30002187
+  }
+}

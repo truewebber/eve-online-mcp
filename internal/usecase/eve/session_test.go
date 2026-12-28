@@ -34,12 +34,7 @@ func fixtureSession(t *testing.T) *actor {
 
 func fixtureTransport(t *testing.T) nhttp.RoundTripper {
 	t.Helper()
-	tr, err := esitest.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return &esitest.Fallback{Inner: tr}
+	return esitest.Recorded(t)
 }
 
 func sessionOver(t *testing.T, transport nhttp.RoundTripper) *actor {

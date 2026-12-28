@@ -166,10 +166,7 @@ func (p *pilotESI) identified(req *nhttp.Request, recorded *esitest.Transport) (
 // against a confirm box that the caller reads the audit rows from.
 func (p *pilotESI) signIn(t *testing.T) (pilotTools, context.Context) {
 	t.Helper()
-	recorded, err := esitest.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
+	recorded := esitest.Recorded(t)
 	writing := writingSession(t, clientOver(t, &esitest.Scripted{Inner: recorded, Answer: p.answer(recorded)}), true)
 	box := &confirmBox{tokens: map[string]confirm.Confirm{}}
 	writing.confirms.EXPECT().Put(gomock.Any(), gomock.Any()).DoAndReturn(box.put).AnyTimes()

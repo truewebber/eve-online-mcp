@@ -75,10 +75,7 @@ func openAtCCP(t *testing.T, clientSecret string) *ccpEnv {
 	logged := mocks.RecordingLogger(gomock.NewController(t))
 	logger := logged.Logger
 	db := openThrowaway(t, logger)
-	recorded, err := esitest.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
+	recorded := esitest.Recorded(t)
 	ccp, err := ssotest.New()
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +88,7 @@ func openAtCCP(t *testing.T, clientSecret string) *ccpEnv {
 	}
 	server := wire(t, wireIn{
 		db: db, host: host, logger: logger,
-		httpClient: &nhttp.Client{Transport: &esitest.Fallback{Inner: recorded}},
+		httpClient: &nhttp.Client{Transport: recorded},
 		sso:        ssoAtCCP(t, ccp, host, clientSecret, logger), loopbackRedirects: true,
 	})
 	hs.Config.Handler = mcpMux(t, server, logger)

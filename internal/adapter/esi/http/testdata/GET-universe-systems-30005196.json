@@ -1,0 +1,182 @@
+{
+  "method": "GET",
+  "path": "/universe/systems/30005196",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 02:53:48 GMT",
+    "Etag": "W/\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Mon, 28 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Sun, 27 Dec 2026 11:03:23 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "12",
+    "X-Esi-Request-Id": "49b3c6fd-d7b1-49eb-a47e-4efcb8e78cf4"
+  },
+  "body": {
+    "constellation_id": 20000760,
+    "name": "Ahbazon",
+    "planets": [
+      {
+        "asteroid_belts": [
+          40328518
+        ],
+        "planet_id": 40328517
+      },
+      {
+        "moons": [
+          40328520
+        ],
+        "planet_id": 40328519
+      },
+      {
+        "planet_id": 40328521
+      },
+      {
+        "asteroid_belts": [
+          40328523
+        ],
+        "moons": [
+          40328524
+        ],
+        "planet_id": 40328522
+      },
+      {
+        "asteroid_belts": [
+          40328526
+        ],
+        "moons": [
+          40328527,
+          40328528
+        ],
+        "planet_id": 40328525
+      },
+      {
+        "asteroid_belts": [
+          40328530
+        ],
+        "moons": [
+          40328531
+        ],
+        "planet_id": 40328529
+      },
+      {
+        "asteroid_belts": [
+          40328533
+        ],
+        "moons": [
+          40328534
+        ],
+        "planet_id": 40328532
+      },
+      {
+        "asteroid_belts": [
+          40328536,
+          40328537,
+          40328539,
+          40328543,
+          40328552
+        ],
+        "moons": [
+          40328538,
+          40328540,
+          40328541,
+          40328542,
+          40328544,
+          40328545,
+          40328546,
+          40328547,
+          40328548,
+          40328549,
+          40328550,
+          40328551,
+          40328553,
+          40328554,
+          40328555,
+          40328556,
+          40328557
+        ],
+        "planet_id": 40328535
+      },
+      {
+        "asteroid_belts": [
+          40328561,
+          40328562,
+          40328575
+        ],
+        "moons": [
+          40328559,
+          40328560,
+          40328563,
+          40328564,
+          40328565,
+          40328566,
+          40328567,
+          40328568,
+          40328569,
+          40328570,
+          40328571,
+          40328572,
+          40328573,
+          40328574,
+          40328576,
+          40328577,
+          40328578,
+          40328579,
+          40328580
+        ],
+        "planet_id": 40328558
+      },
+      {
+        "asteroid_belts": [
+          40328582,
+          40328583
+        ],
+        "moons": [
+          40328584,
+          40328585
+        ],
+        "planet_id": 40328581
+      },
+      {
+        "asteroid_belts": [
+          40328587
+        ],
+        "moons": [
+          40328588
+        ],
+        "planet_id": 40328586
+      }
+    ],
+    "position": {
+      "x": -219629482258000000.0,
+      "y": 23486523856500000.0,
+      "z": -9904200452230000.0
+    },
+    "security_class": "B2",
+    "security_status": 0.4205203652381897,
+    "star_id": 40328516,
+    "stargates": [
+      50002573,
+      50002574,
+      50016551
+    ],
+    "stations": [
+      60006391,
+      60006397,
+      60007057,
+      60007063,
+      60007069
+    ],
+    "system_id": 30005196
+  }
+}
