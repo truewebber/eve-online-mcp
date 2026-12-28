@@ -46,6 +46,9 @@ const (
 	ReasonWriteBlocked
 	ReasonCSPAUnpriced
 	ReasonCSPAExceeds
+	ReasonNoFitting
+	ReasonPartialWrite
+	ReasonNoRoute
 )
 
 // ToolError is a tool call that did not answer. Kind and Reason are what the transport may say
@@ -111,7 +114,7 @@ func kindOf(err error) Kind {
 		return KindUserRateLimited
 	case errors.As(err, new(esi.RateLimitedError)):
 		return KindESIRateLimited
-	case errors.As(err, new(esi.Error)):
+	case errors.As(err, new(esi.Error)), errors.As(err, new(PartialWriteError)):
 		return KindESI
 	default:
 		return KindError
@@ -174,6 +177,7 @@ func reasonFromIs(err error) (Reason, bool) {
 		{esi.ErrAllowanceSpent, ReasonAllowanceSpent},
 		{esi.ErrBudgetSpent, ReasonBudgetSpent},
 		{ErrCSPAUnpriced, ReasonCSPAUnpriced},
+		{ErrNoRoute, ReasonNoRoute},
 	} {
 		if errors.Is(err, row.err) {
 			return row.reason, true
@@ -197,6 +201,10 @@ func reasonFromAs(err error) Reason {
 		return ReasonUnresolved
 	case errors.As(err, new(AmbiguousError)):
 		return ReasonAmbiguous
+	case errors.As(err, new(FittingNotFoundError)):
+		return ReasonNoFitting
+	case errors.As(err, new(PartialWriteError)):
+		return ReasonPartialWrite
 	case errors.As(err, new(sso.Error)):
 		return ReasonAuth
 	case errors.As(err, new(write.BlockedError)):

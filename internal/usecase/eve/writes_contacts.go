@@ -29,12 +29,6 @@ type contactOp struct {
 	flag bool
 }
 
-type contactApplyResult struct {
-	appliedU []int
-	appliedA []int
-	fail     map[string]any
-}
-
 func eveContactsSet(ctx context.Context, a *actor, in ContactsSetIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
@@ -62,15 +56,12 @@ func eveContactsSet(ctx context.Context, a *actor, in ContactsSetIn) (any, error
 	if blocked.Required != nil {
 		return blocked.Required, nil
 	}
-	applied, err := applyContactOps(ctx, a, contactApplyIn{
+	err = applyContactOps(ctx, a, contactApplyIn{
 		characterID: token.CharacterID, standing: in.Standing,
 		ops: buildContactOps(plan.updating, plan.neu, watched, plan.watchable),
 	})
 	if err != nil {
 		return nil, err
-	}
-	if applied.fail != nil {
-		return applied.fail, nil
 	}
 
 	return map[string]any{fStatus: vDone, fContacts: plan.names, fStanding: in.Standing}, nil
@@ -226,37 +217,30 @@ type contactApplyIn struct {
 	ops         []contactOp
 }
 
-func applyContactOps(ctx context.Context, a *actor, in contactApplyIn) (contactApplyResult, error) {
-	appliedU, appliedA := []int{}, []int{}
+func applyContactOps(ctx context.Context, a *actor, in contactApplyIn) error {
+	updated, added := 0, 0
 	path := esiPath("characters", esiID(in.characterID), "contacts")
 	for _, op := range in.ops {
 		err := runContactOp(ctx, a, contactOpRun{characterID: in.characterID, path: path, standing: in.standing, op: op})
 		if err != nil {
-			if len(appliedU)+len(appliedA) == 0 {
-				return contactApplyResult{}, err
+			if updated+added == 0 {
+				return err
 			}
-			status := 0
-			if e, ok := errors.AsType[esi.Error](err); ok {
-				status = e.Status
+			partial := PartialWriteError{Standing: in.standing, Updated: updated, Added: added, err: err}
+			if refused, ok := errors.AsType[esi.Error](err); ok {
+				partial.Status = refused.Status
 			}
 
-			return contactApplyResult{fail: map[string]any{
-				fError:     "Partially applied. Call eve_contacts_set again with the same arguments.",
-				fKind:      "EsiError",
-				fStatus:    status,
-				"standing": in.standing,
-				"updated":  len(appliedU),
-				"added":    len(appliedA),
-			}}, nil
+			return partial
 		}
 		if op.verb == vUpdate {
-			appliedU = append(appliedU, op.ids...)
+			updated += len(op.ids)
 		} else {
-			appliedA = append(appliedA, op.ids...)
+			added += len(op.ids)
 		}
 	}
 
-	return contactApplyResult{appliedU: appliedU, appliedA: appliedA}, nil
+	return nil
 }
 
 type contactOpRun struct {

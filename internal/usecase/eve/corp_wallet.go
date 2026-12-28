@@ -2,7 +2,6 @@ package eve
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/truewebber/eve-online-mcp/internal/j"
 )
@@ -120,6 +119,6 @@ func corpWalletJournal(ctx context.Context, a *actor, corp *corporation, div int
 	return summarizeJournal(journalSummary{
 		data: res.Data, stale: res.StaleNote(), truncated: res.Truncated, pageCap: pagesShort,
 		refType: in.RefType, offset: in.Offset, limit: limitOr(in.Limit, limitDefault),
-		conciseMode: concise(in.ResponseFormat), divisionNote: fmt.Sprintf("division %d", div),
+		conciseMode: concise(in.ResponseFormat),
 	})
 }

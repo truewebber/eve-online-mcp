@@ -2,7 +2,9 @@ package eve
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"sort"
 	"strconv"
@@ -349,12 +351,15 @@ func eveUniverseRoute(ctx context.Context, a *actor, in UniverseRouteIn) (any, e
 	}
 	req := universeRouteBody(in, found, pref)
 	route, err := a.ESI.Post(ctx, esiPath("route", esiID(oid), esiID(did)), nil, nil, req.body)
+	if refused, ok := errors.AsType[esi.Error](err); ok && refused.Status == http.StatusNotFound {
+		return nil, ErrNoRoute
+	}
 	if err != nil {
 		return nil, wrap("eveUniverseRoute", err)
 	}
 	hops := universeRouteHops(route)
 	if len(hops) == 0 {
-		return map[string]any{fError: "No gate route exists between those systems. They may be in wormhole space, or every path is excluded by `avoid`."}, nil
+		return nil, ErrNoRoute
 	}
 
 	return universeRouteSummary(in, pref, req.avoided, universeWalkHops(ctx, a, hops)), nil

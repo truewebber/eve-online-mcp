@@ -101,7 +101,6 @@ type journalSummary struct {
 	refType       string
 	offset, limit int
 	conciseMode   bool
-	divisionNote  string
 }
 
 func summarizeJournal(in journalSummary) (map[string]any, error) {
@@ -110,12 +109,7 @@ func summarizeJournal(in journalSummary) (map[string]any, error) {
 	if in.refType != "" {
 		filtered := filterJournalByRef(entries, in.refType)
 		if len(filtered) == 0 {
-			msg := fmt.Sprintf("No journal entries with ref_type %q in the window. Codes actually present: %v", in.refType, available)
-			if in.divisionNote != "" {
-				msg = fmt.Sprintf("No journal entries with ref_type %q in %s. Codes actually present: %v", in.refType, in.divisionNote, available)
-			}
-
-			return map[string]any{fJournal: []any{}, fError: msg}, nil
+			return map[string]any{fJournal: []any{}, "ref_types_present": available}, nil
 		}
 		entries = filtered
 	}

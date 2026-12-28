@@ -9,7 +9,6 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
-	"github.com/truewebber/eve-online-mcp/internal/mocks"
 )
 
 const (
@@ -22,21 +21,10 @@ const (
 // The confirm and mutation repositories expect no call: a name that is not found writes nothing.
 func namedTools(t *testing.T, known map[string]esi.NameResolution) (*Tools, context.Context) {
 	t.Helper()
-	ctrl := gomock.NewController(t)
-	esiClient := mocks.NewMockESIClient(ctrl)
-	writing := writingSession(t, esiClient, false)
-	resolver := mocks.NewMockESIResolver(ctrl)
-	resolver.EXPECT().ForUser(gomock.Any()).Return(resolver)
-	resolver.EXPECT().ResolveNames(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(known, nil).AnyTimes()
-	tools, err := New(Options{
-		ESI: esiClient, Resolver: resolver, Logger: mocks.QuietLogger(ctrl),
-		Confirms: mocks.NewMockConfirmRepository(ctrl), Mutations: mocks.NewMockMutationRepository(ctrl),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	scripted, ctx := scriptedTools(t)
+	scripted.resolver.EXPECT().ResolveNames(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(known, nil).AnyTimes()
 
-	return tools, writing.signedIn(t)
+	return scripted.tools, ctx
 }
 
 func TestAWriteGivenANameNobodyCarriesNamesItAndWritesNothing(t *testing.T) {

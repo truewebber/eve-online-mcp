@@ -28,6 +28,9 @@ const (
 	sentenceWrite        = "This write was blocked. Call the same tool again without a confirm_token to get a fresh preview."
 	sentenceCSPAUnpriced = "The CSPA charge could not be priced, so nothing was attempted. Call eve_mail_send again shortly."
 	sentenceCSPAExceeds  = "The priced CSPA charge exceeds approved_cost. Raise approved_cost or drop recipients."
+	sentenceNoFitting    = "No fitting with that id. Call eve_fitting_list."
+	sentencePartialWrite = "Partially applied. Call eve_contacts_set again with the same arguments."
+	sentenceNoRoute      = "No gate route exists between those systems. They may be in wormhole space, or every path is excluded by `avoid`."
 	sentenceGeneric      = "The request failed. Call eve_auth_status, then retry the same tool."
 )
 
@@ -81,6 +84,9 @@ func reasonSentences() map[eve.Reason]string {
 		eve.ReasonWriteBlocked:   sentenceWrite,
 		eve.ReasonCSPAUnpriced:   sentenceCSPAUnpriced,
 		eve.ReasonCSPAExceeds:    sentenceCSPAExceeds,
+		eve.ReasonNoFitting:      sentenceNoFitting,
+		eve.ReasonPartialWrite:   sentencePartialWrite,
+		eve.ReasonNoRoute:        sentenceNoRoute,
 	}
 }
 
@@ -101,6 +107,15 @@ func refusal(err error) map[string]any {
 	}
 	if invalid, ok := errors.AsType[eve.ValidationError](err); ok {
 		out["field"] = invalid.Field
+	}
+	if missing, ok := errors.AsType[eve.FittingNotFoundError](err); ok {
+		out["fitting_id"] = missing.FittingID
+	}
+	if partial, ok := errors.AsType[eve.PartialWriteError](err); ok {
+		out["status"] = partial.Status
+		out["standing"] = partial.Standing
+		out["updated"] = partial.Updated
+		out["added"] = partial.Added
 	}
 	if charge, ok := errors.AsType[eve.CSPAExceedsError](err); ok {
 		out["priced_cspa_cost_isk"] = charge.Cost

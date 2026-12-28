@@ -125,7 +125,7 @@ func eveMailSend(ctx context.Context, a *actor, in MailSendIn) (any, error) {
 		return nil, wrap("eveMailSend", err)
 	}
 	if len(in.To) > mailRecipientsMax {
-		return map[string]any{fError: fmt.Sprintf("Refusing to mail %d recipients at once; the cap is %d. Send in smaller batches.", len(in.To), mailRecipientsMax)}, nil
+		return nil, ValidationError{Field: "to", Invariant: "must have at most 20 names"}
 	}
 	resolved, err := resolveMailRecipients(ctx, a, in.To)
 	if err != nil {

@@ -41,6 +41,12 @@ func fixtureTransport(t *testing.T) nhttp.RoundTripper {
 
 func sessionOver(t *testing.T, transport nhttp.RoundTripper) *actor {
 	t.Helper()
+
+	return toolSession(t, clientOver(t, transport), true)
+}
+
+func clientOver(t *testing.T, transport nhttp.RoundTripper) esi.Client {
+	t.Helper()
 	client, err := esihttp.New(esi.Options{
 		BaseURL:    esi.DefaultBaseURL,
 		CompatDate: esitest.CompatDate,
@@ -51,7 +57,7 @@ func sessionOver(t *testing.T, transport nhttp.RoundTripper) *actor {
 		t.Fatal(err)
 	}
 
-	return toolSession(t, client, true)
+	return client
 }
 
 var errInner = errors.New("dial tcp 10.0.0.1:5432: pgx-detail")

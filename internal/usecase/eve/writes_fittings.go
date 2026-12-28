@@ -94,11 +94,7 @@ func eveFittingDelete(ctx context.Context, a *actor, in FittingDeleteIn) (any, e
 		}
 	}
 	if match == nil {
-		return map[string]any{
-			fError:     "No fitting with that id. Call eve_fitting_list.",
-			fKind:      kindError,
-			fFittingID: in.FittingID,
-		}, nil
+		return nil, FittingNotFoundError{FittingID: in.FittingID}
 	}
 	args := map[string]any{fFittingID: in.FittingID, fCharacterID: token.CharacterID}
 	preview := map[string]any{

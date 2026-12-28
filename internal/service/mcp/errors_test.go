@@ -19,6 +19,7 @@ var errInner = errors.New("dial tcp 10.0.0.1:5432: pgx-detail")
 const (
 	misspelledName = "Riftr"
 	kindError      = "Error"
+	kindESI        = "EsiError"
 	kindUserLimit  = "UserRateLimited"
 	kindESILimit   = "EsiRateLimited"
 	kindAuth       = "AuthError"
@@ -37,12 +38,15 @@ func TestRefusalKeepsKindAndHidesInner(t *testing.T) {
 		{esi.UserLimitedError{RetrySec: 3, RetryAt: time.Unix(0, 0).UTC(), Reason: esi.ErrAllowanceSpent}, kindUserLimit, sentenceAllowance},
 		{esi.UserLimitedError{RetrySec: 3, RetryAt: time.Unix(0, 0).UTC(), Reason: esi.ErrBudgetSpent}, kindUserLimit, sentenceBudget},
 		{esi.RateLimitedError{Msg: "ccp-detail", Status: 420, RetrySec: 8, RetryAt: time.Unix(0, 0).UTC()}, kindESILimit, sentenceESILimit},
-		{esi.Error{Msg: "Network error: " + errInner.Error(), Status: 502}, "EsiError", sentenceESI},
+		{esi.Error{Msg: "Network error: " + errInner.Error(), Status: 502}, kindESI, sentenceESI},
 		{eve.UnresolvedError{Names: []string{misspelledName}}, kindError, sentenceUnresolved},
 		{eve.AmbiguousError{Matches: []string{misspelledName}}, kindError, sentenceAmbiguous},
 		{eve.ValidationError{Field: "character_id", Invariant: "must be a positive integer"}, kindError, "character_id must be a positive integer"},
 		{eve.ErrCSPAUnpriced, kindError, "CSPA charge could not be priced"},
 		{eve.CSPAExceedsError{Cost: 10, Approved: 0}, kindError, "exceeds approved_cost"},
+		{eve.FittingNotFoundError{FittingID: 9}, kindError, "No fitting with that id. Call eve_fitting_list."},
+		{eve.PartialWriteError{Status: 502, Updated: 1}, kindESI, "Partially applied. Call eve_contacts_set again with the same arguments."},
+		{eve.ErrNoRoute, kindError, "No gate route exists between those systems."},
 		{errInner, kindError, sentenceGeneric},
 	}
 	for _, tc := range cases {
@@ -63,7 +67,7 @@ func TestRefusalKeepsKindAndHidesInner(t *testing.T) {
 func TestEveryReasonHasItsOwnSentence(t *testing.T) {
 	t.Parallel()
 	seen := map[string]eve.Reason{}
-	for reason := eve.ReasonGeneric; reason <= eve.ReasonCSPAExceeds; reason++ {
+	for reason := eve.ReasonGeneric; reason <= eve.ReasonNoRoute; reason++ {
 		if reason == eve.ReasonValidation {
 			continue
 		}
@@ -115,6 +119,23 @@ func TestRefusalAmbiguousMatchesAreData(t *testing.T) {
 	}
 }
 
+func TestRefusalCarriesTheFiguresOfAWriteThatStoppedHalfway(t *testing.T) {
+	t.Parallel()
+	out := refusedWith(t, eve.PartialWriteError{Status: 502, Standing: 5, Updated: 1, Added: 2}).body
+	for field, want := range map[string]float64{"status": 502, "standing": 5, "updated": 1, "added": 2} {
+		if out[field] != want {
+			t.Fatalf("%s %v want %v in %+v", field, out[field], want, out)
+		}
+	}
+}
+
+func TestRefusalNamesTheFittingThatIsNotThere(t *testing.T) {
+	t.Parallel()
+	if out := refusedWith(t, eve.FittingNotFoundError{FittingID: 9}).body; out["fitting_id"] != float64(9) {
+		t.Fatalf("%+v", out)
+	}
+}
+
 func TestRefusalEsiRateLimitedErrorLimitFields(t *testing.T) {
 	t.Parallel()
 	remain, reset := 12, 8
@@ -136,7 +157,7 @@ func TestRefusalEsiRateLimitedErrorLimitFields(t *testing.T) {
 func TestRefusalEsiErrorCarriesItsStatus(t *testing.T) {
 	t.Parallel()
 	out := refusedWith(t, esi.Error{Msg: "bad gateway", Status: 502}).body
-	if out["kind"] != "EsiError" || out["status"] != float64(502) {
+	if out["kind"] != kindESI || out["status"] != float64(502) {
 		t.Fatalf("%+v", out)
 	}
 }
