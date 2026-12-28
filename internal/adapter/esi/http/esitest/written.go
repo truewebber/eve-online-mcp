@@ -14,7 +14,6 @@ const (
 	writtenItemID4    = 1_000_000_000_004
 	writtenItemID5    = 1_000_000_000_005
 	writtenItemID6    = 1_000_000_000_006
-	writtenRifterType = 587
 	writtenStackSmall = 50
 	writtenOrderPrice = 4.5
 	writtenOrderDays  = 90
@@ -119,7 +118,7 @@ func writtenAssets(page string) []map[string]any {
 
 	return []map[string]any{
 		item(writtenItemID1, TritaniumType, JitaStation, writtenStackLarge),
-		item(writtenItemID2, writtenRifterType, JitaStation, 1),
+		item(writtenItemID2, RifterType, JitaStation, 1),
 	}
 }
 

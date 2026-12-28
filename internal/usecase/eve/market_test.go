@@ -1,6 +1,7 @@
 package eve
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -349,5 +350,17 @@ func TestMarketPriceHistoryFromRecordedDays(t *testing.T) {
 				t.Fatalf("daily_volume %v trend_pct %v", h["daily_volume"], h["trend_pct"])
 			}
 		})
+	}
+}
+
+func TestAPriceForANameThatIsNoItemIsRefused(t *testing.T) {
+	t.Parallel()
+	tools, ctx := (&pilotESI{}).signIn(t)
+	for _, name := range []string{overviewSystemName, "Nobody Home"} {
+		_, err := tools.MarketPrice(ctx, MarketPriceIn{Item: name})
+		unresolved, named := errors.AsType[UnresolvedError](err)
+		if !named || !slices.Equal(unresolved.Names, []string{name}) {
+			t.Fatalf("%q: unresolved %v from %v", name, unresolved.Names, err)
+		}
 	}
 }

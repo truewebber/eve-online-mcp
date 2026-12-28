@@ -9,14 +9,14 @@
     "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
     "Content-Language": "en",
     "Content-Type": "application/json; charset=UTF-8",
-    "Date": "Sat, 26 Dec 2026 15:52:55 GMT",
+    "Date": "Mon, 28 Dec 2026 02:17:48 GMT",
     "Strict-Transport-Security": "max-age=31536000",
     "Vary": "X-Tenant",
     "X-Compatibility-Date": "2020-01-01",
     "X-Esi-Cache-Status": "MISS",
     "X-Esi-Error-Limit-Remain": "100",
-    "X-Esi-Error-Limit-Reset": "5",
-    "X-Esi-Request-Id": "5ada5a13-db36-4e41-a0d4-0e16db1d3866"
+    "X-Esi-Error-Limit-Reset": "12",
+    "X-Esi-Request-Id": "1ce085d9-50b1-4853-aa13-d25971df3fba"
   },
   "body": [
     {
@@ -93,6 +93,121 @@
       "category": "region",
       "id": 10000060,
       "name": "Delve"
+    },
+    {
+      "category": "inventory_type",
+      "id": 35,
+      "name": "Pyerite"
+    },
+    {
+      "category": "inventory_type",
+      "id": 587,
+      "name": "Rifter"
+    },
+    {
+      "category": "inventory_type",
+      "id": 24698,
+      "name": "Drake"
+    },
+    {
+      "category": "inventory_type",
+      "id": 670,
+      "name": "Capsule"
+    },
+    {
+      "category": "inventory_type",
+      "id": 23911,
+      "name": "Thanatos"
+    },
+    {
+      "category": "inventory_type",
+      "id": 44992,
+      "name": "PLEX"
+    },
+    {
+      "category": "inventory_type",
+      "id": 11562,
+      "name": "Shield Boost Amplifier I Blueprint"
+    },
+    {
+      "category": "inventory_type",
+      "id": 691,
+      "name": "Rifter Blueprint"
+    },
+    {
+      "category": "inventory_type",
+      "id": 3327,
+      "name": "Spaceship Command"
+    },
+    {
+      "category": "inventory_type",
+      "id": 3329,
+      "name": "Minmatar Frigate"
+    },
+    {
+      "category": "inventory_type",
+      "id": 3300,
+      "name": "Gunnery"
+    },
+    {
+      "category": "inventory_type",
+      "id": 3380,
+      "name": "Industry"
+    },
+    {
+      "category": "inventory_type",
+      "id": 2046,
+      "name": "Damage Control I"
+    },
+    {
+      "category": "inventory_type",
+      "id": 486,
+      "name": "200mm AutoCannon I"
+    },
+    {
+      "category": "inventory_type",
+      "id": 439,
+      "name": "1MN Afterburner I"
+    },
+    {
+      "category": "solar_system",
+      "id": 30002187,
+      "name": "Amarr"
+    },
+    {
+      "category": "solar_system",
+      "id": 30000144,
+      "name": "Perimeter"
+    },
+    {
+      "category": "corporation",
+      "id": 1000125,
+      "name": "CONCORD"
+    },
+    {
+      "category": "corporation",
+      "id": 1000035,
+      "name": "Caldari Navy"
+    },
+    {
+      "category": "inventory_type",
+      "id": 27,
+      "name": "Office"
+    },
+    {
+      "category": "inventory_type",
+      "id": 1230,
+      "name": "Veldspar"
+    },
+    {
+      "category": "inventory_type",
+      "id": 35832,
+      "name": "Astrahus"
+    },
+    {
+      "category": "faction",
+      "id": 500001,
+      "name": "Caldari State"
     }
   ]
 }

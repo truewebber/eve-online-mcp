@@ -41,6 +41,24 @@ const (
 	// Jita VI - Paragon Fulfillment Center: the shortest station name in Jita, so a search ranks it first.
 	JitaParagonStation = 60015169
 
+	// What the fixture pilot owns, flies, trains and fits, and the NPC corporations he hears from.
+	PyeriteType          = 35
+	RifterType           = 587
+	RifterBlueprintType  = 691
+	MinmatarFrigateSkill = 3329
+	GunnerySkill         = 3300
+	IndustrySkill        = 3380
+	DamageControlType    = 2046
+	AutoCannonType       = 486 // 200mm AutoCannon I
+	AfterburnerType      = 439 // 1MN Afterburner I
+	CONCORDCorp          = 1000125
+	CaldariNavyCorp      = 1000035
+	// The office a corporation rents at a station: ESI lists it as the item its hangars sit in.
+	OfficeType          = 27
+	VeldsparType        = 1230
+	AstrahusType        = 35832
+	CaldariStateFaction = 500001
+
 	// PLEX trades only in a region of its own.
 	PLEXType   = 44992
 	PLEXRegion = 19000001
@@ -112,6 +130,12 @@ func universeSpecs() []Spec {
 			TritaniumType, JitaSystem,
 			JitaStation, AmarrStation, DodixieStation, RensStation, HekStation, JitaMoon5Station, JitaParagonStation,
 			ForgeRegion, DomainRegion, SinqLaisonRegion, HeimatarRegion, MetropolisRegion, DelveRegion,
+			PyeriteType, RifterType, DrakeType, CapsuleType, ThanatosType, PLEXType,
+			ShieldBoostAmpBPOType, RifterBlueprintType,
+			SpaceshipCommandType, MinmatarFrigateSkill, GunnerySkill, IndustrySkill,
+			DamageControlType, AutoCannonType, AfterburnerType,
+			AmarrSystem, PerimeterSystem, CONCORDCorp, CaldariNavyCorp,
+			OfficeType, VeldsparType, AstrahusType, CaldariStateFaction,
 		}},
 		{Method: nhttp.MethodPost, Path: "/universe/ids", Body: []string{
 			"Jita", "Amarr", "Tritanium", "Rifter", "Drake",
@@ -119,6 +143,8 @@ func universeSpecs() []Spec {
 			"PLEX", "Domain", "The Forge", "Delve",
 			// Characters carry the short names of two hub stations.
 			"Jita 4-4", "Amarr 8",
+			"Pyerite", "Rifter Blueprint", "Minmatar Frigate", "Gunnery", "Industry",
+			"Damage Control I", "200mm AutoCannon I", "1MN Afterburner I",
 		}},
 		{Method: nhttp.MethodGet, Path: "/markets/prices"},
 		{Method: nhttp.MethodPost, Path: Path("route", id(JitaSystem), id(AmarrSystem)), Body: map[string]any{"preference": "Shorter"}},

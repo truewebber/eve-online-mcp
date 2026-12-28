@@ -71,7 +71,7 @@ func genericBody(path string) json.RawMessage {
 		return json.RawMessage("1000000.0")
 	case strings.HasSuffix(path, "/search"):
 		return mustJSON(map[string]any{
-			"inventory_type": []int{writtenRifterType},
+			"inventory_type": []int{RifterType},
 			"solar_system":   []int{JitaSystem},
 		})
 	case strings.HasSuffix(path, "/skills"):

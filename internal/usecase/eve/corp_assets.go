@@ -89,6 +89,9 @@ func collectTypeIDs(items []map[string]any) []int {
 	return typeIDs
 }
 
+// ESI lists the office a corporation rents as an asset of its own; the hangars are the items inside it.
+const flagOfficeFolder = "OfficeFolder"
+
 type corpAssetBucket struct {
 	value float64
 	units int
@@ -99,7 +102,7 @@ func corpAssetBuckets(assets []map[string]any, roots map[int]int, prices map[int
 	buckets := map[int]*corpAssetBucket{}
 	for _, item := range assets {
 		root, ok := roots[j.Int(item["item_id"])]
-		if !ok {
+		if !ok || j.Str(item["location_flag"]) == flagOfficeFolder {
 			continue
 		}
 		qty := j.Int(item[fQuantity])

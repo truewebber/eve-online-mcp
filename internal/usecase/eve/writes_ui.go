@@ -164,8 +164,8 @@ func resolveDestination(ctx context.Context, a *actor, name string, characterID 
 }
 
 func resolveEntity(ctx context.Context, a *actor, name string, characterID int, kind string) (map[string]any, error) {
-	if _, err := strconv.Atoi(strings.TrimSpace(name)); err == nil {
-		return entityByID(ctx, a, j.Int(name), characterID)
+	if id, err := strconv.Atoi(strings.TrimSpace(name)); err == nil {
+		return entityByID(ctx, a, id, characterID)
 	}
 	var prefer, only []string
 	if kind == windowMarket {
