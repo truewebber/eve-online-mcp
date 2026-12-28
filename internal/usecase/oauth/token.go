@@ -2,48 +2,37 @@ package oauth
 
 import (
 	"encoding/json"
-	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
-	mcpauth "github.com/modelcontextprotocol/go-sdk/auth"
 )
 
-type issued struct {
-	CharacterID int
-	SessionID   int64
-	ValidTil    time.Time
+type Tokens struct {
+	Access  string
+	Refresh string
+}
+
+type subject struct {
+	characterID int
+	sessionID   int64
 }
 
 func (s *Server) IssueAccess(characterID int, sessionID int64) (string, error) {
 	return s.issueAccess(characterID, sessionID)
 }
 
-func (s *Server) writeTokens(w http.ResponseWriter, characterID int, sessionID int64, validTil time.Time) {
+func (s *Server) issueTokens(characterID int, sessionID int64, validTil time.Time) (Tokens, error) {
 	access, err := s.issueAccess(characterID, sessionID)
 	if err != nil {
-		s.writeOAuthError(w, err)
-
-		return
+		return Tokens{}, err
 	}
 	refresh, err := s.issueRefresh(characterID, sessionID, validTil)
 	if err != nil {
-		s.writeOAuthError(w, err)
+		return Tokens{}, err
+	}
 
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	if err := json.NewEncoder(w).Encode(map[string]any{
-		"access_token": access,
-		grantRefresh:   refresh,
-		"token_type":   "Bearer",
-		"expires_in":   int(accessTTL.Seconds()),
-		"scope":        scopeEve,
-	}); err != nil {
-		s.logger.Error("oauth: encode token response", "err", err)
-	}
+	return Tokens{Access: access, Refresh: refresh}, nil
 }
 
 func (s *Server) issueAccess(characterID int, sessionID int64) (string, error) {
@@ -54,8 +43,8 @@ func (s *Server) issueAccess(characterID int, sessionID int64) (string, error) {
 		"aud":    s.ResourceURL(),
 		"iss":    s.Base(),
 		"iat":    now.Unix(),
-		"exp":    now.Add(accessTTL).Unix(),
-		"scope":  scopeEve,
+		"exp":    now.Add(AccessTTL).Unix(),
+		"scope":  ScopeEVE,
 	})
 	signed, err := tok.SignedString(s.hmacKey)
 
@@ -77,78 +66,67 @@ func (s *Server) issueRefresh(characterID int, sessionID int64, validTil time.Ti
 	return signed, wrap("issueRefresh", err)
 }
 
-func (s *Server) parseRefresh(raw string) (issued, error) {
-	tok, err := jwt.Parse(raw, func(t *jwt.Token) (any, error) {
-		if t.Method != jwt.SigningMethodHS256 {
-			return nil, errBadAlg
-		}
-
-		return s.hmacKey, nil
-	}, jwt.WithIssuer(s.Base()), jwt.WithLeeway(jwtLeeway))
-	if err != nil || !tok.Valid {
-		return issued{}, errInvalidToken
-	}
-	claims, ok := tok.Claims.(jwt.MapClaims)
-	if !ok {
-		return issued{}, errInvalidToken
-	}
-	if claims["typ"] != typRefresh {
-		return issued{}, errNotRefresh
+func (s *Server) signingKey(t *jwt.Token) (any, error) {
+	if t.Method != jwt.SigningMethodHS256 {
+		return nil, errBadAlg
 	}
 
-	return claimsToIssued(claims)
+	return s.hmacKey, nil
 }
 
-func (s *Server) verifyAccess(token string) (*mcpauth.TokenInfo, issued, error) {
-	tok, err := jwt.Parse(token, func(t *jwt.Token) (any, error) {
-		if t.Method != jwt.SigningMethodHS256 {
-			return nil, errBadAlg
-		}
-
-		return s.hmacKey, nil
-	}, jwt.WithAudience(s.ResourceURL()), jwt.WithIssuer(s.Base()), jwt.WithLeeway(jwtLeeway))
+func (s *Server) parseRefresh(raw string) (subject, error) {
+	tok, err := jwt.Parse(raw, s.signingKey, jwt.WithIssuer(s.Base()), jwt.WithLeeway(JWTLeeway))
 	if err != nil || !tok.Valid {
-		return nil, issued{}, mcpauth.ErrInvalidToken
+		return subject{}, errBadClaims
 	}
 	claims, ok := tok.Claims.(jwt.MapClaims)
 	if !ok {
-		return nil, issued{}, mcpauth.ErrInvalidToken
+		return subject{}, errBadClaims
 	}
-	if claims["typ"] == typRefresh {
-		return nil, issued{}, mcpauth.ErrInvalidToken
+	if claims["typ"] != typRefresh {
+		return subject{}, errNotRefresh
 	}
-	ref, err := claimsToIssued(claims)
+
+	return subjectOf(claims)
+}
+
+func (s *Server) parseAccess(token string) (Access, error) {
+	tok, err := jwt.Parse(token, s.signingKey,
+		jwt.WithAudience(s.ResourceURL()), jwt.WithIssuer(s.Base()), jwt.WithLeeway(JWTLeeway))
+	if err != nil || !tok.Valid {
+		return Access{}, errBadClaims
+	}
+	claims, ok := tok.Claims.(jwt.MapClaims)
+	if !ok || claims["typ"] == typRefresh {
+		return Access{}, errBadClaims
+	}
+	who, err := subjectOf(claims)
 	if err != nil {
-		return nil, issued{}, mcpauth.ErrInvalidToken
+		return Access{}, err
 	}
 	exp, ok := claims["exp"].(float64)
 	if !ok {
-		return nil, issued{}, mcpauth.ErrInvalidToken
+		return Access{}, errBadClaims
 	}
 
-	return &mcpauth.TokenInfo{
-		Scopes:     []string{scopeEve},
-		Expiration: time.Unix(int64(exp), 0),
-		UserID:     strconv.Itoa(ref.CharacterID),
-		Extra:      map[string]any{claimSID: ref.SessionID},
-	}, ref, nil
+	return Access{CharacterID: who.characterID, SessionID: who.sessionID, ExpiresAt: time.Unix(int64(exp), 0)}, nil
 }
 
-func claimsToIssued(claims jwt.MapClaims) (issued, error) {
+func subjectOf(claims jwt.MapClaims) (subject, error) {
 	sub, ok := claims["sub"].(string)
 	if !ok || sub == "" {
-		return issued{}, errNoSub
+		return subject{}, errNoSub
 	}
 	id, err := strconv.Atoi(sub)
 	if err != nil || id == 0 {
-		return issued{}, errBadCharacter
+		return subject{}, errBadCharacter
 	}
 	sid, ok := claimInt64(claims[claimSID])
 	if !ok || sid == 0 {
-		return issued{}, errNoSID
+		return subject{}, errNoSID
 	}
 
-	return issued{CharacterID: id, SessionID: sid}, nil
+	return subject{characterID: id, sessionID: sid}, nil
 }
 
 func claimInt64(v any) (int64, bool) {

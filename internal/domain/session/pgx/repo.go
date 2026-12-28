@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/truewebber/eve-online-mcp/internal/domain/session"
-	"github.com/truewebber/eve-online-mcp/internal/postgres"
-
 	jackpgx "github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/truewebber/eve-online-mcp/internal/domain/session"
+	"github.com/truewebber/eve-online-mcp/internal/postgres"
 )
 
 type Repo struct {
@@ -25,7 +25,7 @@ const (
 			ip, created_at, valid_til, revoked_at`
 	revokeAllSQL = `
 		WITH doomed AS (
-			SELECT id, refresh_token
+			SELECT id, character_id, refresh_token
 			FROM sessions
 			WHERE character_id = $1 AND revoked_at IS NULL
 			FOR UPDATE
@@ -34,10 +34,10 @@ const (
 		SET revoked_at = now(), refresh_token = NULL
 		FROM doomed
 		WHERE s.id = doomed.id
-		RETURNING doomed.id, doomed.refresh_token`
+		RETURNING doomed.id, doomed.character_id, doomed.refresh_token`
 	revokeOneSQL = `
 		WITH doomed AS (
-			SELECT id, refresh_token
+			SELECT id, character_id, refresh_token
 			FROM sessions
 			WHERE id = $1 AND revoked_at IS NULL
 			FOR UPDATE
@@ -46,12 +46,17 @@ const (
 		SET revoked_at = now(), refresh_token = NULL
 		FROM doomed
 		WHERE s.id = doomed.id
-		RETURNING doomed.id, doomed.refresh_token`
+		RETURNING doomed.id, doomed.character_id, doomed.refresh_token`
 	liveByIDSQL = `
 		SELECT id, character_id, refresh_token, scopes, mcp_client_id, client_name,
 			ip, created_at, valid_til, revoked_at
 		FROM sessions
 		WHERE id = $1 AND revoked_at IS NULL AND now() < valid_til`
+	hasLiveSQL = `
+		SELECT EXISTS (
+			SELECT 1 FROM sessions
+			WHERE character_id = $1 AND revoked_at IS NULL AND now() < valid_til
+		)`
 	lockRefreshSQL = `
 		SELECT refresh_token
 		FROM sessions
@@ -66,7 +71,7 @@ const (
 	revokeCeiling     = 100
 	expireValidTilSQL = `
 		WITH doomed AS (
-			SELECT id, refresh_token
+			SELECT id, character_id, refresh_token
 			FROM sessions
 			WHERE revoked_at IS NULL AND valid_til < now()
 			ORDER BY valid_til
@@ -77,16 +82,18 @@ const (
 		SET revoked_at = now(), refresh_token = NULL
 		FROM doomed
 		WHERE s.id = doomed.id
-		RETURNING doomed.id, doomed.refresh_token`
+		RETURNING doomed.id, doomed.character_id, doomed.refresh_token`
 	purgeRevokedSQL = `DELETE FROM sessions WHERE revoked_at < now() - interval '90 days'`
 )
 
-func New(pool *pgxpool.Pool) *Repo {
+var errPoolRequired = errors.New("session/pgx: pool is required")
+
+func New(pool *pgxpool.Pool) (*Repo, error) {
 	if pool == nil {
-		panic("session/pgx: pool is required")
+		return nil, errPoolRequired
 	}
 
-	return &Repo{pool: pool}
+	return &Repo{pool: pool}, nil
 }
 
 func (r *Repo) Create(ctx context.Context, s session.Session) (*session.Session, error) {
@@ -137,6 +144,15 @@ func (r *Repo) LiveByID(ctx context.Context, id int64) (*session.Session, error)
 	return row, nil
 }
 
+func (r *Repo) HasLive(ctx context.Context, characterID int64) (bool, error) {
+	var live bool
+	if err := postgres.Q(ctx, r.pool).QueryRow(ctx, hasLiveSQL, characterID).Scan(&live); err != nil {
+		return false, wrap("HasLive", err)
+	}
+
+	return live, nil
+}
+
 func (r *Repo) LockForRefresh(ctx context.Context, id int64, fn func(string) (string, error)) error {
 	run := func(ctx context.Context) error {
 		q := postgres.Q(ctx, r.pool)
@@ -185,14 +201,14 @@ func (r *Repo) revoke(ctx context.Context, op, query string, arg int64) (session
 	defer rows.Close()
 	out := session.Revoked{}
 	for rows.Next() {
-		var id int64
+		var id, characterID int64
 		var token *string
-		if err := rows.Scan(&id, &token); err != nil {
+		if err := rows.Scan(&id, &characterID, &token); err != nil {
 			return session.Revoked{}, wrap(op, err)
 		}
 		out.IDs = append(out.IDs, id)
 		if token != nil && *token != "" {
-			out.Tokens = append(out.Tokens, *token)
+			out.Cleared = append(out.Cleared, session.Cleared{CharacterID: characterID, RefreshToken: *token})
 		}
 	}
 	if err := rows.Err(); err != nil {

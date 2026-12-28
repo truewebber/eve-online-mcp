@@ -7,166 +7,138 @@ import (
 	"time"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
-	"github.com/truewebber/eve-online-mcp/internal/domain/authcode"
-	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	"github.com/truewebber/eve-online-mcp/internal/domain/loginstate"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
+	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-type Callback struct {
-	Redirect string
-	Token    *sso.CharacterToken
+type AuthorizeRequest struct {
+	ClientID      string
+	RedirectURI   string
+	State         string
+	CodeChallenge string
 }
 
-func (s *Server) CompleteCallback(ctx context.Context, code, eveState string) (Callback, error) {
-	st, err := s.logins.Take(ctx, eveState)
-	if errors.Is(err, loginstate.ErrNotFound) {
-		return Callback{}, ErrUnknownLogin
-	}
-	if err != nil {
-		return Callback{}, unavailable(err)
-	}
-	token, err := s.login.ExchangeCode(ctx, code, st.PKCEVerifier)
-	if err != nil {
-		return Callback{}, s.returnToClient(st, classifySSO(err))
-	}
-	loc, err := s.finishMCP(ctx, st, token)
-	if err != nil {
-		return Callback{}, s.returnToClient(st, err)
-	}
-
-	return Callback{Redirect: loc, Token: token}, nil
+type Authorization struct {
+	RedirectURI string
+	State       string
+	Code        string
 }
 
-// RefuseCallback answers CCP's error at the EVE callback: the error response
-// for the client that started this sign-in.
-func (s *Server) RefuseCallback(ctx context.Context, eveState, ccpError string) (string, error) {
-	if eveState == "" {
-		return "", ErrUnknownLogin
-	}
-	st, err := s.logins.Take(ctx, eveState)
-	if errors.Is(err, loginstate.ErrNotFound) {
-		return "", ErrUnknownLogin
-	}
-	if err != nil {
-		return "", unavailable(err)
-	}
-	code := codeServerError
-	if ccpError == codeAccessDenied {
-		code = codeAccessDenied
-	}
-
-	return s.authResponse(st.RedirectURI, st.MCPState, paramError, code)
+type Pending struct {
+	RedirectURI string
+	State       string
 }
 
-// ReturnError is a failed sign-in whose client is known. Location is the
-// authorization error response the browser goes to.
 type ReturnError struct {
-	Location string
-	err      error
+	RedirectURI string
+	State       string
+	err         error
 }
 
 func (e ReturnError) Error() string { return e.err.Error() }
 
 func (e ReturnError) Unwrap() error { return e.err }
 
-func (s *Server) returnToClient(st *loginstate.Login, err error) error {
-	loc, buildErr := s.authResponse(st.RedirectURI, st.MCPState, paramError, authErrorCode(err))
-	if buildErr != nil {
+func (s *Server) Authorize(ctx context.Context, in AuthorizeRequest) (string, error) {
+	if !s.redirectAllowed(in.RedirectURI) {
+		return "", ErrRedirectNotAllowed
+	}
+	prep, err := s.login.PrepareLogin(nil)
+	if err != nil {
+		return "", returnToClient(in.RedirectURI, in.State, err)
+	}
+	err = s.logins.Put(ctx, loginstate.Login{
+		State: prep.State, PKCEVerifier: prep.Verifier, Scopes: prep.Scopes,
+		MCPClientID: in.ClientID, RedirectURI: in.RedirectURI, MCPState: in.State, CodeChallenge: in.CodeChallenge,
+	})
+	if err != nil {
+		return "", returnToClient(in.RedirectURI, in.State, err)
+	}
+
+	return prep.URL, nil
+}
+
+func (s *Server) CompleteCallback(ctx context.Context, code, eveState string) (Authorization, error) {
+	st, err := s.logins.Take(ctx, eveState)
+	if errors.Is(err, loginstate.ErrNotFound) {
+		return Authorization{}, ErrUnknownLogin
+	}
+	if err != nil {
+		return Authorization{}, unavailable(err)
+	}
+	token, err := s.login.ExchangeCode(ctx, code, st.PKCEVerifier)
+	if err != nil {
+		return Authorization{}, returnToClient(st.RedirectURI, st.MCPState, classifySSO(err))
+	}
+	in := signedIn(st, token)
+	if err := s.finishMCP(ctx, in); err != nil {
+		return Authorization{}, returnToClient(st.RedirectURI, st.MCPState, err)
+	}
+
+	return Authorization{RedirectURI: in.RedirectURI, State: st.MCPState, Code: in.Code}, nil
+}
+
+func (s *Server) RefuseCallback(ctx context.Context, eveState string) (Pending, error) {
+	if eveState == "" {
+		return Pending{}, ErrUnknownLogin
+	}
+	st, err := s.logins.Take(ctx, eveState)
+	if errors.Is(err, loginstate.ErrNotFound) {
+		return Pending{}, ErrUnknownLogin
+	}
+	if err != nil {
+		return Pending{}, unavailable(err)
+	}
+	if !absolute(st.RedirectURI) {
+		return Pending{}, errRedirectNotAbsolute
+	}
+
+	return Pending{RedirectURI: st.RedirectURI, State: st.MCPState}, nil
+}
+
+func returnToClient(redirectURI, state string, err error) error {
+	if !absolute(redirectURI) {
 		return err
 	}
 
-	return ReturnError{Location: loc, err: err}
+	return ReturnError{RedirectURI: redirectURI, State: state, err: err}
 }
 
-func authErrorCode(err error) string {
-	switch {
-	case errors.Is(err, ErrClientMismatch), errors.Is(err, ErrLoginRefused), errors.Is(err, errShortGrant):
-		return codeAccessDenied
-	case errors.Is(err, ErrUnavailable):
-		return codeUnavailable
-	default:
-		return codeServerError
-	}
-}
-
-// authResponse is the client's redirect_uri with the result, its state and
-// this server's issuer (RFC 9207) in the query.
-func (s *Server) authResponse(redirectURI, state, key, value string) (string, error) {
+func absolute(redirectURI string) bool {
 	u, err := url.Parse(redirectURI)
-	if err != nil {
-		return "", wrap("authResponse", err)
-	}
-	if !u.IsAbs() || u.Host == "" {
-		return "", errRedirectNotAbsolute
-	}
-	q := u.Query()
-	q.Set(key, value)
-	if state != "" {
-		q.Set(paramState, state)
-	}
-	q.Set(paramIssuer, s.Base())
-	u.RawQuery = q.Encode()
 
-	return u.String(), nil
+	return err == nil && u.IsAbs() && u.Host != ""
 }
 
-func (s *Server) finishMCP(ctx context.Context, p *loginstate.Login, token *sso.CharacterToken) (string, error) {
-	if missing := write.MissingScopes(token.Scopes); len(missing) > 0 {
-		s.logger.Info("oauth: short grant", "character", token.CharacterName, "missing", missing)
-
-		return "", ShortGrantError{Missing: missing}
-	}
-	if err := s.revokeOnOwnerHashChange(ctx, token); err != nil {
-		return "", err
-	}
-	if err := s.runtime.Characters.Upsert(ctx, character.Character{
-		ID: int64(token.CharacterID), Name: token.CharacterName, OwnerHash: token.OwnerHash,
-	}); err != nil {
-		return "", unavailable(err)
-	}
-	scopes := token.Scopes
-	if scopes == nil {
-		scopes = []string{}
-	}
-	code := randomID(authCodeBytes)
-	if err := s.codes.Put(ctx, authcode.Code{
-		Value:         code,
-		CharacterID:   int64(token.CharacterID),
-		RefreshToken:  token.RefreshToken,
-		Scopes:        scopes,
-		MCPClientID:   p.MCPClientID,
-		RedirectURI:   p.RedirectURI,
-		CodeChallenge: p.CodeChallenge,
+func signedIn(st *loginstate.Login, token *sso.CharacterToken) session.SignedIn {
+	return session.SignedIn{
+		Code:          randomID(authCodeBytes),
 		ExpiresAt:     time.Now().Add(codeTTL),
-	}); err != nil {
-		return "", unavailable(err)
+		CharacterID:   int64(token.CharacterID),
+		CharacterName: token.CharacterName,
+		OwnerHash:     token.OwnerHash,
+		RefreshToken:  token.RefreshToken,
+		Scopes:        token.Scopes,
+		MCPClientID:   st.MCPClientID,
+		RedirectURI:   st.RedirectURI,
+		CodeChallenge: st.CodeChallenge,
 	}
-	loc, err := s.authResponse(p.RedirectURI, p.MCPState, paramCode, code)
-	if err != nil {
-		return "", err
-	}
-	s.logger.Info("oauth: mcp authorized", "character", token.CharacterName, "character_id", token.CharacterID)
-
-	return loc, nil
 }
 
-func (s *Server) revokeOnOwnerHashChange(ctx context.Context, token *sso.CharacterToken) error {
-	existing, err := s.runtime.Characters.Get(ctx, int64(token.CharacterID))
-	if errors.Is(err, character.ErrNotFound) {
-		return nil
+func (s *Server) finishMCP(ctx context.Context, in session.SignedIn) error {
+	if missing := write.MissingScopes(in.Scopes); len(missing) > 0 {
+		s.logger.Info("oauth: short grant", "character", in.CharacterName, "missing", missing)
+
+		return ShortGrantError{Missing: missing}
 	}
-	if err != nil {
+	if err := s.runtime.Park(ctx, in); err != nil {
 		return unavailable(err)
 	}
-	if existing.OwnerHash == token.OwnerHash {
-		return nil
+	if !absolute(in.RedirectURI) {
+		return errRedirectNotAbsolute
 	}
-	revoked, err := s.runtime.Sessions.RevokeAllForCharacter(ctx, int64(token.CharacterID))
-	if err != nil {
-		return unavailable(err)
-	}
-	s.runtime.RevokeAtCCP(ctx, revoked.Tokens)
+	s.logger.Info("oauth: mcp authorized", "character", in.CharacterName, "character_id", in.CharacterID)
 
 	return nil
 }

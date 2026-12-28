@@ -2,7 +2,9 @@ package eve
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"sort"
 	"strconv"
@@ -10,9 +12,6 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func searchCategories() []string {
@@ -35,22 +34,22 @@ func routePref(key string) (string, bool) {
 	}
 }
 
-type universeSearchIn struct {
+type UniverseSearchIn struct {
 	Query      string `json:"query"                jsonschema:"At least 3 characters. Prefix match by default, so 'Trit' finds 'Tritanium'. A trade hub's short name such as 'Jita 4-4' finds that station."`
 	Categories string `json:"categories,omitempty" jsonschema:"Comma-separated subset of: agent, alliance, character, constellation, corporation, faction, inventory_type, region, solar_system, station, structure."`
 	Strict     *bool  `json:"strict,omitempty"     jsonschema:"Exact-match instead of prefix match."`
 	Limit      int    `json:"limit,omitempty"      jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 }
 
-type universeItemIn struct {
+type UniverseItemIn struct {
 	Item string `json:"item" jsonschema:"Exact item type name, e.g. 'Rifter'."`
 }
 
-type universeSystemIn struct {
+type UniverseSystemIn struct {
 	System string `json:"system" jsonschema:"Exact solar system name, e.g. 'Jita'."`
 }
 
-type universeRouteIn struct {
+type UniverseRouteIn struct {
 	Origin      string `json:"origin"               jsonschema:"Exact origin system name."`
 	Destination string `json:"destination"          jsonschema:"Exact destination system name."`
 	Preference  string `json:"preference,omitempty" jsonschema:"shorter (default), safer, or less_secure."`
@@ -58,39 +57,11 @@ type universeRouteIn struct {
 	ShowHops    *bool  `json:"show_hops,omitempty"  jsonschema:"Include the full system-by-system list."`
 }
 
-type universeHotspotsIn struct {
+type UniverseHotspotsIn struct {
 	Limit int `json:"limit,omitempty" jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 }
 
-func registerUniverse(s *mcp.Server) {
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_universe_search",
-		Title:       "Search EVE names",
-		Description: "Resolve a partial or misspelled name to the exact EVE name and its id.\n\nCall this first whenever you are not certain of a name. ESI matches on prefix, not fuzzily — this tool shortens the prefix and retries.\n\nReturns: one section per requested category, each with total and results[] of {id, name}.",
-	}), sessionTool(eveUniverseSearch))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_universe_item",
-		Title:       "Item details",
-		Description: "Item type reference: group, volume, mass, capacity and description.\n\npackaged_volume_m3 is what hauling maths should use unless the item is assembled. For live cost use eve_market_price.",
-	}), sessionTool(eveUniverseItem))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_universe_system",
-		Title:       "Solar system",
-		Description: "Security status, region, and the last hour of kills and jumps for one system.\n\nReturns: system, region, security_status, security_class, kills and jumps in the last hour.",
-	}), sessionTool(eveUniverseSystem))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_universe_route",
-		Title:       "Route",
-		Description: "Gate-to-gate route between two systems, with the danger profile of each hop.\n\nsafe means the whole route stays in high-security space. Suicide ganking still happens in high-sec — mention avoid for Uedama/Niarja when hauling valuables.",
-	}), sessionTool(eveUniverseRoute))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_universe_hotspots",
-		Title:       "Kill hotspots",
-		Description: "Systems with the most ship and pod kills in the last hour, by name.\n\nHigh npc_kills with low ship kills just means busy ratting. Returns: window, systems[] sorted by player kills.",
-	}), sessionTool(eveUniverseHotspots))
-}
-
-func eveUniverseSearch(ctx context.Context, a *session.Session, in universeSearchIn) (any, error) {
+func eveUniverseSearch(ctx context.Context, a *actor, in UniverseSearchIn) (any, error) {
 	if len(strings.TrimSpace(in.Query)) < esiSearchMinChars {
 		return nil, ValidationError{Field: "query", Invariant: "must be at least 3 characters"}
 	}
@@ -102,9 +73,6 @@ func eveUniverseSearch(ctx context.Context, a *session.Session, in universeSearc
 	if err != nil {
 		return nil, wrap("eveUniverseSearch", err)
 	}
-	if err := a.RequireScope(token, "esi-search.search_structures.v1", "the search index"); err != nil {
-		return nil, wrap("eveUniverseSearch", err)
-	}
 	hit, err := searchWithFallback(ctx, a, searchQuery{
 		characterID: token.CharacterID, categories: wanted, query: in.Query, strict: boolDef(in.Strict, false),
 	})
@@ -112,11 +80,12 @@ func eveUniverseSearch(ctx context.Context, a *session.Session, in universeSearc
 		return nil, err
 	}
 	if slices.Contains(wanted, kindStation) {
-		hub, isHub, err := namedHub(ctx, a, in.Query)
+		named, err := namedHub(ctx, a, in.Query)
 		if err != nil {
 			return nil, err
 		}
-		if isHub {
+		if named.found {
+			hub := named.station
 			hit.hub = &hub
 			others := slices.DeleteFunc(hit.raw[kindStation], func(id int) bool { return id == hub.Hub.StationID })
 			hit.raw[kindStation] = append([]int{hub.Hub.StationID}, others...)
@@ -157,7 +126,7 @@ func universeSearchInvalid(wanted []string) []string {
 	return invalid
 }
 
-func universeSearchAssemble(ctx context.Context, a *session.Session, characterID int, in universeSearchIn, hit searchHit) (map[string]any, error) {
+func universeSearchAssemble(ctx context.Context, a *actor, characterID int, in UniverseSearchIn, hit searchHit) (map[string]any, error) {
 	limit := limitOr(in.Limit, limitShort)
 	pool := min(max(searchPoolFactor*limit, searchPoolFloor), searchPoolMax)
 	names, err := a.Resolver.Names(ctx, setToList(universeSearchIDSet(hit.raw, pool)), &characterID)
@@ -204,7 +173,6 @@ func universeSearchIDSet(raw map[string][]int, pool int) map[int]struct{} {
 	return idSet
 }
 
-// searchRank orders one category of a search result; first, when set, is the id that leads whatever its name.
 type searchRank struct {
 	pool, limit, first int
 }
@@ -234,7 +202,7 @@ func universeSearchRanked(ids []int, names map[int]string, rank searchRank) []ma
 	return ranked
 }
 
-func eveUniverseItem(ctx context.Context, a *session.Session, in universeItemIn) (any, error) {
+func eveUniverseItem(ctx context.Context, a *actor, in UniverseItemIn) (any, error) {
 	resolved, err := a.Resolver.ResolveNames(ctx, []string{in.Item}, nil, []string{catInventoryTypes})
 	if err != nil {
 		return nil, wrap("eveUniverseItem", err)
@@ -256,15 +224,8 @@ func eveUniverseItem(ctx context.Context, a *session.Session, in universeItemIn)
 		"group":     a.Resolver.GroupName(ctx, j.Int(info["group_id"])),
 		"volume_m3": info["volume"], "packaged_volume_m3": info["packaged_volume"],
 		"mass_kg": info["mass"], "capacity_m3": info["capacity"],
-		"published": info["published"], "ccp_average_price": isk(a.Resolver.ReferencePrice(ctx, match.Chosen.ID)),
+		"published": info["published"], "ccp_average_price": isk(a.referencePrice(ctx, match.Chosen.ID)),
 		fDescription: desc,
-	}
-	if match.Ambiguous() {
-		var others []string
-		for _, m := range match.Alternatives {
-			others = append(others, fmt.Sprintf("#%d", m.ID))
-		}
-		out["ambiguity_note"] = fmt.Sprintf("%d item types are named %q; showing #%d. Others: %s.", len(match.Alternatives)+1, in.Item, match.Chosen.ID, strings.Join(others, ", "))
 	}
 
 	return out, nil
@@ -274,7 +235,7 @@ type universeSystemESI struct {
 	info, kills, jumps esi.Result
 }
 
-func eveUniverseSystem(ctx context.Context, a *session.Session, in universeSystemIn) (any, error) {
+func eveUniverseSystem(ctx context.Context, a *actor, in UniverseSystemIn) (any, error) {
 	resolved, err := a.Resolver.ResolveNames(ctx, []string{in.System}, nil, []string{fSystems})
 	if err != nil {
 		return nil, wrap("eveUniverseSystem", err)
@@ -303,7 +264,7 @@ func eveUniverseSystem(ctx context.Context, a *session.Session, in universeSyste
 	}, nil
 }
 
-func universeSystemLookups(ctx context.Context, a *session.Session, sid int) (universeSystemESI, error) {
+func universeSystemLookups(ctx context.Context, a *actor, sid int) (universeSystemESI, error) {
 	infoRes, err := a.ESI.Get(ctx, esiPath("universe", "systems", esiID(sid)), nil, nil, nil)
 	if err != nil {
 		return universeSystemESI{}, wrap("universeSystemLookups", err)
@@ -330,7 +291,7 @@ func universeSystemStat(data any, sid int) map[string]any {
 	return nil
 }
 
-func universeRegionName(ctx context.Context, a *session.Session, info map[string]any) any {
+func universeRegionName(ctx context.Context, a *actor, info map[string]any) any {
 	if j.Int(info["constellation_id"]) == 0 {
 		return nil
 	}
@@ -360,7 +321,7 @@ type universeRouteWalk struct {
 	lowsec, nullsec int
 }
 
-func eveUniverseRoute(ctx context.Context, a *session.Session, in universeRouteIn) (any, error) {
+func eveUniverseRoute(ctx context.Context, a *actor, in UniverseRouteIn) (any, error) {
 	prefKey := strings.ToLower(strings.TrimSpace(in.Preference))
 	if prefKey == "" {
 		prefKey = vShorter
@@ -375,22 +336,25 @@ func eveUniverseRoute(ctx context.Context, a *session.Session, in universeRouteI
 	}
 	oid, did := found[strings.ToLower(strings.TrimSpace(in.Origin))], found[strings.ToLower(strings.TrimSpace(in.Destination))]
 	if oid == 0 || did == 0 {
-		return universeRouteMissing(in, oid, did), nil
+		return nil, universeRouteMissing(in, oid, did)
 	}
 	req := universeRouteBody(in, found, pref)
 	route, err := a.ESI.Post(ctx, esiPath("route", esiID(oid), esiID(did)), nil, nil, req.body)
+	if refused, ok := errors.AsType[esi.Error](err); ok && refused.Status == http.StatusNotFound {
+		return nil, ErrNoRoute
+	}
 	if err != nil {
 		return nil, wrap("eveUniverseRoute", err)
 	}
 	hops := universeRouteHops(route)
 	if len(hops) == 0 {
-		return map[string]any{fError: "No gate route exists between those systems. They may be in wormhole space, or every path is excluded by `avoid`."}, nil
+		return nil, ErrNoRoute
 	}
 
 	return universeRouteSummary(in, pref, req.avoided, universeWalkHops(ctx, a, hops)), nil
 }
 
-func universeResolveSystems(ctx context.Context, a *session.Session, in universeRouteIn) (map[string]int, error) {
+func universeResolveSystems(ctx context.Context, a *actor, in UniverseRouteIn) (map[string]int, error) {
 	wanted := []string{in.Origin, in.Destination}
 	for part := range strings.SplitSeq(in.Avoid, ",") {
 		if s := strings.TrimSpace(part); s != "" {
@@ -409,7 +373,7 @@ func universeResolveSystems(ctx context.Context, a *session.Session, in universe
 	return found, nil
 }
 
-func universeRouteMissing(in universeRouteIn, oid, did int) map[string]any {
+func universeRouteMissing(in UniverseRouteIn, oid, did int) error {
 	var missing []string
 	if oid == 0 {
 		missing = append(missing, in.Origin)
@@ -418,10 +382,10 @@ func universeRouteMissing(in universeRouteIn, oid, did int) map[string]any {
 		missing = append(missing, in.Destination)
 	}
 
-	return unresolvedResult(missing...)
+	return UnresolvedError{Names: missing}
 }
 
-func universeRouteBody(in universeRouteIn, found map[string]int, pref string) universeRouteAvoid {
+func universeRouteBody(in UniverseRouteIn, found map[string]int, pref string) universeRouteAvoid {
 	body := map[string]any{"preference": pref}
 	var avoidIDs []int
 	var avoided []string
@@ -458,7 +422,7 @@ func universeRouteHops(route any) []int {
 	return hops
 }
 
-func universeHopData(ctx context.Context, a *session.Session, hops []int) map[int]map[string]any {
+func universeHopData(ctx context.Context, a *actor, hops []int) map[int]map[string]any {
 	type box struct {
 		sid int
 		m   map[string]any
@@ -484,7 +448,7 @@ func universeHopData(ctx context.Context, a *session.Session, hops []int) map[in
 	return byID
 }
 
-func universeWalkHops(ctx context.Context, a *session.Session, hops []int) universeRouteWalk {
+func universeWalkHops(ctx context.Context, a *actor, hops []int) universeRouteWalk {
 	byID := universeHopData(ctx, a, hops)
 	steps := make([]map[string]any, 0, len(hops))
 	lowsec, nullsec := 0, 0
@@ -508,7 +472,7 @@ func universeWalkHops(ctx context.Context, a *session.Session, hops []int) unive
 	return universeRouteWalk{steps, lowsec, nullsec}
 }
 
-func universeRouteSummary(in universeRouteIn, pref string, avoided []string, walk universeRouteWalk) map[string]any {
+func universeRouteSummary(in UniverseRouteIn, pref string, avoided []string, walk universeRouteWalk) map[string]any {
 	out := compact(map[string]any{
 		"origin": in.Origin, "destination": in.Destination, "preference": pref,
 		"jumps": len(walk.steps) - 1, "lowsec_systems": walk.lowsec, "nullsec_systems": walk.nullsec,
@@ -540,7 +504,7 @@ func universeDangerousHops(steps []map[string]any) []string {
 	return dang
 }
 
-func eveUniverseHotspots(ctx context.Context, a *session.Session, in universeHotspotsIn) (any, error) {
+func eveUniverseHotspots(ctx context.Context, a *actor, in UniverseHotspotsIn) (any, error) {
 	result, err := a.ESI.Get(ctx, esi.Path("/universe/system_kills"), nil, nil, nil)
 	if err != nil {
 		return nil, wrap("eveUniverseHotspots", err)
@@ -577,8 +541,7 @@ type searchHit struct {
 	raw  map[string][]int
 	used string
 	age  float64
-	// Set when the query is a trade hub's station name and stations were asked for.
-	hub *hubStation
+	hub  *hubStation
 }
 
 type searchQuery struct {
@@ -588,7 +551,7 @@ type searchQuery struct {
 	strict      bool
 }
 
-func searchWithFallback(ctx context.Context, a *session.Session, in searchQuery) (searchHit, error) {
+func searchWithFallback(ctx context.Context, a *actor, in searchQuery) (searchHit, error) {
 	attempt := strings.TrimSpace(in.query)
 	for {
 		result, err := a.ESI.Get(ctx, esiPath("characters", esiID(in.characterID), "search"), &in.characterID, map[string]any{

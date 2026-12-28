@@ -3,23 +3,21 @@ package oauth
 import (
 	"context"
 	"errors"
-	"io"
-	"net/http"
-	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
 
 	"go.uber.org/mock/gomock"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
+	"github.com/truewebber/eve-online-mcp/internal/domain/oauthclient"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
+const hostedCallback = "https://claude.ai/api/mcp/auth_callback"
+
 var (
 	errDialDetail = errors.New("dial tcp detail")
-	errNoClient   = errors.New("no client")
 	errStoreDown  = errors.New("store is down")
 	errPrepareSSO = errors.New("sso-prepare-failed")
 )
@@ -40,100 +38,117 @@ func TestClassifyCallbackErrors(t *testing.T) {
 	}
 }
 
-func TestAuthorizeThatCannotPrepareTheLoginTellsTheClientAndDoesNotLeak(t *testing.T) {
-	t.Parallel()
-	ctrl := gomock.NewController(t)
-	ssoC := mocks.NewMockSSOClient(ctrl)
-	ssoC.EXPECT().PrepareLogin(gomock.Any()).Return(nil, errPrepareSSO)
-	s := mockServer(t, ctrl, ssoC)
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet,
-		"/oauth/authorize?client_id=c&redirect_uri=http://localhost:1/cb&code_challenge=x&state=st", nil)
-	s.ServeAuthorize(rec, req)
-	body, err := io.ReadAll(rec.Result().Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	loc := rec.Header().Get("Location")
-	if strings.Contains(string(body)+loc, errPrepareSSO.Error()) {
-		t.Fatalf("leaked: %s %s", loc, body)
-	}
-	want := "http://localhost:1/cb?error=server_error&iss=" + url.QueryEscape(s.Base()) + "&state=st"
-	if rec.Code != http.StatusFound || loc != want {
-		t.Fatalf("status %d, Location %s, want %s", rec.Code, loc, want)
-	}
-}
-
-func TestOAuthJSONErrorsHaveNoDescription(t *testing.T) {
-	t.Parallel()
-	ctrl := gomock.NewController(t)
-	s := mockServer(t, ctrl, mocks.NewMockSSOClient(ctrl))
-	posts := []struct {
-		path string
-		body string
-	}{
-		{"/oauth/token", "grant_type=nope"},
-		{"/oauth/register", `{`},
-	}
-	for _, tc := range posts {
-		rec := httptest.NewRecorder()
-		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, tc.path, strings.NewReader(tc.body))
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		if tc.path == "/oauth/register" {
-			req.Header.Set("Content-Type", "application/json")
-			s.ServeRegister(rec, req)
-		} else {
-			s.ServeToken(rec, req)
-		}
-		got := rec.Body.String()
-		if strings.Contains(got, "error_description") {
-			t.Fatalf("%s leaked description: %s", tc.path, got)
-		}
-		if !strings.Contains(got, `"error"`) {
-			t.Fatalf("%s: %s", tc.path, got)
-		}
-	}
-}
-
-func mockServer(t *testing.T, ctrl *gomock.Controller, ssoC sso.Client) *Server {
-	t.Helper()
-	clients := mocks.NewMockOauthclientRepository(ctrl)
-	clients.EXPECT().Get(gomock.Any(), gomock.Any()).Return(nil, errNoClient).AnyTimes()
-
-	return mockServerOver(t, ctrl, ssoC, serverParts{clients: clients, logger: mocks.QuietLogger(ctrl)})
-}
-
-type serverParts struct {
+type mockedServer struct {
+	server  *Server
+	sso     *mocks.MockSSOClient
 	clients *mocks.MockOauthclientRepository
-	logger  *mocks.MockLogger
-	extra   []string
+	logins  *mocks.MockLoginstateRepository
 }
 
-func mockServerOver(t *testing.T, ctrl *gomock.Controller, ssoC sso.Client, parts serverParts) *Server {
+func openMocked(t *testing.T, extra ...string) mockedServer {
 	t.Helper()
-	esiC := mocks.NewMockESIClient(ctrl)
-	esiC.EXPECT().ForUser(gomock.Any()).Return(esiC).AnyTimes()
-	clients := parts.clients
+	ctrl := gomock.NewController(t)
+	m := mockedServer{
+		sso: mocks.NewMockSSOClient(ctrl), clients: mocks.NewMockOauthclientRepository(ctrl),
+		logins: mocks.NewMockLoginstateRepository(ctrl),
+	}
+	sessions, codes := mocks.NewMockSessionRepository(ctrl), mocks.NewMockAuthcodeRepository(ctrl)
 	runtime, err := session.Open(session.Options{
-		Mutations:  mocks.NewMockMutationRepository(ctrl),
-		ESI:        esiC,
-		SSO:        ssoC,
-		Clients:    clients,
-		Characters: mocks.NewMockCharacterRepository(ctrl),
-		Sessions:   mocks.NewMockSessionRepository(ctrl),
-		Logins:     mocks.NewMockLoginstateRepository(ctrl),
-		Codes:      mocks.NewMockAuthcodeRepository(ctrl),
-		Confirms:   mocks.NewMockConfirmRepository(ctrl),
-		WithinTx:   func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) },
-		Logger:     mocks.QuietLogger(ctrl),
+		SSO: m.sso, Characters: mocks.NewMockCharacterRepository(ctrl), Sessions: sessions, Codes: codes,
+		WithinTx: func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) },
+		Logger:   mocks.QuietLogger(ctrl),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := Open(testHost(), runtime, Options{HMACKey: []byte(testHMACKey), ExtraRedirects: parts.extra, LoopbackRedirects: true}, parts.logger)
+	m.server, err = Open(Options{
+		Host: testHost(t), HMACKey: []byte(testHMACKey), ExtraRedirects: extra, LoopbackRedirects: true,
+		Runtime: runtime, Clients: m.clients, Logins: m.logins, Codes: codes, Sessions: sessions, SSO: m.sso,
+		Logger: mocks.QuietLogger(ctrl),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return s
+	return m
+}
+
+func TestAuthorizeThatCannotPrepareTheLoginSaysWhereToReturnTheClient(t *testing.T) {
+	t.Parallel()
+	m := openMocked(t)
+	m.sso.EXPECT().PrepareLogin(gomock.Any()).Return(nil, errPrepareSSO)
+	_, err := m.server.Authorize(t.Context(), AuthorizeRequest{
+		ClientID: "c", RedirectURI: redirect, State: "st", CodeChallenge: "x",
+	})
+	back, ok := errors.AsType[ReturnError](err)
+	if !ok || back.RedirectURI != redirect || back.State != "st" || !errors.Is(err, errPrepareSSO) {
+		t.Fatalf("got %+v from %v", back, err)
+	}
+}
+
+func TestAuthorizeThatCannotStoreTheLoginSaysWhereToReturnTheClient(t *testing.T) {
+	t.Parallel()
+	m := openMocked(t)
+	m.sso.EXPECT().PrepareLogin(gomock.Any()).Return(&sso.PreparedLogin{URL: "https://login.example", State: "eve"}, nil)
+	m.logins.EXPECT().Put(gomock.Any(), gomock.Any()).Return(errStoreDown)
+	_, err := m.server.Authorize(t.Context(), AuthorizeRequest{ClientID: "c", RedirectURI: redirect, State: "st"})
+	back, ok := errors.AsType[ReturnError](err)
+	if !ok || back.RedirectURI != redirect || back.State != "st" || !errors.Is(err, errStoreDown) {
+		t.Fatalf("got %+v from %v", back, err)
+	}
+}
+
+func TestAuthorizeToARedirectOffTheAllowListStartsNothing(t *testing.T) {
+	t.Parallel()
+	m := openMocked(t)
+	_, err := m.server.Authorize(t.Context(), AuthorizeRequest{ClientID: "c", RedirectURI: hostedCallback, State: "st"})
+	if !errors.Is(err, ErrRedirectNotAllowed) {
+		t.Fatalf("got %v", err)
+	}
+	if _, returned := errors.AsType[ReturnError](err); returned {
+		t.Fatal("a redirect off the allow-list must never be returned to")
+	}
+}
+
+func TestRegisterKeepsOnlyTheRedirectsOnTheAllowList(t *testing.T) {
+	t.Parallel()
+	m := openMocked(t, hostedCallback)
+	var stored oauthclient.Client
+	m.clients.EXPECT().Upsert(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, c oauthclient.Client) error {
+		stored = c
+
+		return nil
+	})
+	offList := "https://evil.example/cb"
+	client, err := m.server.Register(t.Context(), "Claude", []string{hostedCallback, offList, redirect})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{hostedCallback, redirect}
+	if client.ID == "" || client.Name != "Claude" || strings.Join(client.RedirectURIs, " ") != strings.Join(want, " ") {
+		t.Fatalf("client %+v", client)
+	}
+	if stored.ID != client.ID || stored.Name != "Claude" || strings.Join(stored.RedirectURIs, " ") != strings.Join(want, " ") {
+		t.Fatalf("stored %+v", stored)
+	}
+}
+
+func TestRegisterWithNoRedirectOnTheAllowListStoresNothing(t *testing.T) {
+	t.Parallel()
+	m := openMocked(t)
+	for _, uris := range [][]string{nil, {hostedCallback}, {"https://localhost:1/cb"}, {"http://localhost.evil.example/cb"}} {
+		if _, err := m.server.Register(t.Context(), "Claude", uris); !errors.Is(err, ErrRedirectNotAllowed) {
+			t.Fatalf("%v: got %v", uris, err)
+		}
+	}
+}
+
+func TestRegisterThatCannotStoreIsNotARefusal(t *testing.T) {
+	t.Parallel()
+	m := openMocked(t)
+	m.clients.EXPECT().Upsert(gomock.Any(), gomock.Any()).Return(errStoreDown)
+	_, err := m.server.Register(t.Context(), "Cursor", []string{redirect})
+	if !errors.Is(err, errStoreDown) || errors.Is(err, ErrRedirectNotAllowed) {
+		t.Fatalf("got %v", err)
+	}
 }

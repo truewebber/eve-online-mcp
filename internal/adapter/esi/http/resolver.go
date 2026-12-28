@@ -66,7 +66,7 @@ func NewResolver(c esi.Client, logger log.Logger) (*Resolver, error) {
 	}, nil
 }
 
-func (r *Resolver) ForUser(c esi.Client) *Resolver {
+func (r *Resolver) ForUser(c esi.Client) esi.Resolver {
 	return &Resolver{esi: c, names: r.names, blobs: r.blobs, prices: r.prices, logger: r.logger}
 }
 
@@ -86,7 +86,7 @@ func (r *Resolver) Names(ctx context.Context, ids []int, characterID *int) (map[
 	r.fillMissingNames(ctx, hit.names, hit.toFetch, characterID)
 	for id := range wanted {
 		if _, ok := hit.names[id]; !ok {
-			hit.names[id] = fmt.Sprintf("Unknown #%d", id)
+			hit.names[id] = unknownName(id)
 		}
 	}
 
@@ -96,13 +96,13 @@ func (r *Resolver) Names(ctx context.Context, ids []int, characterID *int) (map[
 func (r *Resolver) Name(ctx context.Context, id int, characterID *int) (string, error) {
 	m, err := r.Names(ctx, []int{id}, characterID)
 	if err != nil {
-		return fmt.Sprintf("Unknown #%d", id), err
+		return unknownName(id), err
 	}
 	if n, ok := m[id]; ok {
 		return n, nil
 	}
 
-	return fmt.Sprintf("Unknown #%d", id), nil
+	return unknownName(id), nil
 }
 
 func (r *Resolver) IDsFromNames(ctx context.Context, names []string) (map[string]any, error) {
@@ -247,20 +247,6 @@ func (r *Resolver) ReferencePrices(ctx context.Context) (map[int]map[string]floa
 	return prices, nil
 }
 
-func (r *Resolver) ReferencePrice(ctx context.Context, typeID int) float64 {
-	prices, err := r.ReferencePrices(ctx)
-	if err != nil {
-		return 0
-	}
-	entry := prices[typeID]
-	if entry["average"] != 0 {
-		return entry["average"]
-	}
-
-	return entry["adjusted"]
-}
-
-// OrderBook reads the orders of one item in one region, up to hubOrderPages pages.
 func (r *Resolver) OrderBook(ctx context.Context, typeID, regionID int) (esi.OrderBook, error) {
 	result, err := r.esi.GetAllPages(
 		ctx,
@@ -285,33 +271,26 @@ func (r *Resolver) OrderBook(ctx context.Context, typeID, regionID int) (esi.Ord
 	return esi.OrderBook{Orders: orders, Incomplete: result.Truncated, DataAge: result.StaleNote()}, nil
 }
 
-// gateJumps is a cached answer of Jumps.
-type gateJumps struct {
-	jumps     int
-	connected bool
-}
-
-// Jumps counts the gate jumps of the shortest route between two systems; the bool is false when no route exists.
-// Gates do not move, so an answer is kept like other static data.
-func (r *Resolver) Jumps(ctx context.Context, origin, destination int) (int, bool, error) {
+// Gates do not move, so a route is kept like other static data.
+func (r *Resolver) Jumps(ctx context.Context, origin, destination int) (esi.GateDistance, error) {
 	key := fmt.Sprintf("jumps:%d:%d", origin, destination)
-	if cached, ok := r.blob(key, staticBlobAge).(gateJumps); ok {
-		return cached.jumps, cached.connected, nil
+	if cached, ok := r.blob(key, staticBlobAge).(esi.GateDistance); ok {
+		return cached, nil
 	}
 	route, err := r.esi.Post(ctx, esi.Path("route", esi.ID(origin), esi.ID(destination)), nil, nil, map[string]any{"preference": "Shorter"})
 	if failed, ok := errors.AsType[esi.Error](err); ok && failed.Status == nhttp.StatusNotFound {
 		route, err = nil, nil
 	}
 	if err != nil {
-		return 0, false, wrap("Jumps", err)
+		return esi.GateDistance{}, wrap("Jumps", err)
 	}
-	answer := gateJumps{jumps: 0, connected: false}
+	answer := esi.GateDistance{Jumps: 0, Connected: false}
 	if systems := len(j.Slice(j.Map(route)["route"])); systems > 0 {
-		answer = gateJumps{jumps: systems - 1, connected: true}
+		answer = esi.GateDistance{Jumps: systems - 1, Connected: true}
 	}
 	r.putBlob(key, answer)
 
-	return answer.jumps, answer.connected, nil
+	return answer, nil
 }
 
 func uniquePositive(ids []int) map[int]struct{} {
@@ -340,26 +319,59 @@ func (r *Resolver) fillMissingNames(ctx context.Context, out map[int]string, mis
 	}
 }
 
-func (r *Resolver) fillUniverseNames(ctx context.Context, out map[int]string, universal []int) {
-	for start := 0; start < len(universal); start += nameBatch {
-		end := min(start+nameBatch, len(universal))
-		chunk := universal[start:end]
-		result, err := r.esi.Post(ctx, esi.Path("/universe/names"), nil, nil, chunk)
-		if err != nil {
-			r.logger.Error("esi: bulk name lookup", "ids", len(chunk), "err", err)
+// nameLookupRefusals is how many 404s one lookup spends on telling apart the ids ESI does not know.
+// Each of them is an error against the character's budget, which is twenty a minute at most.
+const nameLookupRefusals = 10
 
+type nameLookup struct {
+	out      map[int]string
+	refusals int
+}
+
+func (r *Resolver) fillUniverseNames(ctx context.Context, out map[int]string, universal []int) {
+	lookup := &nameLookup{out: out}
+	for start := 0; start < len(universal); start += nameBatch {
+		r.nameChunk(ctx, lookup, universal[start:min(start+nameBatch, len(universal))])
+	}
+}
+
+// ESI answers 404 to a whole names request that holds an id it does not know, a planet or a mailing list for one, so
+// such a request is halved until that id is alone.
+func (r *Resolver) nameChunk(ctx context.Context, lookup *nameLookup, chunk []int) {
+	if lookup.refusals >= nameLookupRefusals {
+		return
+	}
+	result, err := r.esi.Post(ctx, esi.Path("/universe/names"), nil, nil, chunk)
+	if failed, ok := errors.AsType[esi.Error](err); ok && failed.Status == nhttp.StatusNotFound {
+		lookup.refusals++
+		if len(chunk) == 1 {
+			r.names.put(chunk[0], unknownName(chunk[0]))
+
+			return
+		}
+		r.nameChunk(ctx, lookup, chunk[:len(chunk)/2])
+		r.nameChunk(ctx, lookup, chunk[len(chunk)/2:])
+
+		return
+	}
+	if err != nil {
+		r.logger.Error("esi: bulk name lookup", "ids", len(chunk), "err", err)
+
+		return
+	}
+	for _, row := range j.Maps(result) {
+		id := j.Int(row["id"])
+		name := j.Str(row["name"])
+		if id == 0 || name == "" {
 			continue
 		}
-		for _, row := range j.Maps(result) {
-			id := j.Int(row["id"])
-			name := j.Str(row["name"])
-			if id == 0 || name == "" {
-				continue
-			}
-			r.names.put(id, name)
-			out[id] = name
-		}
+		r.names.put(id, name)
+		lookup.out[id] = name
 	}
+}
+
+func unknownName(id int) string {
+	return fmt.Sprintf("Unknown #%d", id)
 }
 
 func (r *Resolver) fillStructureNames(ctx context.Context, out map[int]string, structures []int, characterID int) {
@@ -465,8 +477,6 @@ func lessNameMatch(matches []esi.NameMatch, rank map[string]int) func(i, j int) 
 	}
 }
 
-// structureName is stale when ESI failed and the client answered from its expired
-// cache: the name is shown, but it does not count as fetched.
 type structureName struct {
 	name  string
 	stale bool

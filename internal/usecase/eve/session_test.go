@@ -2,10 +2,10 @@ package eve
 
 import (
 	"context"
+	"errors"
+	nhttp "net/http"
 	"testing"
 	"time"
-
-	nhttp "net/http"
 
 	"go.uber.org/mock/gomock"
 
@@ -21,9 +21,12 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-const fixturePilotName = "Fixture Pilot"
+const (
+	fixturePilotName = "Fixture Pilot"
+	fixtureSessionID = int64(1)
+)
 
-func fixtureSession(t *testing.T) *session.Session {
+func fixtureSession(t *testing.T) *actor {
 	t.Helper()
 
 	return sessionOver(t, fixtureTransport(t))
@@ -31,15 +34,16 @@ func fixtureSession(t *testing.T) *session.Session {
 
 func fixtureTransport(t *testing.T) nhttp.RoundTripper {
 	t.Helper()
-	tr, err := esitest.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return &esitest.Fallback{Inner: tr}
+	return esitest.Recorded(t)
 }
 
-func sessionOver(t *testing.T, transport nhttp.RoundTripper) *session.Session {
+func sessionOver(t *testing.T, transport nhttp.RoundTripper) *actor {
+	t.Helper()
+
+	return toolSession(t, clientOver(t, transport), true)
+}
+
+func clientOver(t *testing.T, transport nhttp.RoundTripper) esi.Client {
 	t.Helper()
 	client, err := esihttp.New(esi.Options{
 		BaseURL:    esi.DefaultBaseURL,
@@ -51,20 +55,38 @@ func sessionOver(t *testing.T, transport nhttp.RoundTripper) *session.Session {
 		t.Fatal(err)
 	}
 
-	return toolSession(t, client, true)
+	return client
 }
 
-func toolSession(t *testing.T, esiClient esi.Client, refresh bool) *session.Session {
+var errInner = errors.New("dial tcp 10.0.0.1:5432: pgx-detail")
+
+func toolSession(t *testing.T, esiClient esi.Client, refresh bool) *actor {
 	t.Helper()
-	ctrl := gomock.NewController(t)
-	logger := mocks.QuietLogger(ctrl)
+
+	return writingSession(t, esiClient, refresh).actor
+}
+
+type writingActor struct {
+	actor     *actor
+	tools     *Tools
+	session   *session.Session
+	confirms  *mocks.MockConfirmRepository
+	mutations *mocks.MockMutationRepository
+}
+
+func (w writingActor) signedIn(t *testing.T) context.Context {
+	t.Helper()
+
+	return session.With(t.Context(), w.session)
+}
+
+func fixtureRuntime(t *testing.T, ctrl *gomock.Controller, refresh bool) *session.Session {
+	t.Helper()
 	chars := mocks.NewMockCharacterRepository(ctrl)
 	sess := mocks.NewMockSessionRepository(ctrl)
-	muts := mocks.NewMockMutationRepository(ctrl)
-	confs := mocks.NewMockConfirmRepository(ctrl)
 	ssoC := mocks.NewMockSSOClient(ctrl)
 	id := esitest.FixtureCharacterID
-	sid := int64(1)
+	sid := fixtureSessionID
 	scopes := write.RequestedScopes()
 	sess.EXPECT().LiveByID(gomock.Any(), sid).Return(&dbsession.Session{
 		ID: sid, CharacterID: int64(id), Scopes: scopes, RefreshToken: "refresh",
@@ -72,7 +94,6 @@ func toolSession(t *testing.T, esiClient esi.Client, refresh bool) *session.Sess
 	chars.EXPECT().Get(gomock.Any(), int64(id)).Return(&character.Character{
 		ID: int64(id), Name: fixturePilotName,
 	}, nil).AnyTimes()
-	muts.EXPECT().CountMailCap(gomock.Any(), gomock.Any()).Return(0, nil).AnyTimes()
 	if refresh {
 		sess.EXPECT().LockForRefresh(gomock.Any(), sid, gomock.Any()).DoAndReturn(
 			func(_ context.Context, _ int64, fn func(string) (string, error)) error {
@@ -87,14 +108,8 @@ func toolSession(t *testing.T, esiClient esi.Client, refresh bool) *session.Sess
 			CharacterID:     id, CharacterName: fixturePilotName, Scopes: scopes,
 		}, nil).AnyTimes()
 	}
-	if mock, ok := esiClient.(*mocks.MockESIClient); ok {
-		mock.EXPECT().ForUser(gomock.Any()).Return(mock).AnyTimes()
-	}
 	runtime, err := session.Open(session.Options{
-		ESI: esiClient, SSO: ssoC, Characters: chars, Sessions: sess,
-		Mutations: muts, Confirms: confs, Logger: logger,
-		Clients:  mocks.NewMockOauthclientRepository(ctrl),
-		Logins:   mocks.NewMockLoginstateRepository(ctrl),
+		SSO: ssoC, Characters: chars, Sessions: sess, Logger: mocks.QuietLogger(ctrl),
 		Codes:    mocks.NewMockAuthcodeRepository(ctrl),
 		WithinTx: func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) },
 	})
@@ -102,5 +117,30 @@ func toolSession(t *testing.T, esiClient esi.Client, refresh bool) *session.Sess
 		t.Fatal(err)
 	}
 
-	return runtime.ForCharacter(id, sid)
+	return runtime
+}
+
+func writingSession(t *testing.T, esiClient esi.Client, refresh bool) writingActor {
+	t.Helper()
+	ctrl := gomock.NewController(t)
+	logger := mocks.QuietLogger(ctrl)
+	muts := mocks.NewMockMutationRepository(ctrl)
+	confs := mocks.NewMockConfirmRepository(ctrl)
+	muts.EXPECT().CountMailCap(gomock.Any(), gomock.Any()).Return(0, nil).AnyTimes()
+	if mock, ok := esiClient.(*mocks.MockESIClient); ok {
+		mock.EXPECT().ForUser(gomock.Any()).Return(mock).AnyTimes()
+	}
+	resolver, err := esihttp.NewResolver(esiClient, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools, err := New(Options{ESI: esiClient, Resolver: resolver, Confirms: confs, Mutations: muts, Logger: logger})
+	if err != nil {
+		t.Fatal(err)
+	}
+	signedIn := fixtureRuntime(t, ctrl, refresh).ForCharacter(esitest.FixtureCharacterID, fixtureSessionID)
+
+	return writingActor{
+		actor: tools.actorOf(signedIn), tools: tools, session: signedIn, confirms: confs, mutations: muts,
+	}
 }

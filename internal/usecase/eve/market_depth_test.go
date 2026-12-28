@@ -10,7 +10,6 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi/http/esitest"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
 const (
@@ -26,23 +25,21 @@ const (
 	perimeterKeep    = 1042508032148 // the Perimeter structure the recorded bids sit in
 )
 
-// depthWant is one side of a walk. A side that filled nothing has no prices.
 type depthWant struct {
 	filled, shortfall int
 	total             float64
 	average, worst    float64
 	orders            int
-	stations          int // compared only when the whole region is walked
+	stations          int
 }
 
 type depthQuestion struct {
-	name        string
-	item        string
-	hub         string
-	region      string
-	wholeRegion bool
-	quantity    int
-	// bandPct is price_band_pct as the call gives it; nil leaves it out.
+	name            string
+	item            string
+	hub             string
+	region          string
+	wholeRegion     bool
+	quantity        int
 	bandPct         *int
 	buyNow, sellNow depthWant
 	note            []string
@@ -53,6 +50,10 @@ type depthQuestion struct {
 // recordings by a separate script: sell orders at the station cheapest first, buy orders that
 // reach it highest first, by the recorded gate routes, each side as far as the price band goes.
 func depthQuestions() []depthQuestion {
+	return slices.Concat(mineralDepthQuestions(), shipDepthQuestions(), thinBookDepthQuestions())
+}
+
+func mineralDepthQuestions() []depthQuestion {
 	return []depthQuestion{
 		{
 			// One sell order at 3.92 holds it all. The bids are 3.77 and 3.76 at the station,
@@ -70,6 +71,11 @@ func depthQuestions() []depthQuestion {
 			buyNow:  depthWant{filled: 3_949_248_595, total: 15_610_163_703.68, average: 3.95, worst: 3.99, orders: 11},
 			sellNow: depthWant{filled: 3_949_248_595, total: 14_130_319_288.15, average: 3.58, worst: 3.42, orders: 27},
 		},
+	}
+}
+
+func shipDepthQuestions() []depthQuestion {
+	return []depthQuestion{
 		{
 			// Asks go up to 53.00M inside the band; the next is 53.08M. Bids go down to 42.00M;
 			// the next is 30.25M, and the last is 500 ISK for 50 hulls.
@@ -91,6 +97,11 @@ func depthQuestions() []depthQuestion {
 			sellNow: depthWant{filled: 39, shortfall: 361, total: 1_746_430_000, average: 44_780_256.41, worst: 42_000_000, orders: 9, stations: 3},
 			note:    []string{"All of The Forge " + cannotFill + " 400 units", "sell orders cover 165 and 238 more", "buy orders cover 39", adviceBand}, noteLacks: []string{adviceWiden},
 		},
+	}
+}
+
+func thinBookDepthQuestions() []depthQuestion {
+	return []depthQuestion{
 		{
 			// 48 books are for sale at the station, at one price. The one bid, from Perimeter, wants 9983.
 			name: "a skillbook: the station cannot sell a hundred, next door buys them all",
@@ -117,7 +128,6 @@ func depthQuestions() []depthQuestion {
 	}
 }
 
-// The same Jita books with price_band_pct given.
 func depthQuestionsBanded() []depthQuestion {
 	return []depthQuestion{
 		{
@@ -227,7 +237,7 @@ func TestAQuantityIsWalkedThroughTheRecordedBooks(t *testing.T) {
 	for _, q := range slices.Concat(depthQuestions(), depthQuestionsBanded(), depthQuestionsElsewhere(), depthQuestionsPLEX()) {
 		t.Run(q.name, func(t *testing.T) {
 			t.Parallel()
-			in := marketPriceIn{Item: q.item, Hub: q.hub, Region: q.region, Quantity: &q.quantity, PriceBandPct: q.bandPct}
+			in := MarketPriceIn{Item: q.item, Hub: q.hub, Region: q.region, Quantity: &q.quantity, PriceBandPct: q.bandPct}
 			if q.wholeRegion {
 				in.WholeRegion = &q.wholeRegion
 			}
@@ -274,7 +284,7 @@ func assertDepthSide(t *testing.T, out map[string]any, key string, want depthWan
 
 func TestAQuoteWithoutAQuantityHasNoWalk(t *testing.T) {
 	t.Parallel()
-	got, err := eveMarketPrice(t.Context(), fixtureSession(t), marketPriceIn{Item: itemTritanium})
+	got, err := eveMarketPrice(t.Context(), fixtureSession(t), MarketPriceIn{Item: itemTritanium})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +300,7 @@ func TestAQuoteWithoutAQuantityHasNoWalk(t *testing.T) {
 func TestAQuantityBelowOneIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, quantity := range []int{0, -5} {
-		_, err := eveMarketPrice(t.Context(), fixtureSession(t), marketPriceIn{Item: itemTritanium, Quantity: &quantity})
+		_, err := eveMarketPrice(t.Context(), fixtureSession(t), MarketPriceIn{Item: itemTritanium, Quantity: &quantity})
 		var refused ValidationError
 		if !errors.As(err, &refused) || refused.Field != fQuantity {
 			t.Fatalf("quantity %d: err %v", quantity, err)
@@ -324,8 +334,7 @@ func TestHubSystemsAreTheOnesTheRecordedOrdersName(t *testing.T) {
 	}
 }
 
-// bookOrder is one order of a book a test writes itself. A book in a chosen state cannot be
-// recorded on demand; the gate routes these orders depend on are recorded.
+// A book in a chosen state cannot be recorded on demand; the gate routes these orders depend on are recorded.
 type bookOrder struct {
 	buy       bool
 	price     float64
@@ -352,17 +361,14 @@ func jitaBid(price float64, volume int) bookOrder {
 	return bookOrder{buy: true, price: price, volume: volume, minVolume: 1, location: esitest.JitaStation, system: esitest.JitaSystem, reach: rangeStation}
 }
 
-// forgeBook serves the orders as the whole Forge book of every item asked; routeAsks counts
-// the route lookups that go out.
 type forgeBook struct {
 	orders    []bookOrder
 	routeAsks atomic.Int64
-	// routes answers a route lookup the recordings do not hold; nil leaves all to the recordings.
-	routes  func(path string) (any, bool)
-	headers map[string]string
+	routes    func(path string) (any, bool)
+	headers   map[string]string
 }
 
-func (b *forgeBook) session(t *testing.T) *session.Session {
+func (b *forgeBook) session(t *testing.T) *actor {
 	t.Helper()
 
 	return sessionOver(t, &esitest.Scripted{
@@ -390,7 +396,7 @@ func (b *forgeBook) session(t *testing.T) *session.Session {
 	})
 }
 
-func priceOf(t *testing.T, a *session.Session, in marketPriceIn) map[string]any {
+func priceOf(t *testing.T, a *actor, in MarketPriceIn) map[string]any {
 	t.Helper()
 	got, err := eveMarketPrice(t.Context(), a, in)
 	if err != nil {
@@ -403,7 +409,7 @@ func priceOf(t *testing.T, a *session.Session, in marketPriceIn) map[string]any 
 func TestBuyingWalksTheSellOrdersCheapestFirst(t *testing.T) {
 	t.Parallel()
 	book := forgeBook{orders: []bookOrder{jitaAsk(4.30, 100_000), jitaAsk(4.00, 10_000), jitaAsk(4.10, 30_000)}}
-	out := priceOf(t, book.session(t), marketPriceIn{Item: itemTritanium, Quantity: new(50_000)})
+	out := priceOf(t, book.session(t), MarketPriceIn{Item: itemTritanium, Quantity: new(50_000)})
 	assertDepthSide(t, out, keyBuyNow, depthWant{filled: 50_000, total: 206_000, average: 4.12, worst: 4.30, orders: 3}, false)
 	assertSide(t, out, "best_sell", 4.00)
 }
@@ -411,14 +417,14 @@ func TestBuyingWalksTheSellOrdersCheapestFirst(t *testing.T) {
 func TestSellingWalksTheBuyOrdersHighestFirst(t *testing.T) {
 	t.Parallel()
 	book := forgeBook{orders: []bookOrder{jitaBid(3.80, 40_000), jitaBid(3.90, 20_000)}}
-	out := priceOf(t, book.session(t), marketPriceIn{Item: itemTritanium, Quantity: new(50_000)})
+	out := priceOf(t, book.session(t), MarketPriceIn{Item: itemTritanium, Quantity: new(50_000)})
 	assertDepthSide(t, out, keySellNow, depthWant{filled: 50_000, total: 192_000, average: 3.84, worst: 3.80, orders: 2}, false)
 }
 
 func TestABookTooThinSaysSoAndPointsAtTheRegion(t *testing.T) {
 	t.Parallel()
 	book := forgeBook{orders: []bookOrder{jitaAsk(900_000, 7000), jitaAsk(950_000, 5000)}}
-	out := priceOf(t, book.session(t), marketPriceIn{Item: "Rifter", Quantity: new(20_000)})
+	out := priceOf(t, book.session(t), MarketPriceIn{Item: "Rifter", Quantity: new(20_000)})
 	assertDepthSide(t, out, keyBuyNow, depthWant{filled: 12_000, shortfall: 8000, total: 11_050_000_000, average: 920_833.33, worst: 950_000, orders: 2}, false)
 	assertNote(t, j.Str(out[fNote]), marketQuestion{note: []string{pricedAtJita + " " + cannotFill + " 20000 units", "sell orders cover 12000", adviceWiden}})
 }
@@ -456,7 +462,7 @@ func TestWhichBuyOrdersReachJita44(t *testing.T) {
 		t.Run(c.where+" with range "+c.reach, func(t *testing.T) {
 			t.Parallel()
 			book := forgeBook{orders: []bookOrder{{buy: true, price: 3.85, volume: volume, minVolume: 1, location: c.location, system: c.system, reach: c.reach}}}
-			out := priceOf(t, book.session(t), marketPriceIn{Item: itemTritanium, Quantity: new(volume)})
+			out := priceOf(t, book.session(t), MarketPriceIn{Item: itemTritanium, Quantity: new(volume)})
 			if !c.walked {
 				assertDepthSide(t, out, keySellNow, depthWant{shortfall: volume}, false)
 				assertSide(t, out, "best_buy", 0)
@@ -476,7 +482,7 @@ func TestBestBuyFollowsTheSameRuleWithoutAQuantity(t *testing.T) {
 		{buy: true, price: 3.85, volume: 200_000, minVolume: 1, location: perimeterKeep, system: esitest.PerimeterSystem, reach: rangeOneJump},
 		{buy: true, price: 3.95, volume: 900_000, minVolume: 1, location: perimeterKeep, system: esitest.PerimeterSystem, reach: rangeStation},
 	}}
-	out := priceOf(t, book.session(t), marketPriceIn{Item: itemTritanium})
+	out := priceOf(t, book.session(t), MarketPriceIn{Item: itemTritanium})
 	assertSide(t, out, "best_buy", 3.85)
 	if j.Int(out["buy_volume_wanted"]) != 700_000 {
 		t.Fatalf("buy_volume_wanted %v", out["buy_volume_wanted"])
@@ -491,11 +497,11 @@ func TestAJumpDistanceIsLookedUpOnce(t *testing.T) {
 		{buy: true, price: 3.83, volume: 1000, minVolume: 1, location: urlenStation, system: esitest.UrlenSystem, reach: "5"},
 	}}
 	a := book.session(t)
-	first := priceOf(t, a, marketPriceIn{Item: itemTritanium})
+	first := priceOf(t, a, MarketPriceIn{Item: itemTritanium})
 	if asked := book.routeAsks.Load(); asked != 2 {
 		t.Fatalf("three orders in two systems asked for %d routes", asked)
 	}
-	second := priceOf(t, a, marketPriceIn{Item: "Rifter"})
+	second := priceOf(t, a, MarketPriceIn{Item: "Rifter"})
 	if asked := book.routeAsks.Load(); asked != 2 {
 		t.Fatalf("a second call asked again: %d routes in all", asked)
 	}
@@ -515,10 +521,10 @@ func TestABidBehindAMinimumVolumeIsPassedOver(t *testing.T) {
 	}}
 	a := book.session(t)
 	// 600 go to the first bid and 400 are left: fewer than the second bid takes.
-	out := priceOf(t, a, marketPriceIn{Item: itemTritanium, Quantity: new(1000)})
+	out := priceOf(t, a, MarketPriceIn{Item: itemTritanium, Quantity: new(1000)})
 	assertDepthSide(t, out, keySellNow, depthWant{filled: 1000, total: 3860, average: 3.86, worst: 3.80, orders: 2}, false)
 	// With 1000 left after the first bid the second one takes them.
-	out = priceOf(t, a, marketPriceIn{Item: itemTritanium, Quantity: new(1600)})
+	out = priceOf(t, a, MarketPriceIn{Item: itemTritanium, Quantity: new(1600)})
 	assertDepthSide(t, out, keySellNow, depthWant{filled: 1600, total: 6190, average: 3.87, worst: 3.85, orders: 2}, false)
 }
 
@@ -537,7 +543,7 @@ func TestOneCallMeasuresTheWayFromAtMost25Systems(t *testing.T) {
 			location: perimeterKeep, system: firstSystem + i, reach: rangeOneJump,
 		})
 	}
-	out := priceOf(t, book.session(t), marketPriceIn{Item: itemTritanium, Quantity: new(systems * volume)})
+	out := priceOf(t, book.session(t), MarketPriceIn{Item: itemTritanium, Quantity: new(systems * volume)})
 	if asked := book.routeAsks.Load(); asked != maxMeasuredSystems {
 		t.Fatalf("%d routes asked", asked)
 	}
@@ -550,6 +556,6 @@ func TestOneCallMeasuresTheWayFromAtMost25Systems(t *testing.T) {
 func TestMorePagesThanAreReadIsSaid(t *testing.T) {
 	t.Parallel()
 	book := forgeBook{orders: []bookOrder{jitaAsk(4.00, 10_000), jitaBid(3.90, 10_000)}, headers: map[string]string{"X-Pages": "11"}}
-	out := priceOf(t, book.session(t), marketPriceIn{Item: itemTritanium})
+	out := priceOf(t, book.session(t), MarketPriceIn{Item: itemTritanium})
 	assertNote(t, j.Str(out[fNote]), marketQuestion{note: []string{"more pages of orders than were read", "may be incomplete"}})
 }

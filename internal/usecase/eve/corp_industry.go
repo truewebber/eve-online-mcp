@@ -7,25 +7,23 @@ import (
 	"time"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
-	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-func eveCorpIndustryJobs(ctx context.Context, a *session.Session, in corpIndustryJobsIn) (any, error) {
+func eveCorpIndustryJobs(ctx context.Context, a *actor, in CorpIndustryJobsIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	corp, err := openCorp(ctx, a, fJobs, fJobs, "corporation industry jobs")
+	corp, err := openCorp(ctx, a, fJobs, "corporation industry jobs")
 	if err != nil {
 		return nil, err
 	}
-	result, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "industry", "jobs"), &corp.Token.CharacterID, esiPageQuery(in.Page, map[string]any{"include_completed": boolDef(in.IncludeCompleted, false)}), nil)
+	result, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "industry", "jobs"), &corp.Character.CharacterID, esiPageQuery(in.Page, map[string]any{"include_completed": boolDef(in.IncludeCompleted, false)}), nil)
 	if err != nil {
 		return nil, wrap("eveCorpIndustryJobs", err)
 	}
 	out, err := industryJobsResult(ctx, a, jobsView{
-		character: corp.CharacterName(), cid: corp.Token.CharacterID, data: result.Data, stale: result.StaleNote(),
+		character: corp.Character.CharacterName, cid: corp.Character.CharacterID, data: result.Data, stale: result.StaleNote(),
 		limit: limitOr(in.Limit, limitMedium), conciseMode: concise(in.ResponseFormat), withInstaller: true,
 	})
 	if err != nil {
@@ -35,7 +33,7 @@ func eveCorpIndustryJobs(ctx context.Context, a *session.Session, in corpIndustr
 	return merge(who(corp), merge(out, map[string]any{fPage: pageOr(in.Page), fTotalPages: result.PageCount()})), nil
 }
 
-func eveCorpMining(ctx context.Context, a *session.Session, in corpMiningIn) (any, error) {
+func eveCorpMining(ctx context.Context, a *actor, in CorpMiningIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -44,9 +42,6 @@ func eveCorpMining(ctx context.Context, a *session.Session, in corpMiningIn) (an
 		return nil, wrap("eveCorpMining", err)
 	}
 	if err := a.RequirePlayerCorp(corp); err != nil {
-		return nil, wrap("eveCorpMining", err)
-	}
-	if err := a.RequireGranted(corp.CharacterName(), corp.Token.Scopes, corpScope("mining"), "the corporation mining ledger"); err != nil {
 		return nil, wrap("eveCorpMining", err)
 	}
 	canLedger := corp.HasRole(corpRole("mining_ledger")...)
@@ -61,7 +56,7 @@ func eveCorpMining(ctx context.Context, a *session.Session, in corpMiningIn) (an
 	return out, nil
 }
 
-func corpMiningRequireRole(a *session.Session, corp *character.Corporation, canLedger, canExtract bool) error {
+func corpMiningRequireRole(a *actor, corp *corporation, canLedger, canExtract bool) error {
 	if canLedger || canExtract {
 		return nil
 	}
@@ -69,7 +64,7 @@ func corpMiningRequireRole(a *session.Session, corp *character.Corporation, canL
 	return wrap("corpMiningRequireRole", a.RequireCorpRole(corp, []string{roleAccountant, roleStationManager}, "corporation mining (ledger needs Accountant, extractions need Station_Manager)"))
 }
 
-func corpMiningAttachExtractions(ctx context.Context, a *session.Session, corp *character.Corporation, canExtract bool, out map[string]any) {
+func corpMiningAttachExtractions(ctx context.Context, a *actor, corp *corporation, canExtract bool, out map[string]any) {
 	if !canExtract {
 		out["extractions_note"] = "Extraction timers need Station_Manager (or Director) granted everywhere."
 
@@ -85,13 +80,13 @@ func corpMiningAttachExtractions(ctx context.Context, a *session.Session, corp *
 }
 
 type corpMiningAttach struct {
-	corp      *character.Corporation
-	in        corpMiningIn
+	corp      *corporation
+	in        CorpMiningIn
 	canLedger bool
 	out       map[string]any
 }
 
-func corpMiningAttachLedger(ctx context.Context, a *session.Session, in corpMiningAttach) {
+func corpMiningAttachLedger(ctx context.Context, a *actor, in corpMiningAttach) {
 	if !in.canLedger {
 		in.out["ledger_note"] = "The observer ledger needs Accountant (or Director) granted everywhere."
 
@@ -109,8 +104,8 @@ func corpMiningAttachLedger(ctx context.Context, a *session.Session, in corpMini
 	merge(in.out, ledger)
 }
 
-func corpExtractions(ctx context.Context, a *session.Session, corp *character.Corporation) ([]map[string]any, error) {
-	result, err := a.ESI.Get(ctx, esiPath("corporation", esiID(corp.CorporationID), "mining", "extractions"), &corp.Token.CharacterID, nil, nil)
+func corpExtractions(ctx context.Context, a *actor, corp *corporation) ([]map[string]any, error) {
+	result, err := a.ESI.Get(ctx, esiPath("corporation", esiID(corp.CorporationID), "mining", "extractions"), &corp.Character.CharacterID, nil, nil)
 	if err != nil {
 		return nil, wrap("corpExtractions", err)
 	}
@@ -118,34 +113,31 @@ func corpExtractions(ctx context.Context, a *session.Session, corp *character.Co
 	if len(rows) == 0 {
 		return []map[string]any{}, nil
 	}
-	idSet := map[int]struct{}{}
+	structureIDs := map[int]struct{}{}
 	for _, e := range rows {
-		if j.Int(e["structure_id"]) != 0 {
-			idSet[j.Int(e["structure_id"])] = struct{}{}
-		}
-		if j.Int(e["moon_id"]) != 0 {
-			idSet[j.Int(e["moon_id"])] = struct{}{}
-		}
+		structureIDs[j.Int(e["structure_id"])] = struct{}{}
 	}
-	names, err := a.Resolver.Names(ctx, setToList(idSet), &corp.Token.CharacterID)
+	structures, err := a.Resolver.Names(ctx, setToList(structureIDs), &corp.Character.CharacterID)
 	if err != nil {
 		return nil, wrap("corpExtractions", err)
 	}
 	now := time.Now().UTC()
 	var out []map[string]any
 	for _, e := range rows {
-		out = append(out, corpExtractionRow(e, names, now))
+		moonID := j.Int(e["moon_id"])
+		moon := celestialName(ctx, a, esiPath("universe", "moons", esiID(moonID)), moonID)
+		out = append(out, corpExtractionRow(e, structures[j.Int(e["structure_id"])], moon, now))
 	}
 	sort.Slice(out, func(i, k int) bool { return j.Str(out[i]["chunk_arrival_time"]) < j.Str(out[k]["chunk_arrival_time"]) })
 
 	return out, nil
 }
 
-func corpExtractionRow(e map[string]any, names map[int]string, now time.Time) map[string]any {
+func corpExtractionRow(e map[string]any, structure, moon string, now time.Time) map[string]any {
 	arrival, decay := parseTime(j.Str(e["chunk_arrival_time"])), parseTime(j.Str(e["natural_decay_time"]))
 
 	return map[string]any{
-		fStructure: names[j.Int(e["structure_id"])], "moon": names[j.Int(e["moon_id"])],
+		fStructure: structure, "moon": moon,
 		"chunk_arrives_in": extractionDelta(arrival, now, "arrived"), "decays_in": extractionDelta(decay, now, "decayed"),
 		"chunk_arrival_time": e["chunk_arrival_time"], "natural_decay_time": e["natural_decay_time"],
 	}
@@ -170,13 +162,13 @@ type miningLedgerAgg struct {
 }
 
 type corpLedgerIn struct {
-	corp          *character.Corporation
+	corp          *corporation
 	offset, limit int
 	conciseMode   bool
 }
 
-func corpMiningLedger(ctx context.Context, a *session.Session, in corpLedgerIn) (map[string]any, error) {
-	observersRes, err := a.ESI.GetAllPages(ctx, esiPath("corporation", esiID(in.corp.CorporationID), "mining", "observers"), &in.corp.Token.CharacterID, nil, pagesESI)
+func corpMiningLedger(ctx context.Context, a *actor, in corpLedgerIn) (map[string]any, error) {
+	observersRes, err := a.ESI.GetAllPages(ctx, esiPath("corporation", esiID(in.corp.CorporationID), "mining", "observers"), &in.corp.Character.CharacterID, nil, pagesESI)
 	if err != nil {
 		return nil, wrap("corpMiningLedger", err)
 	}
@@ -185,7 +177,7 @@ func corpMiningLedger(ctx context.Context, a *session.Session, in corpLedgerIn) 
 		return map[string]any{fOres: []any{}, fNote: "No mining observers with recorded events (idle refineries are hidden).", fDataAge: observersRes.StaleNote()}, nil
 	}
 	agg := fetchCorpMiningObservers(ctx, a, in.corp, observers, observersRes)
-	names, err := a.Resolver.Names(ctx, setToList(miningAggIDs(agg)), &in.corp.Token.CharacterID)
+	names, err := a.Resolver.Names(ctx, setToList(miningAggIDs(agg)), &in.corp.Character.CharacterID)
 	if err != nil {
 		return nil, wrap("corpMiningLedger", err)
 	}
@@ -234,7 +226,7 @@ func miningAggIDs(agg miningLedgerAgg) map[int]struct{} {
 	return idSet
 }
 
-func fetchCorpMiningObservers(ctx context.Context, a *session.Session, corp *character.Corporation, observers []map[string]any, observersRes esi.Result) miningLedgerAgg {
+func fetchCorpMiningObservers(ctx context.Context, a *actor, corp *corporation, observers []map[string]any, observersRes esi.Result) miningLedgerAgg {
 	capped := observers
 	if len(capped) > miningObserverCap {
 		capped = capped[:miningObserverCap]
@@ -257,7 +249,7 @@ type miningObsBox struct {
 	err error
 }
 
-func miningObserverPages(ctx context.Context, a *session.Session, corp *character.Corporation, capped []map[string]any) <-chan miningObsBox {
+func miningObserverPages(ctx context.Context, a *actor, corp *corporation, capped []map[string]any) <-chan miningObsBox {
 	ch := make(chan miningObsBox, len(capped))
 	for _, obs := range capped {
 		go func(obs map[string]any) {
@@ -266,7 +258,7 @@ func miningObserverPages(ctx context.Context, a *session.Session, corp *characte
 
 				return
 			}
-			r, err := a.ESI.GetAllPages(ctx, esiPath("corporation", esiID(corp.CorporationID), "mining", "observers", esiID(j.Int(obs["observer_id"]))), &corp.Token.CharacterID, nil, pagesShort)
+			r, err := a.ESI.GetAllPages(ctx, esiPath("corporation", esiID(corp.CorporationID), "mining", "observers", esiID(j.Int(obs["observer_id"]))), &corp.Character.CharacterID, nil, pagesShort)
 			ch <- miningObsBox{obs, r, err}
 		}(obs)
 	}
@@ -274,7 +266,7 @@ func miningObserverPages(ctx context.Context, a *session.Session, corp *characte
 	return ch
 }
 
-func absorbMiningObserver(a *session.Session, agg *miningLedgerAgg, b miningObsBox) {
+func absorbMiningObserver(a *actor, agg *miningLedgerAgg, b miningObsBox) {
 	if b.err != nil {
 		agg.failed++
 		a.Logger.Error("eve: mining observer", "observer_id", b.obs["observer_id"], "err", b.err)

@@ -29,7 +29,7 @@ linters:
     - godoclint
   settings:
     funlen:
-      lines: 80
+      lines: 40
       statements: 50
     gocyclo:
       min-complexity: 15
@@ -47,6 +47,11 @@ linters:
       check-type-assertions: true
     nakedret:
       max-func-lines: 0
+    # A map literal keyed by an enum is a catalog: it names every value, like a switch.
+    exhaustive:
+      check:
+        - switch
+        - mapliteral
     # Default 1 flags a blank line before every return in a 2-statement
     # block (`x := 1; return x`). 2 leaves one-liners and `if err { return }`
     # alone; longer blocks still need the blank line.
@@ -92,78 +97,6 @@ linters:
           reason: durable store is Postgres, not SQLite
     depguard:
       rules:
-        domain-no-character:
-          list-mode: lax
-          files:
-            - "**/internal/domain/**/*.go"
-            - "!**/internal/domain/character/**"
-            - "!$test"
-          deny:
-            - pkg: github.com/truewebber/eve-online-mcp/internal/domain/character
-              desc: domains must not import each other; use interfaces only
-        domain-no-oauthclient:
-          list-mode: lax
-          files:
-            - "**/internal/domain/**/*.go"
-            - "!**/internal/domain/oauthclient/**"
-            - "!$test"
-          deny:
-            - pkg: github.com/truewebber/eve-online-mcp/internal/domain/oauthclient
-              desc: domains must not import each other; use interfaces only
-        domain-no-loginstate:
-          list-mode: lax
-          files:
-            - "**/internal/domain/**/*.go"
-            - "!**/internal/domain/loginstate/**"
-            - "!$test"
-          deny:
-            - pkg: github.com/truewebber/eve-online-mcp/internal/domain/loginstate
-              desc: domains must not import each other; use interfaces only
-        domain-no-authcode:
-          list-mode: lax
-          files:
-            - "**/internal/domain/**/*.go"
-            - "!**/internal/domain/authcode/**"
-            - "!$test"
-          deny:
-            - pkg: github.com/truewebber/eve-online-mcp/internal/domain/authcode
-              desc: domains must not import each other; use interfaces only
-        domain-no-confirm:
-          list-mode: lax
-          files:
-            - "**/internal/domain/**/*.go"
-            - "!**/internal/domain/confirm/**"
-            - "!$test"
-          deny:
-            - pkg: github.com/truewebber/eve-online-mcp/internal/domain/confirm
-              desc: domains must not import each other; use interfaces only
-        domain-no-mutation:
-          list-mode: lax
-          files:
-            - "**/internal/domain/**/*.go"
-            - "!**/internal/domain/mutation/**"
-            - "!$test"
-          deny:
-            - pkg: github.com/truewebber/eve-online-mcp/internal/domain/mutation
-              desc: domains must not import each other; use interfaces only
-        domain-no-write:
-          list-mode: lax
-          files:
-            - "**/internal/domain/**/*.go"
-            - "!**/internal/domain/write/**"
-            - "!$test"
-          deny:
-            - pkg: github.com/truewebber/eve-online-mcp/internal/domain/write
-              desc: domains must not import each other; use interfaces only
-        domain-no-session:
-          list-mode: lax
-          files:
-            - "**/internal/domain/**/*.go"
-            - "!**/internal/domain/session/**"
-            - "!$test"
-          deny:
-            - pkg: github.com/truewebber/eve-online-mcp/internal/domain/session
-              desc: domains must not import each other; use interfaces only
         adapter-no-domain:
           list-mode: lax
           files:
@@ -220,15 +153,20 @@ issues:
 formatters:
   enable:
     - gofmt
-    - goimports
+    - gci
   settings:
     gofmt:
       rewrite-rules:
         - pattern: 'interface{}'
           replacement: 'any'
-    goimports:
-      local-prefixes:
-        - github.com/truewebber/eve-online-mcp
+    # Three import groups, in this order: stdlib, other modules, this module.
+    # goimports sorts inside a group and leaves the groups as written; gci rebuilds them.
+    gci:
+      sections:
+        - standard
+        - default
+        - prefix(github.com/truewebber/eve-online-mcp)
+      custom-order: true
   exclusions:
     generated: lax
     warn-unused: true

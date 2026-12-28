@@ -28,8 +28,6 @@ func newNameCache() *nameCache {
 	return &nameCache{ll: list.New(), items: map[int]*list.Element{}}
 }
 
-// An expired name stays in names, so it is still shown when ESI cannot give
-// a new one. Absent and expired ids are both in toFetch.
 type nameHit struct {
 	names   map[int]string
 	toFetch []int

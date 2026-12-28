@@ -1,6 +1,7 @@
 package eve
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -28,7 +29,6 @@ const (
 	monthOfDays   = 30
 )
 
-// outside is the part of a side beyond the price band: its units and the price it starts at.
 type outside struct {
 	units int
 	next  float64
@@ -40,23 +40,26 @@ type outside struct {
 // station; the buy side is the orders that reach it, by the recorded gate routes.
 // A volume is the units within 10% of the best price of its side; the rest is beyond.
 type marketQuestion struct {
-	name        string
-	item        string
-	hub         string
-	region      string
-	wholeRegion bool
-	pricedAt    string
-	sell, buy   float64 // 0: that side has no orders
-	sellVolume  float64
-	buyVolume   float64
-	// The zero value: that side has nothing beyond the band.
+	name                  string
+	item                  string
+	hub                   string
+	region                string
+	wholeRegion           bool
+	pricedAt              string
+	sell, buy             float64
+	sellVolume            float64
+	buyVolume             float64
 	sellBeyond, buyBeyond outside
-	spread                float64 // 0: no spread, a side is missing
+	spread                float64
 	note                  []string
 	noteLacks             string
 }
 
 func marketQuestions() []marketQuestion {
+	return slices.Concat(shipAndMineralQuestions(), blueprintAndSkillbookQuestions(), capitalAndCapsuleQuestions())
+}
+
+func shipAndMineralQuestions() []marketQuestion {
 	return []marketQuestion{
 		{
 			// A Perimeter structure bids 46.40M with range 1, one jump from Jita: a seller at
@@ -79,6 +82,11 @@ func marketQuestions() []marketQuestion {
 			sell: 3.92, buy: 3.77, sellVolume: 10_310_235_054, buyVolume: 5_999_804_150, spread: 3.83,
 			sellBeyond: outside{units: 3_114_299_407, next: 4.32}, buyBeyond: outside{units: 4_513_991_348, next: 3.39},
 		},
+	}
+}
+
+func blueprintAndSkillbookQuestions() []marketQuestion {
+	return []marketQuestion{
 		{
 			// The bug: 39 sell orders elsewhere in the region used to be shown as the Jita price.
 			name: "a blueprint nobody sells at Jita: no price, and a way forward",
@@ -104,6 +112,11 @@ func marketQuestions() []marketQuestion {
 			sell: 19_700, buy: 100, sellVolume: 1, buyVolume: 9983, spread: 99.49,
 			sellBeyond: outside{units: 8817, next: 29_400},
 		},
+	}
+}
+
+func capitalAndCapsuleQuestions() []marketQuestion {
+	return []marketQuestion{
 		{
 			// Bids reach Jita 4-4, the hulls are sold elsewhere in the region. The best bid, 165M,
 			// is from Perimeter with range 40; one more reaches from ten jumps away. The station
@@ -140,6 +153,10 @@ func plexAsksBeyond() outside { return outside{units: 2379, next: 6_500_000} }
 func plexBidsBeyond() outside { return outside{units: 1_193_844_791, next: 4_713_000} }
 
 func marketQuestionsElsewhere() []marketQuestion {
+	return slices.Concat(plexRegionQuestions(), plexHubQuestions())
+}
+
+func plexRegionQuestions() []marketQuestion {
 	return []marketQuestion{
 		{
 			// The best bid, 5.237M, is at a Perimeter structure; Jita 4-4 bids 5.223M.
@@ -171,6 +188,11 @@ func marketQuestionsElsewhere() []marketQuestion {
 			sellBeyond: plexAsksBeyond(), buyBeyond: plexBidsBeyond(),
 			note: []string{plexOneMarket, plexIgnored},
 		},
+	}
+}
+
+func plexHubQuestions() []marketQuestion {
+	return []marketQuestion{
 		{
 			name: "PLEX asked at a hub: the same quote, and the hub is said to be ignored",
 			item: itemPLEX, hub: hubAmarr, pricedAt: pricedAtPLEX,
@@ -193,7 +215,7 @@ func TestMarketPriceAnswersFromRecordedBooks(t *testing.T) {
 	for _, q := range slices.Concat(marketQuestions(), marketQuestionsElsewhere(), marketQuestionsAtHubs()) {
 		t.Run(q.name, func(t *testing.T) {
 			t.Parallel()
-			in := marketPriceIn{Item: q.item, Hub: q.hub, Region: q.region}
+			in := MarketPriceIn{Item: q.item, Hub: q.hub, Region: q.region}
 			if q.wholeRegion {
 				in.WholeRegion = &q.wholeRegion
 			}
@@ -237,8 +259,6 @@ func assertSide(t *testing.T, out map[string]any, side string, want float64) {
 	}
 }
 
-// assertBeyond checks beyond_band: a side is listed only when it has orders outside the band,
-// and the field is absent when neither has.
 func assertBeyond(t *testing.T, out map[string]any, sell, buy outside) {
 	t.Helper()
 	beyond, has := out[keyBeyondBand]
@@ -314,7 +334,7 @@ func TestMarketPriceHistoryFromRecordedDays(t *testing.T) {
 	for _, q := range historyQuestions() {
 		t.Run(q.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := eveMarketPrice(t.Context(), fixtureSession(t), marketPriceIn{Item: q.item, Region: q.region, HistoryDays: monthOfDays})
+			got, err := eveMarketPrice(t.Context(), fixtureSession(t), MarketPriceIn{Item: q.item, Region: q.region, HistoryDays: monthOfDays})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -326,5 +346,17 @@ func TestMarketPriceHistoryFromRecordedDays(t *testing.T) {
 				t.Fatalf("daily_volume %v trend_pct %v", h["daily_volume"], h["trend_pct"])
 			}
 		})
+	}
+}
+
+func TestAPriceForANameThatIsNoItemIsRefused(t *testing.T) {
+	t.Parallel()
+	tools, ctx := (&pilotESI{}).signIn(t)
+	for _, name := range []string{overviewSystemName, "Nobody Home"} {
+		_, err := tools.MarketPrice(ctx, MarketPriceIn{Item: name})
+		unresolved, named := errors.AsType[UnresolvedError](err)
+		if !named || !slices.Equal(unresolved.Names, []string{name}) {
+			t.Fatalf("%q: unresolved %v from %v", name, unresolved.Names, err)
+		}
 	}
 }

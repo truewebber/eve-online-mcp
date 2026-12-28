@@ -8,7 +8,6 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi/http/esitest"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
 // The fixture character has one sell order: Tritanium, standing in a player structure.
@@ -30,7 +29,7 @@ type shownOrder struct {
 
 type orderDesk struct {
 	game    *esitest.Game
-	session *session.Session
+	session *actor
 }
 
 func openOrderDesk(t *testing.T) orderDesk {
@@ -42,7 +41,7 @@ func openOrderDesk(t *testing.T) orderDesk {
 
 func (d orderDesk) show(t *testing.T) shownOrder {
 	t.Helper()
-	got, err := eveMarketOrders(t.Context(), d.session, marketOrdersIn{})
+	got, err := eveMarketOrders(t.Context(), d.session, MarketOrdersIn{})
 	if err != nil {
 		t.Fatal(err)
 	}

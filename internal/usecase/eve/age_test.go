@@ -35,7 +35,7 @@ func TestOverviewDataAgeIsOldestSuccessfulFetch(t *testing.T) {
 func TestOverviewCarriesDataAge(t *testing.T) {
 	t.Parallel()
 	body := asMap(t, mustCall(t, func() (any, error) {
-		return eveCharacterOverview(t.Context(), fixtureSession(t), empty{})
+		return eveCharacterOverview(t.Context(), fixtureSession(t), NoArgs{})
 	}))
 	if j.Str(body[fDataAge]) == "" {
 		t.Fatalf("missing data_age: %+v", body)

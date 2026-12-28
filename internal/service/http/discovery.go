@@ -35,7 +35,7 @@ func (h *API) GetRobots(w http.ResponseWriter, _ *http.Request) {
 	for _, closed := range h.closedPaths() {
 		b.WriteString("Disallow: " + closed + "\n")
 	}
-	b.WriteString("\nSitemap: " + h.Host.URL(sitemapPath) + "\n")
+	b.WriteString("\nSitemap: " + h.host.URL(sitemapPath) + "\n")
 	writeDiscovery(w, textPlain, b.String())
 }
 
@@ -55,14 +55,14 @@ func (h *API) GetSitemap(w http.ResponseWriter, _ *http.Request) {
 	set := sitemapSet{
 		XMLNS: sitemapNamespace,
 		URLs: []sitemapURL{
-			{Loc: h.Host.URL(), ChangeFreq: sitemapChangeFreq, Priority: "1.0"},
-			{Loc: h.Host.URL(llmsPath), ChangeFreq: sitemapChangeFreq, Priority: "0.8"},
-			{Loc: h.Host.URL(llmsFullPath), ChangeFreq: sitemapChangeFreq, Priority: "0.6"},
+			{Loc: h.host.URL(), ChangeFreq: sitemapChangeFreq, Priority: "1.0"},
+			{Loc: h.host.URL(llmsPath), ChangeFreq: sitemapChangeFreq, Priority: "0.8"},
+			{Loc: h.host.URL(llmsFullPath), ChangeFreq: sitemapChangeFreq, Priority: "0.6"},
 		},
 	}
 	out, err := xml.MarshalIndent(set, "", "  ")
 	if err != nil {
-		h.Logger.Error("http: sitemap", "err", err)
+		h.logger.Error("http: sitemap", "err", err)
 		http.Error(w, "sitemap unavailable", http.StatusInternalServerError)
 
 		return
@@ -90,7 +90,7 @@ type llmsData struct {
 func (h *API) GetLLMsTxt(w http.ResponseWriter, _ *http.Request) {
 	body, err := h.renderLLMs()
 	if err != nil {
-		h.Logger.Error("http: llms.txt", "err", err)
+		h.logger.Error("http: llms.txt", "err", err)
 		http.Error(w, "llms.txt unavailable", http.StatusInternalServerError)
 
 		return
@@ -101,7 +101,7 @@ func (h *API) GetLLMsTxt(w http.ResponseWriter, _ *http.Request) {
 func (h *API) GetLLMsFullTxt(w http.ResponseWriter, _ *http.Request) {
 	body, err := h.renderLLMs()
 	if err != nil {
-		h.Logger.Error("http: llms-full.txt", "err", err)
+		h.logger.Error("http: llms-full.txt", "err", err)
 		http.Error(w, "llms-full.txt unavailable", http.StatusInternalServerError)
 
 		return
@@ -115,15 +115,13 @@ func (h *API) GetSecurityTxt(w http.ResponseWriter, _ *http.Request) {
 		"Contact: " + repoURL("security", "advisories", "new"),
 		"Expires: " + expires.Format(time.RFC3339),
 		"Preferred-Languages: en, ru",
-		"Canonical: " + h.Host.URL(".well-known", "security.txt"),
+		"Canonical: " + h.host.URL(".well-known", "security.txt"),
 		"Policy: " + repoURL("security", "policy"),
 	}
 	writeDiscovery(w, textPlain, strings.Join(lines, "\n")+"\n")
 }
 
-// One calendar month from today's UTC midnight. A month that is shorter
-// clamps to its last day: 31 January expires on 28 or 29 February, not
-// on 3 March.
+// Go carries 31 February over into March, so the day is clamped to the last day of a shorter month.
 func securityTxtExpires(now time.Time) time.Time {
 	year, month, day := now.UTC().Date()
 	firstOfNext := time.Date(year, month+1, 1, 0, 0, 0, 0, time.UTC)
@@ -137,24 +135,24 @@ func securityTxtExpires(now time.Time) time.Time {
 // the way would fail the login.
 func (h *API) GetMCPRegistryAuth(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", noStore)
-	if len(h.RegistryAuth) == 0 {
+	if len(h.registryAuth) == 0 {
 		http.NotFound(w, r)
 
 		return
 	}
-	writeText(w, textPlain, noStore, strings.Join(h.RegistryAuth, "\n")+"\n")
+	writeText(w, textPlain, noStore, strings.Join(h.registryAuth, "\n")+"\n")
 }
 
 // OAuth, the EVE callback and MCP are machine endpoints: a crawler
 // following them spends the per-IP limit and creates login rows.
 func (h *API) closedPaths() []string {
-	return []string{"/auth/", "/oauth/", path.Join("/", h.Host.MCPPath)}
+	return []string{"/auth/", "/oauth/", path.Join("/", h.host.MCPPath())}
 }
 
 func (h *API) indexHead() string {
 	head, err := renderHead(h.headData())
 	if err != nil {
-		h.Logger.Error("http: index head", "err", err)
+		h.logger.Error("http: index head", "err", err)
 
 		return ""
 	}
@@ -193,13 +191,13 @@ func (h *API) headData() headData {
 		Title:       indexTitle,
 		Description: indexDescription,
 		ImageAlt:    "EVE MCP — your EVE character, in the chat.",
-		Canonical:   h.Host.URL(),
-		Image:       h.Host.URL("og.png"),
-		LLMs:        h.Host.URL(llmsPath),
-		Sitemap:     h.Host.URL(sitemapPath),
-		Favicon:     h.Host.URL("favicon.ico"),
-		IconSVG:     h.Host.URL("favicon.svg"),
-		AppleIcon:   h.Host.URL("apple-touch-icon.png"),
+		Canonical:   h.host.URL(),
+		Image:       h.host.URL("og.png"),
+		LLMs:        h.host.URL(llmsPath),
+		Sitemap:     h.host.URL(sitemapPath),
+		Favicon:     h.host.URL("favicon.ico"),
+		IconSVG:     h.host.URL("favicon.svg"),
+		AppleIcon:   h.host.URL("apple-touch-icon.png"),
 	}
 }
 
@@ -248,20 +246,20 @@ func (h *API) renderLLMs() (string, error) {
 
 func (h *API) llmsData() llmsData {
 	return llmsData{
-		Endpoint:          h.OAuth.ResourceURL(),
-		ExtraRedirects:    h.OAuth.ExtraRedirects(),
-		LoopbackRedirects: h.OAuth.LoopbackRedirects(),
-		Index:             h.Host.URL(),
-		PRM:               h.Host.URL(".well-known", "oauth-protected-resource"),
-		ASMeta:            h.Host.URL(".well-known", "oauth-authorization-server"),
-		Repo:              githubRepoURL,
+		Endpoint:          h.oauth.ResourceURL(),
+		ExtraRedirects:    h.oauth.ExtraRedirects(),
+		LoopbackRedirects: h.oauth.LoopbackRedirects(),
+		Index:             h.host.URL(),
+		PRM:               h.host.URL(".well-known", "oauth-protected-resource"),
+		ASMeta:            h.host.URL(".well-known", "oauth-authorization-server"),
+		Repo:              repoURL(),
 		Readme:            repoDoc("README.md"),
 		Tools:             repoDoc("docs", "TOOLS.md"),
 		Spec:              repoDoc("docs", "SPEC.md"),
 		Auth:              repoDoc("docs", "AUTH.md"),
 		ESI:               repoDoc("docs", "ESI.md"),
 		AuthorizedApp:     "https://developers.eveonline.com/authorized-apps",
-		Full:              h.Host.URL(llmsFullPath),
+		Full:              h.host.URL(llmsFullPath),
 	}
 }
 
@@ -270,12 +268,9 @@ func repoDoc(elem ...string) string {
 }
 
 func repoURL(elem ...string) string {
-	u, err := url.Parse(githubRepoURL)
-	if err != nil {
-		panic(err)
-	}
+	repo := url.URL{Scheme: "https", Host: githubHost, Path: githubRepoPath}
 
-	return u.JoinPath(elem...).String() //nolint:gosec // G125: callers pass constant repo paths. RULES §8 assembles them with JoinPath.
+	return repo.JoinPath(elem...).String() //nolint:gosec // G125: callers pass constant repo paths. RULES §8 assembles them with JoinPath.
 }
 
 func writeDiscovery(w http.ResponseWriter, contentType, body string) {

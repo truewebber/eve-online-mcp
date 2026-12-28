@@ -5,14 +5,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/truewebber/eve-online-mcp/internal/j"
-
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/truewebber/eve-online-mcp/internal/j"
 )
 
 func TestCorpOverviewNPCListsNoTools(t *testing.T) {
 	t.Parallel()
-	e := openEnv(t)
+	e := openEnvTold(t, map[string]any{"GET /characters/2112000001/roles": json.RawMessage(`{"roles": []}`)})
 	res, err := e.client.CallTool(t.Context(), &mcp.CallToolParams{Name: "eve_corp_overview"})
 	if err != nil {
 		t.Fatal(err)
@@ -23,6 +23,10 @@ func TestCorpOverviewNPCListsNoTools(t *testing.T) {
 	}
 	if len(j.Slice(out["available_tools"])) != 0 {
 		t.Fatalf("available_tools %v", out["available_tools"])
+	}
+	// Recorded from live ESI: Caldari Provisions taxes 11% and is headed by the NPC Murvunauvas Ralpas.
+	if j.Str(out["corporation"]) != "Caldari Provisions" || j.Str(out["ticker"]) != "CP" || j.Float(out["tax_pct"]) != 11 || j.Str(out["ceo"]) != "Murvunauvas Ralpas" {
+		t.Fatalf("%+v", out)
 	}
 }
 

@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/truewebber/eve-online-mcp/internal/domain/oauthclient"
-	"github.com/truewebber/eve-online-mcp/internal/postgres"
-
 	jackpgx "github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/truewebber/eve-online-mcp/internal/domain/oauthclient"
+	"github.com/truewebber/eve-online-mcp/internal/postgres"
 )
 
 const (
@@ -41,12 +41,14 @@ type Repo struct {
 	pool *pgxpool.Pool
 }
 
-func New(pool *pgxpool.Pool) *Repo {
+var errPoolRequired = errors.New("oauthclient/pgx: pool is required")
+
+func New(pool *pgxpool.Pool) (*Repo, error) {
 	if pool == nil {
-		panic("oauthclient/pgx: pool is required")
+		return nil, errPoolRequired
 	}
 
-	return &Repo{pool: pool}
+	return &Repo{pool: pool}, nil
 }
 
 func (r *Repo) Upsert(ctx context.Context, c oauthclient.Client) error {

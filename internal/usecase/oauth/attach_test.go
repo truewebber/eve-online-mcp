@@ -4,43 +4,39 @@ import (
 	"context"
 	"errors"
 	nhttp "net/http"
-	"net/url"
 	"testing"
 
 	"go.uber.org/mock/gomock"
 
-	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
-	esihttp "github.com/truewebber/eve-online-mcp/internal/adapter/esi/http"
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
 	ssohttp "github.com/truewebber/eve-online-mcp/internal/adapter/sso/http"
 	"github.com/truewebber/eve-online-mcp/internal/domain/authcode"
 	authcodepgx "github.com/truewebber/eve-online-mcp/internal/domain/authcode/pgx"
 	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	characterpgx "github.com/truewebber/eve-online-mcp/internal/domain/character/pgx"
-	"github.com/truewebber/eve-online-mcp/internal/domain/confirm"
-	confirmpgx "github.com/truewebber/eve-online-mcp/internal/domain/confirm/pgx"
 	"github.com/truewebber/eve-online-mcp/internal/domain/loginstate"
 	loginstatepgx "github.com/truewebber/eve-online-mcp/internal/domain/loginstate/pgx"
-	mutationpgx "github.com/truewebber/eve-online-mcp/internal/domain/mutation/pgx"
 	oauthclientpgx "github.com/truewebber/eve-online-mcp/internal/domain/oauthclient/pgx"
 	dbsession "github.com/truewebber/eve-online-mcp/internal/domain/session"
 	sessionpgx "github.com/truewebber/eve-online-mcp/internal/domain/session/pgx"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
-	"github.com/truewebber/eve-online-mcp/internal/observe"
 	"github.com/truewebber/eve-online-mcp/internal/postgres"
 	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
 const (
-	redirect    = "http://localhost:1/cb"
-	janeDoe     = "Jane Doe"
-	newRT       = "new-rt"
-	altName     = "Alt"
-	testHMACKey = "0123456789abcdef0123456789abcdef"
-	scopePublic = "publicData"
-	testListen  = "127.0.0.1:8765"
+	redirect      = "http://localhost:1/cb"
+	janeDoe       = "Jane Doe"
+	newRT         = "new-rt"
+	altName       = "Alt"
+	testHMACKey   = "0123456789abcdef0123456789abcdef"
+	scopePublic   = "publicData"
+	testPublicURL = "http://127.0.0.1:8765"
+	testMCPPath   = "/mcp"
+	mcpState      = "mcp-state"
+	exampleURL    = "https://eve.example.com"
 )
 
 func openDB(t *testing.T) *postgres.DB {
@@ -52,48 +48,35 @@ func openDB(t *testing.T) *postgres.DB {
 func characters(t *testing.T, db *postgres.DB) character.Repository {
 	t.Helper()
 
-	return characterpgx.New(db.Pool())
+	return pgtest.Repo(t, characterpgx.New, db.Pool())
 }
 
 func sessions(t *testing.T, db *postgres.DB) dbsession.Repository {
 	t.Helper()
 
-	return sessionpgx.New(db.Pool())
+	return pgtest.Repo(t, sessionpgx.New, db.Pool())
 }
 
-func logins(db *postgres.DB) loginstate.Repository {
-	return loginstatepgx.New(db.Pool())
-}
-
-func codes(db *postgres.DB) authcode.Repository {
-	return authcodepgx.New(db.Pool())
-}
-
-func confirms(db *postgres.DB) confirm.Repository {
-	return confirmpgx.New(db.Pool())
-}
-
-func testHost() Host {
-	return Host{
-		PublicURL:   "http://" + testListen,
-		MCPPath:     "/mcp",
-		CallbackURL: "http://" + testListen + "/auth/callback",
-	}
-}
-
-func testESI(t *testing.T) esi.Client {
+func logins(t *testing.T, db *postgres.DB) loginstate.Repository {
 	t.Helper()
-	c, err := esihttp.New(esi.Options{
-		BaseURL:    esi.DefaultBaseURL,
-		CompatDate: "2026-08-18",
-		UserAgent:  "eve-mcp-test",
-		Observe:    observe.New(),
-	}, nhttp.DefaultClient, mocks.QuietLogger(gomock.NewController(t)))
+
+	return pgtest.Repo(t, loginstatepgx.New, db.Pool())
+}
+
+func codes(t *testing.T, db *postgres.DB) authcode.Repository {
+	t.Helper()
+
+	return pgtest.Repo(t, authcodepgx.New, db.Pool())
+}
+
+func testHost(t *testing.T) *Host {
+	t.Helper()
+	h, err := NewHost(testPublicURL, testMCPPath, "http://127.0.0.1:8765/auth/callback")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return c
+	return h
 }
 
 func testSSO(t *testing.T) sso.Client {
@@ -115,9 +98,26 @@ func testSSO(t *testing.T) sso.Client {
 	m.EXPECT().AccessToken(gomock.Any(), gomock.Any()).Return(&sso.CharacterToken{
 		AccessToken: "at", RefreshToken: "rt",
 	}, nil).AnyTimes()
-	m.EXPECT().Revoke(gomock.Any(), gomock.Any()).AnyTimes()
+	m.EXPECT().Revoke(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	m.EXPECT().ForgetAccess(gomock.Any()).AnyTimes()
 
 	return m
+}
+
+func seedJaneDoe(t *testing.T, db *postgres.DB, characterID int64) {
+	t.Helper()
+	if err := characters(t, db).Upsert(t.Context(), character.Character{ID: characterID, Name: janeDoe, OwnerHash: "h"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func signInMCP(t *testing.T, s *Server, characterID int64, refreshToken string) {
+	t.Helper()
+	if err := s.finishMCP(t.Context(), signedIn(&loginstate.Login{
+		MCPClientID: "c", RedirectURI: redirect,
+	}, grantedToken(int(characterID), altName, refreshToken, "h"))); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func testServer(t *testing.T, db *postgres.DB) *Server {
@@ -135,17 +135,18 @@ func grantedToken(id int, name, refresh, hash string) *sso.CharacterToken {
 
 func testServerSSO(t *testing.T, db *postgres.DB, ssoClient sso.Client) *Server {
 	t.Helper()
+
+	return testServerOver(t, db, ssoClient, codes(t, db))
+}
+
+func testServerOver(t *testing.T, db *postgres.DB, ssoClient sso.Client, codeRepo authcode.Repository) *Server {
+	t.Helper()
 	logger := mocks.QuietLogger(gomock.NewController(t))
 	pool := db.Pool()
 	runtime, err := session.Open(session.Options{
 		Characters: characters(t, db),
 		Sessions:   sessions(t, db),
-		Clients:    oauthclientpgx.New(pool),
-		Logins:     logins(db),
-		Codes:      codes(db),
-		Confirms:   confirms(db),
-		Mutations:  mutationpgx.New(pool),
-		ESI:        testESI(t),
+		Codes:      codeRepo,
 		SSO:        ssoClient,
 		WithinTx: func(ctx context.Context, fn func(context.Context) error) error {
 			return postgres.WithinTx(ctx, pool, fn)
@@ -155,7 +156,11 @@ func testServerSSO(t *testing.T, db *postgres.DB, ssoClient sso.Client) *Server 
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := Open(testHost(), runtime, Options{HMACKey: []byte(testHMACKey), LoopbackRedirects: true}, logger)
+	s, err := Open(Options{
+		Host: testHost(t), HMACKey: []byte(testHMACKey), LoopbackRedirects: true, Runtime: runtime,
+		Clients: pgtest.Repo(t, oauthclientpgx.New, pool), Logins: logins(t, db), Codes: codeRepo,
+		Sessions: sessions(t, db), SSO: ssoClient, Logger: logger,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,48 +180,20 @@ func TestFinishMCPUpsertsCharacter(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := testServer(t, db)
-	loc, err := s.finishMCP(ctx, &loginstate.Login{
+	in := signedIn(&loginstate.Login{
 		MCPClientID: "c", RedirectURI: redirect,
 		MCPState: "mcp", CodeChallenge: "x",
 	}, grantedToken(int(charID), janeDoe, newRT, "h1"))
-	if err != nil {
+	if err := s.finishMCP(ctx, in); err != nil {
 		t.Fatal(err)
-	}
-	got, err := url.Parse(loc)
-	if err != nil || got.Query().Get(paramCode) == "" {
-		t.Fatalf("redirect %s err %v", loc, err)
 	}
 	row, err := chars.Get(ctx, charID)
 	if err != nil || !row.Live() || row.OwnerHash != "h1" {
 		t.Fatalf("row %+v err %v", row, err)
 	}
-	parked, err := codes(db).Get(ctx, got.Query().Get(paramCode))
+	parked, err := codes(t, db).Get(ctx, in.Code)
 	if err != nil || parked.RefreshToken != newRT {
 		t.Fatalf("parked grant %+v err %v", parked, err)
-	}
-}
-
-func TestFinishMCPPreservesClientQuery(t *testing.T) {
-	t.Parallel()
-	db := openDB(t)
-	s := testServer(t, db)
-	loc, err := s.finishMCP(t.Context(), &loginstate.Login{
-		MCPClientID: "c", RedirectURI: "http://localhost:1/cb?foo=1&bar=two",
-		MCPState: "st",
-	}, grantedToken(8, janeDoe, "rt", ""))
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := url.Parse(loc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	q := got.Query()
-	if q.Get("foo") != "1" || q.Get("bar") != "two" {
-		t.Fatalf("client query lost: %q", loc)
-	}
-	if q.Get(paramCode) == "" || q.Get("state") != "st" {
-		t.Fatalf("code/state %q", loc)
 	}
 }
 
@@ -225,14 +202,10 @@ func TestFinishMCPCreatesCharacter(t *testing.T) {
 	db := openDB(t)
 	s := testServer(t, db)
 	const charID int64 = 42
-	loc, err := s.finishMCP(context.Background(), &loginstate.Login{
+	if err := s.finishMCP(context.Background(), signedIn(&loginstate.Login{
 		MCPClientID: "c", RedirectURI: redirect,
-	}, grantedToken(int(charID), "New", "rt", ""))
-	if err != nil {
+	}, grantedToken(int(charID), "New", "rt", ""))); err != nil {
 		t.Fatal(err)
-	}
-	if loc == "" {
-		t.Fatal("empty redirect")
 	}
 	row, err := characters(t, db).Get(context.Background(), charID)
 	if err != nil || !row.Live() {
@@ -251,7 +224,9 @@ func TestOwnerHashChangeReplacesIdentity(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	s := testServer(t, db)
+	ccp := mocks.NewMockSSOClient(gomock.NewController(t))
+	ccp.EXPECT().ForgetAccess("old-rt")
+	s := testServerSSO(t, db, ccp)
 	pred, err := sessions(t, db).Create(ctx, dbsession.Session{
 		CharacterID: charID, RefreshToken: "old-rt", Scopes: write.RequestedScopes(),
 		MCPClientID: "c",
@@ -259,16 +234,16 @@ func TestOwnerHashChangeReplacesIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.finishMCP(ctx, &loginstate.Login{
+	if err := s.finishMCP(ctx, signedIn(&loginstate.Login{
 		MCPClientID: "c", RedirectURI: redirect,
-	}, grantedToken(int(charID), janeDoe, newRT, "new-hash")); err != nil {
+	}, grantedToken(int(charID), janeDoe, newRT, "new-hash"))); err != nil {
 		t.Fatal(err)
 	}
 	row, err := chars.Get(ctx, charID)
 	if err != nil || row.OwnerHash != "new-hash" {
 		t.Fatalf("row %+v err %v", row, err)
 	}
-	if _, err := s.runtime.Sessions.LiveByID(ctx, pred.ID); err == nil {
+	if _, err := sessions(t, db).LiveByID(ctx, pred.ID); err == nil {
 		t.Fatal("old session must be revoked")
 	}
 }
@@ -279,11 +254,7 @@ func TestLogoutSoftDeleteThenRelogin(t *testing.T) {
 	ctx := context.Background()
 	const charID int64 = 99
 	s := testServer(t, db)
-	if _, err := s.finishMCP(ctx, &loginstate.Login{
-		MCPClientID: "c", RedirectURI: redirect,
-	}, grantedToken(int(charID), altName, "rt-1", "h")); err != nil {
-		t.Fatal(err)
-	}
+	signInMCP(t, s, charID, "rt-1")
 	if err := characters(t, db).Delete(ctx, charID); err != nil {
 		t.Fatal(err)
 	}
@@ -291,11 +262,7 @@ func TestLogoutSoftDeleteThenRelogin(t *testing.T) {
 	if err != nil || row.Live() {
 		t.Fatalf("want soft-deleted, got %+v %v", row, err)
 	}
-	if _, err := s.finishMCP(ctx, &loginstate.Login{
-		MCPClientID: "c", RedirectURI: redirect,
-	}, grantedToken(int(charID), altName, "rt-2", "h")); err != nil {
-		t.Fatal(err)
-	}
+	signInMCP(t, s, charID, "rt-2")
 	row, err = characters(t, db).Get(ctx, charID)
 	if err != nil || !row.Live() {
 		t.Fatalf("want revived, got %+v %v", row, err)
@@ -311,9 +278,9 @@ func TestLogoutSoftDeleteThenRelogin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	info, err := s.VerifyAccess(ctx, tok, nil)
-	if err != nil || info.UserID != "99" {
-		t.Fatalf("sub %+v err %v", info, err)
+	access, err := s.VerifyAccess(ctx, tok)
+	if err != nil || access.CharacterID != 99 || access.SessionID != created.ID {
+		t.Fatalf("access %+v err %v", access, err)
 	}
 }
 
@@ -326,10 +293,9 @@ func TestConcurrentFinishMCP(t *testing.T) {
 	errc := make(chan error, 2)
 	for range 2 {
 		go func() {
-			_, err := s.finishMCP(ctx, &loginstate.Login{
+			errc <- s.finishMCP(ctx, signedIn(&loginstate.Login{
 				MCPClientID: "c", RedirectURI: redirect,
-			}, grantedToken(int(charID), janeDoe, "rt", "h"))
-			errc <- err
+			}, grantedToken(int(charID), janeDoe, "rt", "h")))
 		}()
 	}
 	for range 2 {
@@ -348,21 +314,21 @@ func TestShortGrantWritesNoCode(t *testing.T) {
 	db := openDB(t)
 	ctx := context.Background()
 	s := testServer(t, db)
-	loc, err := s.finishMCP(ctx, &loginstate.Login{
+	err := s.finishMCP(ctx, signedIn(&loginstate.Login{
 		MCPClientID: "c", RedirectURI: redirect,
 	}, &sso.CharacterToken{
 		CharacterID: 88, CharacterName: janeDoe, RefreshToken: "rt",
 		Scopes: []string{scopePublic},
-	})
+	}))
 	short, ok := errors.AsType[ShortGrantError](err)
-	if !ok || loc != "" {
-		t.Fatalf("loc %q err %v", loc, err)
+	if !ok {
+		t.Fatalf("err %v", err)
 	}
 	if len(short.Missing) == 0 {
 		t.Fatal("missing scopes empty")
 	}
 	var count int
-	if err := db.Pool().QueryRow(ctx, `SELECT count(*) FROM auth_codes`).Scan(&count); err != nil || count != 0 {
+	if err := db.Pool().QueryRow(ctx, countCodesSQL).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("auth_codes %d err %v", count, err)
 	}
 	if _, err := characters(t, db).Get(ctx, 88); err == nil {

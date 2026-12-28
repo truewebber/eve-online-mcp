@@ -7,11 +7,10 @@ import (
 
 	"go.uber.org/mock/gomock"
 
-	"github.com/truewebber/eve-online-mcp/internal/postgres"
-	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
-
 	"github.com/truewebber/eve-online-mcp/internal/domain/oauthclient"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
+	"github.com/truewebber/eve-online-mcp/internal/postgres"
+	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
 )
 
 const testRedirect = "http://localhost/cb"
@@ -19,7 +18,7 @@ const testRedirect = "http://localhost/cb"
 func TestUpsertAndGet(t *testing.T) {
 	t.Parallel()
 	db := pgtest.Open(t, mocks.QuietLogger(gomock.NewController(t)))
-	repo := New(db.Pool())
+	repo := pgtest.Repo(t, New, db.Pool())
 	ctx := context.Background()
 	if err := repo.Upsert(ctx, oauthclient.Client{
 		ID: "cid", RedirectURIs: []string{testRedirect},
@@ -58,7 +57,7 @@ const (
 func TestSweepClients(t *testing.T) {
 	t.Parallel()
 	db := pgtest.Open(t, mocks.QuietLogger(gomock.NewController(t)))
-	repo := New(db.Pool())
+	repo := pgtest.Repo(t, New, db.Pool())
 	ctx := context.Background()
 	seedSweepClients(t, repo, db)
 	soft, err := repo.SoftDeleteAbandoned(ctx)
@@ -119,5 +118,12 @@ func assertSweepKept(t *testing.T, repo *Repo) {
 	}
 	if _, err := repo.Get(ctx, "young"); err != nil {
 		t.Fatalf("young client gone: %v", err)
+	}
+}
+
+func TestNewRefusesNoPool(t *testing.T) {
+	t.Parallel()
+	if repo, err := New(nil); !errors.Is(err, errPoolRequired) || repo != nil {
+		t.Fatalf("repo %v err %v", repo, err)
 	}
 }

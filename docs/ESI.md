@@ -31,13 +31,15 @@ Explorer links use the operation anchor:
 | Method & path | Purpose | Used by (tool / repo source) | Official docs |
 |---|---|---|---|
 | `GET /status` | server status | `eve_server_status` — `usecase/eve/account.go` | [GetStatus](https://developers.eveonline.com/api-explorer#/operations/GetStatus) |
-| `GET /characters/{character_id}` | public character sheet | `eve_character_overview`, corp resolution — `usecase/eve/account.go`, `usecase/session/session.go` | [GetCharactersCharacterId](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterId) |
-| `GET /corporations/{corporation_id}` | public corp sheet | corp resolution — `usecase/session/session.go` | [GetCorporationsCorporationId](https://developers.eveonline.com/api-explorer#/operations/GetCorporationsCorporationId) |
+| `GET /characters/{character_id}` | public character sheet | `eve_character_overview`, corp resolution — `usecase/eve/account.go`, `usecase/eve/corporation.go` | [GetCharactersCharacterId](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterId) |
+| `GET /corporations/{corporation_id}` | public corp sheet | corp resolution — `usecase/eve/corporation.go` | [GetCorporationsCorporationId](https://developers.eveonline.com/api-explorer#/operations/GetCorporationsCorporationId) |
 | `POST /universe/names` | ids → names (shared id space) | name resolver — `adapter/esi/resolver.go` | [PostUniverseNames](https://developers.eveonline.com/api-explorer#/operations/PostUniverseNames) |
 | `POST /universe/ids` | names → ids | name resolver — `adapter/esi/resolver.go` | [PostUniverseIds](https://developers.eveonline.com/api-explorer#/operations/PostUniverseIds) |
 | `GET /universe/types/{type_id}` | item type detail | `eve_universe_item` via resolver — `adapter/esi/resolver.go` | [GetUniverseTypesTypeId](https://developers.eveonline.com/api-explorer#/operations/GetUniverseTypesTypeId) |
 | `GET /universe/groups/{group_id}` | group names (not in /universe/names!) | resolver `GroupName` — `adapter/esi/resolver.go` | [GetUniverseGroupsGroupId](https://developers.eveonline.com/api-explorer#/operations/GetUniverseGroupsGroupId) |
 | `GET /universe/systems/{system_id}` | system detail | `eve_universe_system`, `eve_universe_route` — `usecase/eve/universe.go` | [GetUniverseSystemsSystemId](https://developers.eveonline.com/api-explorer#/operations/GetUniverseSystemsSystemId) |
+| `GET /universe/planets/{planet_id}` | planet name | `eve_industry_planets` — `usecase/eve/industry.go` | [GetUniversePlanetsPlanetId](https://developers.eveonline.com/api-explorer#/operations/GetUniversePlanetsPlanetId) |
+| `GET /universe/moons/{moon_id}` | moon name | `eve_corp_mining` — `usecase/eve/corp_industry.go` | [GetUniverseMoonsMoonId](https://developers.eveonline.com/api-explorer#/operations/GetUniverseMoonsMoonId) |
 | `GET /universe/constellations/{constellation_id}` | region lookup | `eve_universe_system` — `usecase/eve/universe.go` | [GetUniverseConstellationsConstellationId](https://developers.eveonline.com/api-explorer#/operations/GetUniverseConstellationsConstellationId) |
 | `GET /universe/system_kills` | recent kills per system | `eve_universe_system`, `eve_universe_hotspots` — `usecase/eve/universe.go` | [GetUniverseSystemKills](https://developers.eveonline.com/api-explorer#/operations/GetUniverseSystemKills) |
 | `GET /universe/system_jumps` | traffic per system | `eve_universe_system` — `usecase/eve/universe.go` | [GetUniverseSystemJumps](https://developers.eveonline.com/api-explorer#/operations/GetUniverseSystemJumps) |
@@ -80,7 +82,7 @@ an endpoint may not be called without a row here.
 | `GET /characters/{id}/implants` | `esi-clones.read_implants.v1` | `eve_character_clones` — `usecase/eve/character.go` | [GetCharactersCharacterIdImplants](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterIdImplants) |
 | `GET /characters/{id}/standings` | `esi-characters.read_standings.v1` | `eve_character_standings` — `usecase/eve/character.go` | [GetCharactersCharacterIdStandings](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterIdStandings) |
 | `GET /characters/{id}/loyalty/points` | `esi-characters.read_loyalty.v1` | `eve_character_standings` — `usecase/eve/character.go` | [GetCharactersCharacterIdLoyaltyPoints](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterIdLoyaltyPoints) |
-| `GET /characters/{id}/roles` | `esi-characters.read_corporation_roles.v1` | corp resolution — `usecase/session/session.go` | [GetCharactersCharacterIdRoles](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterIdRoles) |
+| `GET /characters/{id}/roles` | `esi-characters.read_corporation_roles.v1` | corp resolution — `usecase/eve/corporation.go` | [GetCharactersCharacterIdRoles](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterIdRoles) |
 | `GET /characters/{id}/assets` | `esi-assets.read_assets.v1` | `eve_assets_list`, `eve_assets_find` (paged ≤ 40) — `usecase/eve/assets.go` | [GetCharactersCharacterIdAssets](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterIdAssets) |
 | `GET /characters/{id}/blueprints` | `esi-characters.read_blueprints.v1` | `eve_assets_blueprints` (caller's `page`) — `usecase/eve/assets.go` | [GetCharactersCharacterIdBlueprints](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterIdBlueprints) |
 | `GET /characters/{id}/industry/jobs` | `esi-industry.read_character_jobs.v1` | `eve_industry_jobs` — `usecase/eve/industry.go` | [GetCharactersCharacterIdIndustryJobs](https://developers.eveonline.com/api-explorer#/operations/GetCharactersCharacterIdIndustryJobs) |
@@ -154,7 +156,7 @@ the SSO). Documented in the official SSO guide.
 |---|---|---|
 | `GET https://login.eveonline.com/v2/oauth/authorize` | browser login, PKCE S256 | [Authorization code flow](https://developers.eveonline.com/docs/services/sso/) · [Web based SSO flow](https://docs.esi.evetech.net/docs/sso/web_based_sso_flow.html) |
 | `POST https://login.eveonline.com/v2/oauth/token` | code → tokens; refresh | [Token exchange](https://docs.esi.evetech.net/docs/sso/web_based_sso_flow.html) · [Refreshing tokens](https://docs.esi.evetech.net/docs/sso/refreshing_access_tokens.html) |
-| `POST https://login.eveonline.com/v2/oauth/revoke` | revoke refresh token (`eve_auth_logout`) | [SSO guide](https://developers.eveonline.com/docs/services/sso/) |
+| `POST https://login.eveonline.com/v2/oauth/revoke` | revoke a refresh token; ends every grant of its character, so it is sent only when the character is left with no sign-in: `eve_auth_logout` and the sweeps (SPEC §3.1) | [Revoking refresh tokens](https://docs.esi.evetech.net/docs/sso/revoking_refresh_tokens.html) |
 | `GET https://login.eveonline.com/oauth/jwks` | keys to validate EVE JWTs | [Validating JWT tokens](https://docs.esi.evetech.net/docs/sso/validating_eve_jwt.html) |
 
 ## 6. Rules that apply to every row
@@ -173,6 +175,13 @@ the SSO). Documented in the official SSO guide.
   fuzzily — the search tool compensates by shortening and retrying.
 - `/universe/names` is one shared id space; group ids must go through
   `GET /universe/groups/{group_id}`.
+- `/universe/names` does not know planets and moons, and answers `404`
+  to the whole request when it holds one id it does not know. They go
+  through `GET /universe/planets/{planet_id}` and
+  `GET /universe/moons/{moon_id}`, never into a names request.
+  For an id of any other kind it does not know, a mailing list for
+  one, the resolver halves the refused request until that id is alone
+  and keeps it as unknown for a day (SPEC §4.2).
 - Error-limit headers (`X-Esi-Error-Limit-Remain/Reset`) are honoured on
   every response; `420`/`429` handling per SPEC §5.1.
 - Every response with status ≥ 400 is charged to the character whose

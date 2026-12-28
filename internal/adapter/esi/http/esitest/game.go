@@ -15,8 +15,6 @@ import (
 
 const gameCacheTime = time.Hour
 
-// Game is ESI over a game that goes on after the fixtures were written.
-// Every answer is dated now, expires an hour later, and is a 304 when unchanged.
 type Game struct {
 	Inner nhttp.RoundTripper
 
@@ -27,7 +25,6 @@ type Game struct {
 	asked   map[string]int
 }
 
-// Rename gives a structure, or anything /universe/names resolves, a new name.
 func (g *Game) Rename(id int, name string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -37,7 +34,7 @@ func (g *Game) Rename(id int, name string) {
 	g.renamed[id] = name
 }
 
-// ShutOut makes ESI answer 403 for a structure, as when its owner removes the character's access.
+// ESI answers 403 for a structure whose owner removed the character's access.
 func (g *Game) ShutOut(structureID int) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -47,14 +44,13 @@ func (g *Game) ShutOut(structureID int) {
 	g.shut[structureID] = true
 }
 
-// SetDown makes ESI answer 503 to everything, as around the daily downtime.
+// ESI answers 503 to everything around the daily downtime.
 func (g *Game) SetDown(down bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.down = down
 }
 
-// Asked is how many requests reached ESI for a path.
 func (g *Game) Asked(path string) int {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -129,7 +125,12 @@ func (g *Game) withRenames(path string, body []byte) []byte {
 		}
 	}
 
-	return mustJSON(decoded)
+	renamed, err := json.Marshal(decoded)
+	if err != nil {
+		return body
+	}
+
+	return renamed
 }
 
 func structureAt(path string) int {
@@ -149,7 +150,7 @@ func stampNow(h nhttp.Header, etag string) {
 }
 
 func gameError(status int, message string) *nhttp.Response {
-	body := mustJSON(map[string]any{fieldError: message})
+	body := fmt.Appendf(nil, `{"error":%q}`, message)
 	header := nhttp.Header{}
 	header.Set("Content-Type", "application/json")
 	header.Set("X-Esi-Error-Limit-Remain", "100")

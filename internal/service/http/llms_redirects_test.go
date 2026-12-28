@@ -22,21 +22,24 @@ const (
 	otherIsRefused     = "- A hosted client with any other redirect URI is refused at registration until the instance operator adds it."
 )
 
-// instance is a server with ALLOW_LOOPBACK_REDIRECTS=true and the given EXTRA_REDIRECT_URIS, behind its public routes.
-func instance(t *testing.T, extra ...string) (*http.ServeMux, *mocks.MockOauthclientRepository) {
+type servedInstance struct {
+	mux     *http.ServeMux
+	clients *mocks.MockOauthclientRepository
+}
+
+func instance(t *testing.T, extra ...string) servedInstance {
 	t.Helper()
 
 	return instanceOf(t, apiParts{extra: extra, loopback: true})
 }
 
-// instanceWithoutLoopback is the same server with ALLOW_LOOPBACK_REDIRECTS not set.
-func instanceWithoutLoopback(t *testing.T, extra ...string) (*http.ServeMux, *mocks.MockOauthclientRepository) {
+func instanceWithoutLoopback(t *testing.T, extra ...string) servedInstance {
 	t.Helper()
 
 	return instanceOf(t, apiParts{extra: extra})
 }
 
-func instanceOf(t *testing.T, allowList apiParts) (*http.ServeMux, *mocks.MockOauthclientRepository) {
+func instanceOf(t *testing.T, allowList apiParts) servedInstance {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	clients := mocks.NewMockOauthclientRepository(ctrl)
@@ -48,10 +51,9 @@ func instanceOf(t *testing.T, allowList apiParts) (*http.ServeMux, *mocks.MockOa
 		extra: allowList.extra, loopback: allowList.loopback,
 	}), mux)
 
-	return mux, clients
+	return servedInstance{mux: mux, clients: clients}
 }
 
-// listedRedirects are the redirect URIs a document lists as this instance's own.
 func listedRedirects(doc string) []string {
 	var listed []string
 	for line := range strings.SplitSeq(doc, "\n") {
@@ -63,13 +65,11 @@ func listedRedirects(doc string) []string {
 	return listed
 }
 
-// registrationRequest is what a client sends to POST /oauth/register.
 type registrationRequest struct {
 	ClientName   string   `json:"client_name"`
 	RedirectURIs []string `json:"redirect_uris"`
 }
 
-// registrationAnswer is what the client gets back: the callbacks kept, or the error.
 type registrationAnswer struct {
 	Status       int      `json:"-"`
 	RedirectURIs []string `json:"redirect_uris"`
@@ -96,7 +96,8 @@ func register(t *testing.T, mux *http.ServeMux, redirects ...string) registratio
 
 func TestLLMsTxtListsTheRedirectsThisInstanceAllowsAndTheyRegister(t *testing.T) {
 	t.Parallel()
-	mux, clients := instance(t, chatGPTCallback, vscodeCallback)
+	served := instance(t, chatGPTCallback, vscodeCallback)
+	mux, clients := served.mux, served.clients
 	clients.EXPECT().Upsert(gomock.Any(), gomock.Any()).Return(nil).Times(2)
 	for _, target := range []string{"/llms.txt", "/llms-full.txt"} {
 		doc := getCrawlerDoc(t, mux, target, "text/plain")
@@ -119,7 +120,8 @@ func TestLLMsTxtListsTheRedirectsThisInstanceAllowsAndTheyRegister(t *testing.T)
 
 func TestLLMsTxtOfAnInstanceWithoutExtraRedirectsListsNone(t *testing.T) {
 	t.Parallel()
-	mux, _ := instance(t)
+	served := instance(t)
+	mux := served.mux
 	doc := getCrawlerDoc(t, mux, "/llms.txt", "text/plain")
 	if strings.Contains(doc, listsExactURIs) || len(listedRedirects(doc)) != 0 {
 		t.Fatalf("lists redirects it does not allow:\n%.1500s", doc)

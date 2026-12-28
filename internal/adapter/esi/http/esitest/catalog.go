@@ -1,12 +1,15 @@
 package esitest
 
-import nhttp "net/http"
+import (
+	nhttp "net/http"
+	"slices"
+)
 
 const (
 	CompatDate = "2026-08-18"
 
 	SourceRecorded = "recorded"
-	SourceOpenAPI  = "openapi"
+	SourceWritten  = "written"
 
 	PublicCharacterID  = 196379789
 	FixtureCharacterID = 2112000001
@@ -38,6 +41,27 @@ const (
 	// Jita VI - Paragon Fulfillment Center: the shortest station name in Jita, so a search ranks it first.
 	JitaParagonStation = 60015169
 
+	// Two planets and a moon: /universe/names knows none of the three.
+	JitaIVPlanet    = 40009082
+	AmarrVIIIPlanet = 40139403
+	JitaIVMoon4     = 40009087
+
+	PyeriteType          = 35
+	RifterType           = 587
+	RifterBlueprintType  = 691
+	MinmatarFrigateSkill = 3329
+	GunnerySkill         = 3300
+	IndustrySkill        = 3380
+	DamageControlType    = 2046
+	AutoCannonType       = 486
+	AfterburnerType      = 439
+	CONCORDCorp          = 1000125
+	CaldariNavyCorp      = 1000035
+	// The office a corporation rents at a station: ESI lists it as the item its hangars sit in.
+	OfficeType = 27
+	// Caldari Provisions, the NPC corporation the fixture pilot is a member of.
+	PilotCorp = 1000009
+
 	// PLEX trades only in a region of its own.
 	PLEXType   = 44992
 	PLEXRegion = 19000001
@@ -51,13 +75,16 @@ const (
 
 	errorCharacterID = 1
 
+	pilotCorpCEO      = 3004073  // the NPC who heads Caldari Provisions
+	frigateGroup      = 25       // the group of the Rifter
+	jitaConstellation = 20000020 // Kimotoro
+
 	queryPage   = "page"
 	queryTypeID = "type_id"
 
 	fieldName  = "name"
 	fieldError = "error"
 
-	statusForbidden    = 403
 	statusErrorLimited = 420
 )
 
@@ -66,31 +93,84 @@ type Spec struct {
 	Path   string
 	Query  map[string]string
 	Body   any
-	Auth   bool
-	Status int
+	// Written is a fixture written by hand in this package and never asked of ESI:
+	// what only a signed-in character is told, and the errors ESI cannot be made to give.
+	Written bool
+	Status  int
 	// Snapshot marks a moment of live data that tests describe by its numbers.
 	// Update records it once and keeps it; delete the file to record it again.
 	Snapshot bool
 }
 
 func Catalog() []Spec {
+	specs := slices.Concat(characterSpecs(), socialSpecs(), universeSpecs(), refusedSpecs(), marketSpecs())
+	for _, typeID := range []int{
+		TritaniumType, RifterType, CapsuleType, SpaceshipCommandType, ShieldBoostAmpBPOType, ThanatosType, DrakeType, PLEXType,
+	} {
+		specs = append(specs, Spec{Method: nhttp.MethodGet, Path: Path("universe", "types", id(typeID))})
+	}
+	for _, system := range JitaToAmarr() {
+		specs = append(specs, Spec{Method: nhttp.MethodGet, Path: Path("universe", "systems", id(system))})
+	}
+	for _, bids := range BidSystems() {
+		for _, system := range bids.Systems {
+			specs = append(specs, gateRoute(system, bids.HubSystem))
+		}
+	}
+
+	return specs
+}
+
+func characterSpecs() []Spec {
 	wallet := Path("characters", id(FixtureCharacterID), "wallet")
 	assets := Path("characters", id(FixtureCharacterID), "assets")
 	mail := Path("characters", id(FixtureCharacterID), "mail")
 
-	specs := []Spec{
+	specs := []Spec{{Method: nhttp.MethodGet, Path: Path("characters", id(FixtureCharacterID)), Written: true}}
+	for _, part := range []string{"attributes", "location", "online", "ship", "skillqueue", "skills"} {
+		specs = append(specs, Spec{Method: nhttp.MethodGet, Path: Path("characters", id(FixtureCharacterID), part), Written: true})
+	}
+
+	return append(specs, []Spec{
 		{Method: nhttp.MethodGet, Path: "/status"},
 		{Method: nhttp.MethodGet, Path: Path("characters", id(PublicCharacterID))},
-		{Method: nhttp.MethodGet, Path: wallet, Auth: true},
-		{Method: nhttp.MethodGet, Path: assets, Query: map[string]string{queryPage: "1"}, Auth: true},
-		{Method: nhttp.MethodGet, Path: assets, Query: map[string]string{queryPage: "2"}, Auth: true},
-		{Method: nhttp.MethodGet, Path: mail, Auth: true},
-		{Method: nhttp.MethodGet, Path: Path("characters", id(FixtureCharacterID), "orders"), Auth: true},
-		{Method: nhttp.MethodGet, Path: Path("universe", "structures", id(FixtureStructureID)), Auth: true},
+		{Method: nhttp.MethodGet, Path: wallet, Written: true},
+		{Method: nhttp.MethodGet, Path: assets, Query: map[string]string{queryPage: "1"}, Written: true},
+		{Method: nhttp.MethodGet, Path: assets, Query: map[string]string{queryPage: "2"}, Written: true},
+		{Method: nhttp.MethodGet, Path: mail, Written: true},
+		{Method: nhttp.MethodGet, Path: Path("characters", id(FixtureCharacterID), "orders"), Written: true},
+		{Method: nhttp.MethodGet, Path: Path("universe", "structures", id(FixtureStructureID)), Written: true},
+	}...)
+}
+
+func socialSpecs() []Spec {
+	calendar := Path("characters", id(FixtureCharacterID), "calendar")
+	event := Path("characters", id(FixtureCharacterID), "calendar", id(writtenFirstEvent))
+
+	return []Spec{
+		{Method: nhttp.MethodGet, Path: calendar, Written: true},
+		{Method: nhttp.MethodGet, Path: calendar, Query: map[string]string{queryFromEvent: id(writtenLastEvent)}, Written: true},
+		{Method: nhttp.MethodGet, Path: event, Written: true},
+		{Method: nhttp.MethodGet, Path: Path("characters", id(FixtureCharacterID), "calendar", id(writtenFirstEvent), "attendees"), Written: true},
+		{Method: nhttp.MethodPost, Path: Path("characters", id(FixtureCharacterID), "cspa"), Status: nhttp.StatusCreated, Written: true},
+		{Method: nhttp.MethodPost, Path: "/ui/openwindow/newmail", Status: nhttp.StatusNoContent, Written: true},
+	}
+}
+
+func universeSpecs() []Spec {
+	return []Spec{
 		{Method: nhttp.MethodPost, Path: "/universe/names", Body: []int{
 			TritaniumType, JitaSystem,
 			JitaStation, AmarrStation, DodixieStation, RensStation, HekStation, JitaMoon5Station, JitaParagonStation,
 			ForgeRegion, DomainRegion, SinqLaisonRegion, HeimatarRegion, MetropolisRegion, DelveRegion,
+			PyeriteType, RifterType, DrakeType, CapsuleType, ThanatosType, PLEXType,
+			ShieldBoostAmpBPOType, RifterBlueprintType,
+			SpaceshipCommandType, MinmatarFrigateSkill, GunnerySkill, IndustrySkill,
+			DamageControlType, AutoCannonType, AfterburnerType,
+			AmarrSystem, PerimeterSystem, CONCORDCorp, CaldariNavyCorp,
+			OfficeType, PilotCorp, pilotCorpCEO, PublicCharacterID,
+			// With Jita, the ten systems where most ships and pods died in the recorded hour of /universe/system_kills.
+			30004806, 30003060, 30045353, 30001967, 30002537, 30004127, 30004702, 30000240, 30004844,
 		}},
 		{Method: nhttp.MethodPost, Path: "/universe/ids", Body: []string{
 			"Jita", "Amarr", "Tritanium", "Rifter", "Drake",
@@ -98,11 +178,31 @@ func Catalog() []Spec {
 			"PLEX", "Domain", "The Forge", "Delve",
 			// Characters carry the short names of two hub stations.
 			"Jita 4-4", "Amarr 8",
+			"Pyerite", "Rifter Blueprint", "Minmatar Frigate", "Gunnery", "Industry",
+			"Damage Control I", "200mm AutoCannon I", "1MN Afterburner I",
 		}},
 		{Method: nhttp.MethodGet, Path: "/markets/prices"},
+		{Method: nhttp.MethodGet, Path: Path("corporations", id(PilotCorp))},
+		{Method: nhttp.MethodGet, Path: Path("universe", "groups", id(frigateGroup))},
+		{Method: nhttp.MethodGet, Path: Path("universe", "constellations", id(jitaConstellation))},
+		{Method: nhttp.MethodGet, Path: Path("universe", "planets", id(JitaIVPlanet))},
+		{Method: nhttp.MethodGet, Path: Path("universe", "planets", id(AmarrVIIIPlanet))},
+		{Method: nhttp.MethodGet, Path: Path("universe", "moons", id(JitaIVMoon4))},
+		{Method: nhttp.MethodGet, Path: "/universe/system_kills", Snapshot: true},
+		{Method: nhttp.MethodGet, Path: "/universe/system_jumps", Snapshot: true},
 		{Method: nhttp.MethodPost, Path: Path("route", id(JitaSystem), id(AmarrSystem)), Body: map[string]any{"preference": "Shorter"}},
-		{Method: nhttp.MethodGet, Path: Path("characters", id(errorCharacterID), "wallet"), Status: statusForbidden},
-		{Method: nhttp.MethodGet, Path: Path("characters", id(errorCharacterID), "assets"), Status: statusErrorLimited},
+	}
+}
+
+func refusedSpecs() []Spec {
+	return []Spec{
+		{Method: nhttp.MethodGet, Path: Path("characters", id(errorCharacterID), "wallet"), Status: nhttp.StatusForbidden, Written: true},
+		{Method: nhttp.MethodGet, Path: Path("characters", id(errorCharacterID), "assets"), Status: statusErrorLimited, Written: true},
+	}
+}
+
+func marketSpecs() []Spec {
+	return []Spec{
 		orderBook(ForgeRegion, TritaniumType),
 		orderBook(ForgeRegion, DrakeType),
 		orderBook(ForgeRegion, SpaceshipCommandType),
@@ -118,15 +218,14 @@ func Catalog() []Spec {
 		priceHistory(ForgeRegion, TritaniumType),
 		priceHistory(PLEXRegion, PLEXType),
 		gateRoute(UrlenSystem, JitaSystem),
-		gateRoute(TheraSystem, JitaSystem),
+		noGateRoute(TheraSystem, JitaSystem),
 	}
-	for _, bids := range BidSystems() {
-		for _, system := range bids.Systems {
-			specs = append(specs, gateRoute(system, bids.HubSystem))
-		}
-	}
+}
 
-	return specs
+func JitaToAmarr() []int {
+	return []int{
+		JitaSystem, 30000138, 30000132, 30000134, 30005196, 30005192, 30004083, 30004081, 30002197, 30002193, 30003491, AmarrSystem,
+	}
 }
 
 // HubBids names the systems away from a hub whose buy orders in the recorded books
@@ -146,7 +245,7 @@ func BidSystems() []HubBids {
 	}
 }
 
-// gateRoute is the shortest route between two systems. Gates do not move, so it is recorded once.
+// Gates do not move, so a route is recorded once.
 func gateRoute(origin, destination int) Spec {
 	return Spec{
 		Method:   nhttp.MethodPost,
@@ -154,6 +253,13 @@ func gateRoute(origin, destination int) Spec {
 		Body:     map[string]any{"preference": "Shorter"},
 		Snapshot: true,
 	}
+}
+
+func noGateRoute(origin, destination int) Spec {
+	spec := gateRoute(origin, destination)
+	spec.Status = nhttp.StatusNotFound
+
+	return spec
 }
 
 func orderBook(regionID, typeID int) Spec {

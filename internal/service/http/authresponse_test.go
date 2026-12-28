@@ -14,28 +14,29 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
 	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	"github.com/truewebber/eve-online-mcp/internal/domain/loginstate"
-	"github.com/truewebber/eve-online-mcp/internal/domain/oauthclient"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
 )
 
 const (
-	issuer         = "https://eve-mcp.example"
-	clientCallback = "http://127.0.0.1:3118/callback"
-	clientState    = "client-state-1"
-	eveState       = "eve-state-1"
-	eveCode        = "eve-code-1"
-	eveVerifier    = "eve-verifier-1"
-	mailScope      = "esi-mail.send_mail.v1"
-	ccpDescription = "The resource owner denied the request <b>now</b>"
+	issuer           = "https://eve-mcp.example"
+	clientCallback   = "http://127.0.0.1:3118/callback"
+	clientState      = "client-state-1"
+	eveState         = "eve-state-1"
+	testClientID     = "client-1"
+	testChallenge    = "challenge"
+	cursorName       = "Cursor"
+	exchangeEndpoint = "/oauth/token"
+	eveCode          = "eve-code-1"
+	eveVerifier      = "eve-verifier-1"
+	mailScope        = "esi-mail.send_mail.v1"
+	ccpDescription   = "The resource owner denied the request <b>now</b>"
 
 	qCode, qState, qIss, qError = "code", "state", "iss", "error"
 	accessDenied                = "access_denied"
 	serverError                 = "server_error"
 )
 
-// signIn is one sign-in a client started: the mocks behind the public routes
-// and the login record the EVE callback will find.
 type signIn struct {
 	mux     *http.ServeMux
 	logins  *mocks.MockLoginstateRepository
@@ -46,7 +47,6 @@ type signIn struct {
 	record  loginstate.Login
 }
 
-// startSignIn takes the instance's EXTRA_REDIRECT_URIS; its ALLOW_LOOPBACK_REDIRECTS is true.
 func startSignIn(t *testing.T, extra ...string) *signIn {
 	t.Helper()
 
@@ -61,8 +61,8 @@ func startSignInLogging(t *testing.T, logger *mocks.MockLogger, extra ...string)
 		chars: mocks.NewMockCharacterRepository(ctrl), codes: mocks.NewMockAuthcodeRepository(ctrl),
 		clients: mocks.NewMockOauthclientRepository(ctrl),
 		record: loginstate.Login{
-			State: eveState, PKCEVerifier: eveVerifier, MCPClientID: "client-1",
-			RedirectURI: clientCallback, MCPState: clientState, CodeChallenge: "challenge",
+			State: eveState, PKCEVerifier: eveVerifier, MCPClientID: testClientID,
+			RedirectURI: clientCallback, MCPState: clientState, CodeChallenge: testChallenge,
 		},
 	}
 	s.mux = http.NewServeMux()
@@ -74,7 +74,6 @@ func startSignInLogging(t *testing.T, logger *mocks.MockLogger, extra ...string)
 	return s
 }
 
-// recordFound: the callback finds the login record once; a second look finds nothing.
 func (s *signIn) recordFound() {
 	first := s.logins.EXPECT().Take(gomock.Any(), eveState).Return(&s.record, nil)
 	s.logins.EXPECT().Take(gomock.Any(), eveState).Return(nil, loginstate.ErrNotFound).AnyTimes().After(first)
@@ -108,7 +107,6 @@ func (s *signIn) callback(t *testing.T, query url.Values) *httptest.ResponseReco
 	return s.get(t, "/auth/callback", query)
 }
 
-// sentToClient is the query of the authorization response: a 302 to the client's callback.
 func sentToClient(t *testing.T, rec *httptest.ResponseRecorder) url.Values {
 	t.Helper()
 
@@ -280,15 +278,14 @@ func TestClientThatSentNoStateGetsNone(t *testing.T) {
 
 func authorizeQuery(redirect string) url.Values {
 	return url.Values{
-		"response_type": {qCode}, "client_id": {"client-1"}, "redirect_uri": {redirect},
-		qState: {clientState}, "code_challenge": {"challenge"}, "code_challenge_method": {"S256"},
+		"response_type": {qCode}, "client_id": {testClientID}, "redirect_uri": {redirect},
+		qState: {clientState}, "code_challenge": {testChallenge}, "code_challenge_method": {"S256"},
 	}
 }
 
 func TestServerThatCannotStartTheEVELoginTellsTheClient(t *testing.T) {
 	t.Parallel()
 	s := startSignIn(t)
-	s.clients.EXPECT().Get(gomock.Any(), "client-1").Return(nil, oauthclient.ErrNotFound)
 	s.sso.EXPECT().PrepareLogin(gomock.Any()).Return(&sso.PreparedLogin{
 		URL: "https://login.eveonline.com/v2/oauth/authorize", State: eveState, Verifier: eveVerifier,
 	}, nil)
@@ -321,7 +318,7 @@ func TestCallbackTheServerCannotTieToAClientStaysAPage(t *testing.T) {
 		{"a code and a state no login record has", url.Values{qCode: {eveCode}, qState: {unknown}}, true, titleFailed},
 		{"error=access_denied and a state no login record has", url.Values{qError: {accessDenied}, qState: {unknown}}, true, titleRefused},
 		{"error=access_denied and no state", url.Values{qError: {accessDenied}}, false, titleRefused},
-		{"a state and neither code nor error", url.Values{qState: {eveState}}, false, pageBadCallback.title},
+		{"a state and neither code nor error", url.Values{qState: {eveState}}, false, errBadCallback.title},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

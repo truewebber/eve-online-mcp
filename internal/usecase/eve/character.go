@@ -9,54 +9,25 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-type characterSkillsIn struct {
+type CharacterSkillsIn struct {
 	Search         string `json:"search,omitempty"          jsonschema:"Case-insensitive substring of the skill name, e.g. 'Gunnery' or 'Caldari'. Strongly recommended — a full skill list is hundreds of rows."`
 	TrainedOnly    *bool  `json:"trained_only,omitempty"    jsonschema:"Hide skills that are injected but sitting at level 0. Default true."`
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type characterStandingsIn struct {
+type CharacterStandingsIn struct {
 	Limit int `json:"limit,omitempty" jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 }
 
-func registerCharacter(s *mcp.Server) {
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_character_skills",
-		Title:       "Skills",
-		Description: "Trained skills with levels and skill points.\n\nPrefer `search` over dumping everything: to answer \"can I fly a Drake\" you want the handful of relevant skills, not all 118.\n\nOne subtlety worth surfacing to the user: `active_level` can be lower than `level`. That means the account is on an Alpha (free) clone. The result also carries `subscription` (`alpha` or `omega`) from that same signal.\n\nReturns: total_sp, unallocated_sp, skills_known, at_level_5, subscription, skills[].",
-	}), sessionTool(eveCharacterSkills))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_character_skill_queue",
-		Title:       "Skill queue",
-		Description: "The training queue: what is training now, what follows, and when it runs dry.\n\nAn empty queue means the character is accruing nothing — always worth telling the user.\n\nAlso carries `subscription` (`alpha` or `omega`), inferred from skill caps. Alpha does not train while offline; Omega does.\n\nReturns: queued_skills, training_now, queue_empty_in, queue_ends, subscription, queue[].",
-	}), sessionTool(eveCharacterSkillQueue))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_character_clones",
-		Title:       "Clones and implants",
-		Description: "Jump clones with their locations and implants, plus the active clone's implants.\n\nUseful for \"where can I jump to\" and \"what implants would I lose if I died right now\".\n\nReturns: home_station, last_clone_jump, active_implants[], jump_clones[].",
-	}), sessionTool(eveCharacterClones))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_character_standings",
-		Title:       "Standings and loyalty points",
-		Description: "NPC faction and corporation standings, plus loyalty point balances.\n\nStandings run -10 to +10 and gate agent access, broker fees and whether a faction's navy shoots you.\n\nReturns: loyalty_points[], standings[] sorted best-first.",
-	}), sessionTool(eveCharacterStandings))
-}
-
-func eveCharacterSkills(ctx context.Context, a *session.Session, in characterSkillsIn) (any, error) {
+func eveCharacterSkills(ctx context.Context, a *actor, in CharacterSkillsIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
 	token, err := a.Character(ctx)
 	if err != nil {
-		return nil, wrap("eveCharacterSkills", err)
-	}
-	if err := a.RequireScope(token, "esi-skills.read_skills.v1", esiSkills); err != nil {
 		return nil, wrap("eveCharacterSkills", err)
 	}
 	cid := token.CharacterID
@@ -66,14 +37,28 @@ func eveCharacterSkills(ctx context.Context, a *session.Session, in characterSki
 	}
 	payload := j.Map(result.Data)
 	skills := j.Maps(payload[esiSkills])
-	var ids []int
-	for _, s := range skills {
-		ids = append(ids, j.Int(s["skill_id"]))
-	}
-	names, err := a.Resolver.Names(ctx, ids, nil)
+	names, err := a.Resolver.Names(ctx, skillIDsOf(skills), nil)
 	if err != nil {
 		return nil, wrap("eveCharacterSkills", err)
 	}
+	out := characterSkillsAnswer(in, skills, names)
+	out[fCharacter], out[fDataAge] = token.CharacterName, result.StaleNote()
+	out["total_sp"], out["unallocated_sp"] = payload["total_sp"], payload["unallocated_sp"]
+	applySkillSubscription(out, payload)
+
+	return out, nil
+}
+
+func skillIDsOf(entries []map[string]any) []int {
+	ids := make([]int, 0, len(entries))
+	for _, entry := range entries {
+		ids = append(ids, j.Int(entry["skill_id"]))
+	}
+
+	return ids
+}
+
+func characterSkillsAnswer(in CharacterSkillsIn, skills []map[string]any, names map[int]string) map[string]any {
 	view := filterCharacterSkills(skills, names, in.Search, boolDef(in.TrainedOnly, true))
 	sort.Slice(view.rows, func(i, k int) bool { return j.Str(view.rows[i][fSkill]) < j.Str(view.rows[k][fSkill]) })
 	paged := applyLimit(view.rows, limitOr(in.Limit, limitMedium), "Narrow with `search`, or raise `limit`.")
@@ -84,17 +69,14 @@ func eveCharacterSkills(ctx context.Context, a *session.Session, in characterSki
 		}
 	}
 	out := merge(map[string]any{
-		fCharacter: token.CharacterName, "total_sp": payload["total_sp"],
-		"unallocated_sp": payload["unallocated_sp"], "skills_known": len(skills),
-		"at_level_5": at5, "matching": len(view.rows), fDataAge: result.StaleNote(),
+		"skills_known": len(skills), "at_level_5": at5, "matching": len(view.rows),
 		esiSkills: project(paged.Rows, []string{fSkill, "level"}, concise(in.ResponseFormat)),
 	}, paged.fields)
-	applySkillSubscription(out, payload)
 	if view.capped > 0 {
 		out["alpha_clone_warning"] = fmt.Sprintf("%d skills have active_level below trained level — this account looks like it is on an Alpha clone, so trained levels are capped.", view.capped)
 	}
 
-	return out, nil
+	return out
 }
 
 type characterSkillsView struct {
@@ -111,8 +93,9 @@ func filterCharacterSkills(skills []map[string]any, names map[int]string, search
 		if name == "" {
 			name = fmt.Sprintf("#%d", j.Int(skill["skill_id"]))
 		}
-		level, active := skillLevels(skill)
-		if active < level {
+		levels := skillLevelsOf(skill)
+		level := levels.trained
+		if levels.active < level {
 			capped++
 		}
 		if !keepCharacterSkill(name, level, needle, trainedOnly) {
@@ -120,7 +103,7 @@ func filterCharacterSkills(skills []map[string]any, names map[int]string, search
 		}
 		rows = append(rows, map[string]any{
 			fSkill: name, "level": roman(level),
-			"skillpoints": skill["skillpoints_in_skill"], "active_level": roman(active),
+			"skillpoints": skill["skillpoints_in_skill"], "active_level": roman(levels.active),
 		})
 	}
 
@@ -138,12 +121,9 @@ func keepCharacterSkill(name string, level int, needle string, trainedOnly bool)
 	return true
 }
 
-func eveCharacterSkillQueue(ctx context.Context, a *session.Session, _ empty) (any, error) {
+func eveCharacterSkillQueue(ctx context.Context, a *actor, _ NoArgs) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
-		return nil, wrap("eveCharacterSkillQueue", err)
-	}
-	if err := a.RequireScope(token, "esi-skills.read_skillqueue.v1", "the skill queue"); err != nil {
 		return nil, wrap("eveCharacterSkillQueue", err)
 	}
 	cid := token.CharacterID
@@ -155,75 +135,81 @@ func eveCharacterSkillQueue(ctx context.Context, a *session.Session, _ empty) (a
 	out := map[string]any{
 		fCharacter: token.CharacterName, fDataAge: result.StaleNote(),
 	}
-	attachSkillSubscription(ctx, a, cid, a.HasScope(token, "esi-skills.read_skills.v1"), out)
+	attachSkillSubscription(ctx, a, cid, out)
 	if len(entries) == 0 {
 		out[fQueue] = []any{}
 		out["warning"] = "The skill queue is empty. This character is accruing no skill points at all until something is queued."
 
 		return out, nil
 	}
-	var ids []int
-	for _, e := range entries {
-		ids = append(ids, j.Int(e["skill_id"]))
-	}
-	names, err := a.Resolver.Names(ctx, ids, nil)
+	names, err := a.Resolver.Names(ctx, skillIDsOf(entries), nil)
 	if err != nil {
 		return nil, wrap("eveCharacterSkillQueue", err)
 	}
-	now := time.Now().UTC()
+
+	return merge(out, skillQueueAnswer(entries, names, time.Now().UTC())), nil
+}
+
+func skillQueueAnswer(entries []map[string]any, names map[int]string, now time.Time) map[string]any {
 	sort.Slice(entries, func(i, k int) bool { return j.Int(entries[i]["queue_position"]) < j.Int(entries[k]["queue_position"]) })
 	rows := formatSkillQueue(entries, names, now)
 	emptyIn := vUnknown
 	if last := parseTime(j.Str(rows[len(rows)-1]["finish_date"])); last != nil {
 		emptyIn = humanDelta(last.Sub(now))
 	}
-	out["queued_skills"] = len(rows)
-	out["training_now"] = strings.TrimSpace(j.Str(rows[0][fSkill]) + " " + j.Str(rows[0]["to_level"]))
-	out["queue_empty_in"] = emptyIn
-	out["queue_ends"] = rows[len(rows)-1]["finish_date"]
-	out[fQueue] = rows
 
-	return out, nil
+	return map[string]any{
+		"queued_skills":  len(rows),
+		"training_now":   strings.TrimSpace(j.Str(rows[0][fSkill]) + " " + j.Str(rows[0]["to_level"])),
+		"queue_empty_in": emptyIn,
+		"queue_ends":     rows[len(rows)-1]["finish_date"],
+		fQueue:           rows,
+	}
 }
 
-func skillLevels(skill map[string]any) (int, int) {
+type skillLevels struct {
+	trained int
+	active  int
+}
+
+func skillLevelsOf(skill map[string]any) skillLevels {
 	trained := j.Int(skill[esiTrainedLevel])
 	if skill[esiActiveLevel] == nil {
-		return trained, trained
+		return skillLevels{trained: trained, active: trained}
 	}
 
-	return trained, j.Int(skill[esiActiveLevel])
+	return skillLevels{trained: trained, active: j.Int(skill[esiActiveLevel])}
 }
 
-func skillSubscription(skills []map[string]any) (string, int, bool) {
+type subscription struct {
+	kind   string
+	capped int
+}
+
+func skillSubscription(skills []map[string]any) (subscription, bool) {
 	if len(skills) == 0 {
-		return "", 0, false
+		return subscription{}, false
 	}
 	capped := 0
 	for _, skill := range skills {
-		trained, active := skillLevels(skill)
-		if active < trained {
+		if levels := skillLevelsOf(skill); levels.active < levels.trained {
 			capped++
 		}
 	}
 	if capped > 0 {
-		return vAlpha, capped, true
+		return subscription{kind: vAlpha, capped: capped}, true
 	}
 
-	return vOmega, 0, true
+	return subscription{kind: vOmega, capped: 0}, true
 }
 
 func applySkillSubscription(out map[string]any, data any) {
-	kind, _, ok := skillSubscription(j.Maps(j.Map(data)[esiSkills]))
-	if ok {
-		out[fSubscription] = kind
+	if sub, ok := skillSubscription(j.Maps(j.Map(data)[esiSkills])); ok {
+		out[fSubscription] = sub.kind
 	}
 }
 
-func attachSkillSubscription(ctx context.Context, a *session.Session, cid int, granted bool, out map[string]any) {
-	if !granted {
-		return
-	}
+func attachSkillSubscription(ctx context.Context, a *actor, cid int, out map[string]any) {
 	result, err := a.ESI.Get(ctx, esiPath("characters", esiID(cid), esiSkills), &cid, nil, nil)
 	if err != nil {
 		return
@@ -253,15 +239,9 @@ func formatSkillQueue(entries []map[string]any, names map[int]string, now time.T
 	return rows
 }
 
-func eveCharacterClones(ctx context.Context, a *session.Session, _ empty) (any, error) {
+func eveCharacterClones(ctx context.Context, a *actor, _ NoArgs) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
-		return nil, wrap("eveCharacterClones", err)
-	}
-	if err := a.RequireScope(token, "esi-clones.read_clones.v1", "clones"); err != nil {
-		return nil, wrap("eveCharacterClones", err)
-	}
-	if err := a.RequireScope(token, "esi-clones.read_implants.v1", "the active clone's implants"); err != nil {
 		return nil, wrap("eveCharacterClones", err)
 	}
 	cid := token.CharacterID
@@ -340,19 +320,14 @@ func formatJumpClones(jump []map[string]any, names map[int]string) []map[string]
 	return jumps
 }
 
-func eveCharacterStandings(ctx context.Context, a *session.Session, in characterStandingsIn) (any, error) {
+func eveCharacterStandings(ctx context.Context, a *actor, in CharacterStandingsIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveCharacterStandings", err)
 	}
-	if err := a.RequireScope(token, "esi-characters.read_standings.v1", "standings"); err != nil {
-		return nil, wrap("eveCharacterStandings", err)
-	}
 	cid := token.CharacterID
 	standingsRes, standingsErr := a.ESI.Get(ctx, esiPath("characters", esiID(cid), "standings"), &cid, nil, nil)
-	lpScope := "esi-characters.read_loyalty.v1"
-	lpGranted := a.HasScope(token, lpScope)
-	lpRes, lpErr := fetchCharacterLP(ctx, a, cid, lpGranted)
+	lpRes, lpErr := fetchCharacterLP(ctx, a, cid)
 	lpData := j.Maps(lpRes.Data)
 	var standings []map[string]any
 	if standingsErr == nil {
@@ -369,9 +344,9 @@ func eveCharacterStandings(ctx context.Context, a *session.Session, in character
 	}, paged.fields)
 	fetched := standingsFetch{
 		standings: standingsRes, standingsErr: standingsErr,
-		lp: lpRes, lpErr: lpErr, lpGranted: lpGranted,
+		lp: lpRes, lpErr: lpErr,
 	}
-	applyStandingsNotes(standingsNotes{out: out, fetched: fetched, character: token.CharacterName, lpScope: lpScope})
+	applyStandingsNotes(out, fetched)
 	if age := standingsAge(fetched); age != "" {
 		out[fDataAge] = age
 	}
@@ -384,7 +359,6 @@ type standingsFetch struct {
 	standingsErr error
 	lp           esi.Result
 	lpErr        error
-	lpGranted    bool
 }
 
 func standingsAge(in standingsFetch) string {
@@ -392,7 +366,7 @@ func standingsAge(in standingsFetch) string {
 	if in.standingsErr == nil {
 		ages = append(ages, in.standings.AgeSeconds)
 	}
-	if in.lpGranted && in.lpErr == nil {
+	if in.lpErr == nil {
 		ages = append(ages, in.lp.AgeSeconds)
 	}
 	if len(ages) == 0 {
@@ -402,10 +376,7 @@ func standingsAge(in standingsFetch) string {
 	return staleNote(ages...)
 }
 
-func fetchCharacterLP(ctx context.Context, a *session.Session, cid int, granted bool) (esi.Result, error) {
-	if !granted {
-		return esi.Result{}, nil
-	}
+func fetchCharacterLP(ctx context.Context, a *actor, cid int) (esi.Result, error) {
 	lpRes, err := a.ESI.Get(ctx, esiPath("characters", esiID(cid), "loyalty", "points"), &cid, nil, nil)
 	if err != nil {
 		return esi.Result{}, wrap("fetchCharacterLP", err)
@@ -451,20 +422,11 @@ func formatLoyaltyPoints(lpData []map[string]any, names map[int]string) []map[st
 	return lpRows
 }
 
-type standingsNotes struct {
-	out       map[string]any
-	fetched   standingsFetch
-	character string
-	lpScope   string
-}
-
-func applyStandingsNotes(in standingsNotes) {
-	if in.fetched.standingsErr != nil {
-		in.out["standings_note"] = fmt.Sprintf("Standings could not be read: %v. The list above is empty because the call failed, not because there are none.", in.fetched.standingsErr)
+func applyStandingsNotes(out map[string]any, fetched standingsFetch) {
+	if fetched.standingsErr != nil {
+		out["standings_note"] = fmt.Sprintf("Standings could not be read: %v. The list above is empty because the call failed, not because there are none.", fetched.standingsErr)
 	}
-	if in.fetched.lpErr != nil {
-		in.out["loyalty_points_note"] = fmt.Sprintf("Loyalty points could not be read: %v.", in.fetched.lpErr)
-	} else if !in.fetched.lpGranted {
-		in.out["loyalty_points_note"] = fmt.Sprintf("%s was not authorized with '%s', so loyalty point balances are not available. Re-run the login for this character to include them.", in.character, in.lpScope)
+	if fetched.lpErr != nil {
+		out["loyalty_points_note"] = fmt.Sprintf("Loyalty points could not be read: %v.", fetched.lpErr)
 	}
 }

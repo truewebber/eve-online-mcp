@@ -16,7 +16,6 @@ func TestErrorBudgetTwentyThenRefuse(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		b := newErrorBudget()
-		before := ErrorBudgetRejections.Load()
 		for range errorBudgetCap {
 			b.charge()
 		}
@@ -33,9 +32,6 @@ func TestErrorBudgetTwentyThenRefuse(t *testing.T) {
 		}
 		if limited.RetrySec < 1 || !limited.RetryAt.After(time.Now()) {
 			t.Fatalf("retry %+v", limited)
-		}
-		if ErrorBudgetRejections.Load() < before+1 {
-			t.Fatalf("rejections %d", ErrorBudgetRejections.Load())
 		}
 	})
 }
@@ -99,14 +95,14 @@ func TestErrorBudgetIsolatesCharacters(t *testing.T) {
 	})
 }
 
-func TestErrorBudgetClientCharges4xxNot2xx(t *testing.T) {
-	t.Parallel()
-	var hits int
-	srv := httptest.NewServer(nhttp.HandlerFunc(func(w nhttp.ResponseWriter, _ *nhttp.Request) {
-		hits++
+func okOnceThenForbidden(t *testing.T, hits *int) nhttp.HandlerFunc {
+	t.Helper()
+
+	return func(w nhttp.ResponseWriter, _ *nhttp.Request) {
+		*hits++
 		w.Header().Set("X-Esi-Error-Limit-Remain", "100")
 		w.Header().Set("X-Esi-Error-Limit-Reset", "60")
-		if hits == 1 {
+		if *hits == 1 {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("Cache-Control", "max-age=3600")
 			if _, err := w.Write([]byte(`{"ok":true}`)); err != nil {
@@ -119,7 +115,13 @@ func TestErrorBudgetClientCharges4xxNot2xx(t *testing.T) {
 		if _, err := w.Write([]byte(`{"error":"no"}`)); err != nil {
 			t.Fatal(err)
 		}
-	}))
+	}
+}
+
+func TestErrorBudgetClientCharges4xxNot2xx(t *testing.T) {
+	t.Parallel()
+	var hits int
+	srv := httptest.NewServer(okOnceThenForbidden(t, &hits))
 	t.Cleanup(srv.Close)
 	c := mustClient(t, testOptions(srv.URL), srv.Client())
 	if _, err := c.Get(t.Context(), esi.Path("/ok"), nil, nil, nil); err != nil {
@@ -265,11 +267,10 @@ func TestGlobalFailFastStillWorks(t *testing.T) {
 	}
 }
 
-func TestAllowanceRejectionIncrements(t *testing.T) {
+func TestTheRequestPastTheAllowanceIsRefused(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		b := newUserBucket()
-		before := AllowanceRejections.Load()
 		for range int(UserBucketCapacity) {
 			if err := b.take(); err != nil {
 				t.Fatal(err)
@@ -277,9 +278,6 @@ func TestAllowanceRejectionIncrements(t *testing.T) {
 		}
 		if err := b.take(); !errors.As(err, new(esi.UserLimitedError)) {
 			t.Fatalf("got %v", err)
-		}
-		if AllowanceRejections.Load() < before+1 {
-			t.Fatalf("rejections %d", AllowanceRejections.Load())
 		}
 	})
 }

@@ -12,15 +12,11 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi/http/esitest"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
 	"github.com/truewebber/eve-online-mcp/internal/observe"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
 func TestServerStatusAgainstFixtures(t *testing.T) {
 	t.Parallel()
-	tr, err := esitest.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
+	tr := esitest.Recorded(t)
 	client, err := esihttp.New(esi.Options{
 		BaseURL:    esi.DefaultBaseURL,
 		CompatDate: esitest.CompatDate,
@@ -30,7 +26,7 @@ func TestServerStatusAgainstFixtures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := eveServerStatus(t.Context(), &session.Session{ESI: client}, empty{})
+	got, err := eveServerStatus(t.Context(), &actor{ESI: client}, NoArgs{})
 	if err != nil {
 		t.Fatal(err)
 	}

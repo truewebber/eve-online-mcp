@@ -6,20 +6,18 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-func eveCorpAssetsList(ctx context.Context, a *session.Session, in corpAssetsListIn) (any, error) {
+func eveCorpAssetsList(ctx context.Context, a *actor, in CorpAssetsListIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	corp, err := openCorp(ctx, a, fAssets, fAssets, "corporation assets")
+	corp, err := openCorp(ctx, a, fAssets, "corporation assets")
 	if err != nil {
 		return nil, err
 	}
-	result, err := a.ESI.GetAllPages(ctx, esiPath("corporations", esiID(corp.CorporationID), "assets"), &corp.Token.CharacterID, nil, pagesCorpAssets)
+	result, err := a.ESI.GetAllPages(ctx, esiPath("corporations", esiID(corp.CorporationID), "assets"), &corp.Character.CharacterID, nil, pagesCorpAssets)
 	if err != nil {
 		return nil, wrap("eveCorpAssetsList", err)
 	}
@@ -28,36 +26,17 @@ func eveCorpAssetsList(ctx context.Context, a *session.Session, in corpAssetsLis
 		return merge(who(corp), map[string]any{fLocations: []any{}, fNote: "The corporation hangar is empty (or this character cannot see it)."}), nil
 	}
 	divs := corpDivisions(ctx, a, corp)
-	roots := rootLocations(assets)
-	prices, err := a.Resolver.ReferencePrices(ctx)
+	valued, err := valueCorpAssets(ctx, a, corp, assets)
 	if err != nil {
 		return nil, wrap("eveCorpAssetsList", err)
 	}
-	typeNames, err := a.Resolver.Names(ctx, collectTypeIDs(assets), nil)
-	if err != nil {
-		return nil, wrap("eveCorpAssetsList", err)
-	}
-	placeNames, err := a.Resolver.Names(ctx, valuesOf(roots), &corp.Token.CharacterID)
-	if err != nil {
-		return nil, wrap("eveCorpAssetsList", err)
-	}
-	location, err := locationAsked(ctx, a, in.Location)
+	valued.in = in
+	valued.location, err = locationAsked(ctx, a, in.Location)
 	if err != nil {
 		return nil, err
 	}
-	buckets := corpAssetBuckets(assets, roots, prices)
-	rows := corpAssetLocationRows(corpLocIn{
-		buckets: buckets, placeNames: placeNames, typeNames: typeNames, prices: prices,
-		in: in, location: location,
-	})
-	sort.Slice(rows, func(i, k int) bool { return j.Float(rows[i]["value_isk"]) > j.Float(rows[k]["value_isk"]) })
-	paged := pageByOffset(rows, in.Offset, limitOr(in.Limit, limitShort), "Pass offset to continue, or filter with `location` / `min_value`.")
-	out := merge(who(corp), merge(map[string]any{
-		fTotalEstimatedValue: isk(corpAssetBucketTotal(buckets)), "total_locations": len(buckets),
-		"matching_locations": len(rows), fValuationBasis: valuationCCPAvg,
-		fDataAge:   result.StaleNote(),
-		fLocations: project(paged.Rows, []string{fLocation, fValue, fDistinctTypes, fUnits}, concise(in.ResponseFormat)),
-	}, paged.fields))
+	out := merge(who(corp), corpAssetsListAnswer(valued))
+	out[fDataAge] = result.StaleNote()
 	if result.Truncated {
 		out["totals_caveat"] = fmt.Sprintf("Stopped after 80 pages; totals cover the first %d stacks, not the whole hangar.", len(assets))
 	}
@@ -66,6 +45,38 @@ func eveCorpAssetsList(ctx context.Context, a *session.Session, in corpAssetsLis
 	}
 
 	return out, nil
+}
+
+func valueCorpAssets(ctx context.Context, a *actor, corp *corporation, assets []map[string]any) (corpLocIn, error) {
+	roots := rootLocations(assets)
+	prices, err := a.Resolver.ReferencePrices(ctx)
+	if err != nil {
+		return corpLocIn{}, wrap("valueCorpAssets", err)
+	}
+	typeNames, err := a.Resolver.Names(ctx, collectTypeIDs(assets), nil)
+	if err != nil {
+		return corpLocIn{}, wrap("valueCorpAssets", err)
+	}
+	placeNames, err := a.Resolver.Names(ctx, valuesOf(roots), &corp.Character.CharacterID)
+	if err != nil {
+		return corpLocIn{}, wrap("valueCorpAssets", err)
+	}
+
+	return corpLocIn{
+		buckets: corpAssetBuckets(assets, roots, prices), placeNames: placeNames, typeNames: typeNames, prices: prices,
+	}, nil
+}
+
+func corpAssetsListAnswer(valued corpLocIn) map[string]any {
+	rows := corpAssetLocationRows(valued)
+	sort.Slice(rows, func(i, k int) bool { return j.Float(rows[i]["value_isk"]) > j.Float(rows[k]["value_isk"]) })
+	paged := pageByOffset(rows, valued.in.Offset, limitOr(valued.in.Limit, limitShort), "Pass offset to continue, or filter with `location` / `min_value`.")
+
+	return merge(map[string]any{
+		fTotalEstimatedValue: isk(corpAssetBucketTotal(valued.buckets)), "total_locations": len(valued.buckets),
+		"matching_locations": len(rows), fValuationBasis: valuationCCPAvg,
+		fLocations: project(paged.Rows, []string{fLocation, fValue, fDistinctTypes, fUnits}, concise(valued.in.ResponseFormat)),
+	}, paged.fields)
 }
 
 func collectTypeIDs(items []map[string]any) []int {
@@ -77,6 +88,9 @@ func collectTypeIDs(items []map[string]any) []int {
 	return typeIDs
 }
 
+// ESI lists the office a corporation rents as an asset of its own; the hangars are the items inside it.
+const flagOfficeFolder = "OfficeFolder"
+
 type corpAssetBucket struct {
 	value float64
 	units int
@@ -87,7 +101,7 @@ func corpAssetBuckets(assets []map[string]any, roots map[int]int, prices map[int
 	buckets := map[int]*corpAssetBucket{}
 	for _, item := range assets {
 		root, ok := roots[j.Int(item["item_id"])]
-		if !ok {
+		if !ok || j.Str(item["location_flag"]) == flagOfficeFolder {
 			continue
 		}
 		qty := j.Int(item[fQuantity])
@@ -112,7 +126,7 @@ type corpLocIn struct {
 	buckets               map[int]*corpAssetBucket
 	placeNames, typeNames map[int]string
 	prices                map[int]map[string]float64
-	in                    corpAssetsListIn
+	in                    CorpAssetsListIn
 	location              askedLocation
 }
 
@@ -146,15 +160,15 @@ func corpAssetBucketTotal(buckets map[int]*corpAssetBucket) float64 {
 	return total
 }
 
-func eveCorpAssetsFind(ctx context.Context, a *session.Session, in corpAssetsFindIn) (any, error) {
+func eveCorpAssetsFind(ctx context.Context, a *actor, in CorpAssetsFindIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	corp, err := openCorp(ctx, a, fAssets, fAssets, "corporation assets")
+	corp, err := openCorp(ctx, a, fAssets, "corporation assets")
 	if err != nil {
 		return nil, err
 	}
-	result, err := a.ESI.GetAllPages(ctx, esiPath("corporations", esiID(corp.CorporationID), "assets"), &corp.Token.CharacterID, nil, pagesCorpAssets)
+	result, err := a.ESI.GetAllPages(ctx, esiPath("corporations", esiID(corp.CorporationID), "assets"), &corp.Character.CharacterID, nil, pagesCorpAssets)
 	if err != nil {
 		return nil, wrap("eveCorpAssetsFind", err)
 	}
@@ -167,32 +181,44 @@ func eveCorpAssetsFind(ctx context.Context, a *session.Session, in corpAssetsFin
 	if len(matches) == 0 {
 		return merge(who(corp), map[string]any{fQuery: in.Name, fMatches: []any{}, fNote: "Nothing matching in corporation assets. Check the spelling with eve_universe_search, or look in personal hangars with eve_assets_find."}), nil
 	}
-	divs := corpDivisions(ctx, a, corp)
-	roots := rootLocations(items)
-	placeNames, err := a.Resolver.Names(ctx, corpAssetFindPlaceIDs(matches, roots), &corp.Token.CharacterID)
-	if err != nil {
-		return nil, wrap("eveCorpAssetsFind", err)
-	}
-	prices, err := a.Resolver.ReferencePrices(ctx)
-	if err != nil {
-		return nil, wrap("eveCorpAssetsFind", err)
-	}
-	rows := corpAssetFindRows(corpFindIn{
-		matches: matches, byID: itemsByID(items), roots: roots,
-		typeNames: typeNames, placeNames: placeNames, prices: prices, hangars: divs[fHangar],
+	found, err := placeAndPriceCorpMatches(ctx, a, corp, corpFindIn{
+		matches: matches, byID: itemsByID(items), roots: rootLocations(items),
+		typeNames: typeNames, hangars: corpDivisions(ctx, a, corp)[fHangar],
 	})
-	sort.Slice(rows, func(i, k int) bool { return j.Int(rows[i][fQuantity]) > j.Int(rows[k][fQuantity]) })
-	paged := pageByOffset(rows, in.Offset, limitOr(in.Limit, limitMedium), "")
-	out := merge(who(corp), merge(map[string]any{
-		fQuery: in.Name, "total_units": sumIntField(rows, fQuantity), "total_stacks": len(rows),
-		fDataAge: result.StaleNote(),
-		fMatches: project(paged.Rows, []string{fItem, fQuantity, fLocation, fHangar, fEstimatedValue}, concise(in.ResponseFormat)),
-	}, paged.fields))
+	if err != nil {
+		return nil, wrap("eveCorpAssetsFind", err)
+	}
+	out := merge(who(corp), corpAssetsFindAnswer(in, corpAssetFindRows(found)))
+	out[fDataAge] = result.StaleNote()
 	if result.Truncated {
 		out["totals_caveat"] = fmt.Sprintf("Search covered the first %d stacks only (80-page cap).", len(items))
 	}
 
 	return out, nil
+}
+
+func placeAndPriceCorpMatches(ctx context.Context, a *actor, corp *corporation, found corpFindIn) (corpFindIn, error) {
+	var err error
+	found.placeNames, err = a.Resolver.Names(ctx, corpAssetFindPlaceIDs(found.matches, found.roots), &corp.Character.CharacterID)
+	if err != nil {
+		return corpFindIn{}, wrap("placeAndPriceCorpMatches", err)
+	}
+	found.prices, err = a.Resolver.ReferencePrices(ctx)
+	if err != nil {
+		return corpFindIn{}, wrap("placeAndPriceCorpMatches", err)
+	}
+
+	return found, nil
+}
+
+func corpAssetsFindAnswer(in CorpAssetsFindIn, rows []map[string]any) map[string]any {
+	sort.Slice(rows, func(i, k int) bool { return j.Int(rows[i][fQuantity]) > j.Int(rows[k][fQuantity]) })
+	paged := pageByOffset(rows, in.Offset, limitOr(in.Limit, limitMedium), "")
+
+	return merge(map[string]any{
+		fQuery: in.Name, "total_units": sumIntField(rows, fQuantity), "total_stacks": len(rows),
+		fMatches: project(paged.Rows, []string{fItem, fQuantity, fLocation, fHangar, fEstimatedValue}, concise(in.ResponseFormat)),
+	}, paged.fields)
 }
 
 func itemsByID(items []map[string]any) map[int]map[string]any {
@@ -245,7 +271,7 @@ func corpAssetFindRows(in corpFindIn) []map[string]any {
 		}
 		container := in.byID[j.Int(item["location_id"])]
 		var inside any
-		if container != nil {
+		if container != nil && j.Str(container["location_flag"]) != flagOfficeFolder {
 			inside = in.typeNames[j.Int(container[fTypeID])]
 		}
 		rows = append(rows, map[string]any{
@@ -269,15 +295,15 @@ func sumIntField(rows []map[string]any, key string) int {
 	return total
 }
 
-func eveCorpBlueprints(ctx context.Context, a *session.Session, in corpBlueprintsIn) (any, error) {
+func eveCorpBlueprints(ctx context.Context, a *actor, in CorpBlueprintsIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	corp, err := openCorp(ctx, a, fBlueprints, fBlueprints, "corporation blueprints")
+	corp, err := openCorp(ctx, a, fBlueprints, "corporation blueprints")
 	if err != nil {
 		return nil, err
 	}
-	result, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "blueprints"), &corp.Token.CharacterID, esiPageQuery(in.Page, nil), nil)
+	result, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "blueprints"), &corp.Character.CharacterID, esiPageQuery(in.Page, nil), nil)
 	if err != nil {
 		return nil, wrap("eveCorpBlueprints", err)
 	}
@@ -286,9 +312,9 @@ func eveCorpBlueprints(ctx context.Context, a *session.Session, in corpBlueprint
 		return merge(who(corp), merge(map[string]any{fBlueprints: []any{}, fNote: "The corporation holds no blueprints."}, pageByNumber(nil, in.Page, result.PageCount(), limitOr(in.Limit, limitLong)).fields)), nil
 	}
 	divs := corpDivisions(ctx, a, corp)
-	named, err := corpBlueprintNames(ctx, a, corp, bps)
+	named, err := typeAndPlaceNames(ctx, a, bps, corp.Character.CharacterID)
 	if err != nil {
-		return nil, err
+		return nil, wrap("eveCorpBlueprints", err)
 	}
 	listed := corpBlueprintRows(bps, named.types, named.places, divs[fHangar])
 	sort.Slice(listed.rows, func(i, k int) bool {
@@ -304,29 +330,6 @@ func eveCorpBlueprints(ctx context.Context, a *session.Session, in corpBlueprint
 		"originals": listed.originals, "copies": listed.copies, fDataAge: result.StaleNote(),
 		fBlueprints: project(paged.Rows, []string{fBlueprint, fKind, fMaterialEfficiency, fTimeEfficiency, fRunsLeft, fHangar}, concise(in.ResponseFormat)),
 	}, paged.fields)), nil
-}
-
-type corpNameMaps struct {
-	types, places map[int]string
-}
-
-func corpBlueprintNames(ctx context.Context, a *session.Session, corp *character.Corporation, bps []map[string]any) (corpNameMaps, error) {
-	typeIDs := make([]int, 0, len(bps))
-	placeIDs := make([]int, 0, len(bps))
-	for _, b := range bps {
-		typeIDs = append(typeIDs, j.Int(b[fTypeID]))
-		placeIDs = append(placeIDs, j.Int(b["location_id"]))
-	}
-	typeNames, err := a.Resolver.Names(ctx, typeIDs, nil)
-	if err != nil {
-		return corpNameMaps{}, wrap("corpBlueprintNames", err)
-	}
-	placeNames, err := a.Resolver.Names(ctx, placeIDs, &corp.Token.CharacterID)
-	if err != nil {
-		return corpNameMaps{}, wrap("corpBlueprintNames", err)
-	}
-
-	return corpNameMaps{typeNames, placeNames}, nil
 }
 
 type corpBlueprintList struct {

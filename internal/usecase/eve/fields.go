@@ -27,7 +27,6 @@ const (
 	fFromEvent           = "from_event"
 	fDistinctTypes       = "distinct_types"
 	fDivision            = "division"
-	fError               = "error"
 	fEstimatedValue      = "estimated_value"
 	fExpires             = "expires"
 	fFittingID           = "fitting_id"

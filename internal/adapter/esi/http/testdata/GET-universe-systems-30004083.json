@@ -1,0 +1,142 @@
+{
+  "method": "GET",
+  "path": "/universe/systems/30004083",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 02:53:49 GMT",
+    "Etag": "W/\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Mon, 28 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Sun, 27 Dec 2026 11:03:23 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "11",
+    "X-Esi-Request-Id": "3f3d79ec-d3ca-4426-88fb-8f153f1a2964"
+  },
+  "body": {
+    "constellation_id": 20000596,
+    "name": "Gensela",
+    "planets": [
+      {
+        "planet_id": 40258603
+      },
+      {
+        "planet_id": 40258604
+      },
+      {
+        "planet_id": 40258605
+      },
+      {
+        "planet_id": 40258606
+      },
+      {
+        "moons": [
+          40258608
+        ],
+        "planet_id": 40258607
+      },
+      {
+        "moons": [
+          40258610
+        ],
+        "planet_id": 40258609
+      },
+      {
+        "moons": [
+          40258612,
+          40258613,
+          40258614,
+          40258615
+        ],
+        "planet_id": 40258611
+      },
+      {
+        "moons": [
+          40258617,
+          40258618,
+          40258619,
+          40258620,
+          40258621,
+          40258622,
+          40258623,
+          40258624,
+          40258625,
+          40258626,
+          40258627,
+          40258628
+        ],
+        "planet_id": 40258616
+      },
+      {
+        "asteroid_belts": [
+          40258630
+        ],
+        "moons": [
+          40258631,
+          40258632,
+          40258633,
+          40258634
+        ],
+        "planet_id": 40258629
+      },
+      {
+        "asteroid_belts": [
+          40258637,
+          40258643,
+          40258645
+        ],
+        "moons": [
+          40258636,
+          40258638,
+          40258639,
+          40258640,
+          40258641,
+          40258642,
+          40258644,
+          40258646
+        ],
+        "planet_id": 40258635
+      },
+      {
+        "asteroid_belts": [
+          40258648
+        ],
+        "moons": [
+          40258649,
+          40258650
+        ],
+        "planet_id": 40258647
+      }
+    ],
+    "position": {
+      "x": -211654253311516000.0,
+      "y": 42412518559287080.0,
+      "z": -29180619881384964.0
+    },
+    "security_class": "B1",
+    "security_status": 0.693878173828125,
+    "star_id": 40258602,
+    "stargates": [
+      50002345,
+      50002346,
+      50002347,
+      50002348
+    ],
+    "stations": [
+      60005098,
+      60006247,
+      60006253,
+      60008512
+    ],
+    "system_id": 30004083
+  }
+}

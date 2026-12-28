@@ -56,6 +56,21 @@ func (mr *MockAuthcodeRepositoryMockRecorder) Get(ctx, value any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockAuthcodeRepository)(nil).Get), ctx, value)
 }
 
+// HasUnexpired mocks base method.
+func (m *MockAuthcodeRepository) HasUnexpired(ctx context.Context, characterID int64) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasUnexpired", ctx, characterID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasUnexpired indicates an expected call of HasUnexpired.
+func (mr *MockAuthcodeRepositoryMockRecorder) HasUnexpired(ctx, characterID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasUnexpired", reflect.TypeOf((*MockAuthcodeRepository)(nil).HasUnexpired), ctx, characterID)
+}
+
 // Put mocks base method.
 func (m *MockAuthcodeRepository) Put(ctx context.Context, c authcode.Code) error {
 	m.ctrl.T.Helper()

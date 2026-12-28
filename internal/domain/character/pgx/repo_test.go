@@ -8,10 +8,9 @@ import (
 
 	"go.uber.org/mock/gomock"
 
-	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
-
 	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
+	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
 )
 
 func openRepo(t *testing.T) *Repo {
@@ -19,7 +18,7 @@ func openRepo(t *testing.T) *Repo {
 	logger := mocks.QuietLogger(gomock.NewController(t))
 	db := pgtest.Open(t, logger)
 
-	return New(db.Pool())
+	return pgtest.Repo(t, New, db.Pool())
 }
 
 func TestUpsertAndOwnerHash(t *testing.T) {
@@ -113,5 +112,12 @@ func TestDeleteSoft(t *testing.T) {
 	got, err = repo.Get(ctx, 7)
 	if err != nil || !got.Live() {
 		t.Fatalf("want revived, got %+v %v", got, err)
+	}
+}
+
+func TestNewRefusesNoPool(t *testing.T) {
+	t.Parallel()
+	if repo, err := New(nil); !errors.Is(err, errPoolRequired) || repo != nil {
+		t.Fatalf("repo %v err %v", repo, err)
 	}
 }

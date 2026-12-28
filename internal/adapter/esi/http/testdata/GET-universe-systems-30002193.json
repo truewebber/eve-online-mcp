@@ -1,0 +1,137 @@
+{
+  "method": "GET",
+  "path": "/universe/systems/30002193",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 02:53:49 GMT",
+    "Etag": "W/\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Mon, 28 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Sun, 27 Dec 2026 11:03:23 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "11",
+    "X-Esi-Request-Id": "c784b9b1-2ac1-42df-a61b-aeafa5125b36"
+  },
+  "body": {
+    "constellation_id": 20000322,
+    "name": "Kehour",
+    "planets": [
+      {
+        "moons": [
+          40139772
+        ],
+        "planet_id": 40139771
+      },
+      {
+        "planet_id": 40139773
+      },
+      {
+        "moons": [
+          40139775,
+          40139776
+        ],
+        "planet_id": 40139774
+      },
+      {
+        "moons": [
+          40139778
+        ],
+        "planet_id": 40139777
+      },
+      {
+        "asteroid_belts": [
+          40139780
+        ],
+        "moons": [
+          40139781,
+          40139782
+        ],
+        "planet_id": 40139779
+      },
+      {
+        "asteroid_belts": [
+          40139784,
+          40139800,
+          40139801,
+          40139803,
+          40139805,
+          40139808,
+          40139809,
+          40139810,
+          40139811
+        ],
+        "moons": [
+          40139785,
+          40139786,
+          40139787,
+          40139788,
+          40139789,
+          40139790,
+          40139791,
+          40139792,
+          40139793,
+          40139794,
+          40139795,
+          40139796,
+          40139797,
+          40139798,
+          40139799,
+          40139802,
+          40139804,
+          40139806,
+          40139807,
+          40139812
+        ],
+        "planet_id": 40139783
+      },
+      {
+        "asteroid_belts": [
+          40139814
+        ],
+        "moons": [
+          40139815,
+          40139816
+        ],
+        "planet_id": 40139813
+      },
+      {
+        "asteroid_belts": [
+          40139818
+        ],
+        "moons": [
+          40139819,
+          40139820
+        ],
+        "planet_id": 40139817
+      }
+    ],
+    "position": {
+      "x": -210830847622252740.0,
+      "y": 29487251886217400.0,
+      "z": -51319117855764450.0
+    },
+    "security_class": "B",
+    "security_status": 0.9164770841598511,
+    "star_id": 40139770,
+    "stargates": [
+      50004332,
+      50013901,
+      50013906
+    ],
+    "stations": [
+      60005872,
+      60008497
+    ],
+    "system_id": 30002193
+  }
+}

@@ -8,7 +8,6 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi/http/esitest"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
 const (
@@ -61,7 +60,7 @@ func TestAssetsListFiltersByAHubStationOrByAPartOfTheName(t *testing.T) {
 	for _, c := range locationFilters() {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := eveAssetsList(t.Context(), fixtureSession(t), assetsListIn{Location: c.location})
+			got, err := eveAssetsList(t.Context(), fixtureSession(t), AssetsListIn{Location: c.location})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -74,7 +73,7 @@ func TestAssetsListFiltersByAHubStationOrByAPartOfTheName(t *testing.T) {
 
 // Corporation assets need a director's token, so they cannot be recorded. The corporation
 // rents offices at Jita 4-4, next door and at the Amarr hub, with Tritanium in each.
-func corporationSession(t *testing.T) *session.Session {
+func corporationSession(t *testing.T) *actor {
 	t.Helper()
 	office := func(itemID, stationID int) []map[string]any {
 		return []map[string]any{
@@ -83,9 +82,10 @@ func corporationSession(t *testing.T) *session.Session {
 		}
 	}
 	answers := map[string]any{
-		"/characters/2112000001":       map[string]any{fName: fixturePilotName, "corporation_id": corpOfPlayers},
-		"/corporations/98000001":       map[string]any{fName: "Fixture Industries", "ticker": "FIXI", "ceo_id": esitest.FixtureCharacterID, "member_count": 3},
-		"/characters/2112000001/roles": map[string]any{"roles": []string{roleDirector}},
+		"/characters/2112000001":           map[string]any{fName: fixturePilotName, "corporation_id": corpOfPlayers},
+		"/corporations/98000001":           map[string]any{fName: "Fixture Industries", "ticker": "FIXI", "ceo_id": esitest.FixtureCharacterID, "member_count": 3},
+		"/characters/2112000001/roles":     map[string]any{"roles": []string{roleDirector}},
+		"/corporations/98000001/divisions": map[string]any{},
 		"/corporations/98000001/assets": slices.Concat(
 			office(corpOfficeItem, esitest.JitaStation),
 			office(corpOfficeAmarr, esitest.AmarrStation),
@@ -115,7 +115,7 @@ func TestCorpAssetsListFiltersByAHubStationOrByAPartOfTheName(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := eveCorpAssetsList(t.Context(), corporationSession(t), corpAssetsListIn{Location: c.location})
+			got, err := eveCorpAssetsList(t.Context(), corporationSession(t), CorpAssetsListIn{Location: c.location})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -129,7 +129,7 @@ func TestCorpAssetsListFiltersByAHubStationOrByAPartOfTheName(t *testing.T) {
 // The character search needs a token, so it cannot be recorded. ESI matches on prefix:
 // nothing is named "Jita 4-4", and "Jita " is the first prefix that finds stations of the system.
 // One of them has a shorter name than Jita 4-4, so the usual order would put it first.
-func searchSession(t *testing.T) *session.Session {
+func searchSession(t *testing.T) *actor {
 	t.Helper()
 
 	return sessionOver(t, &esitest.Scripted{
@@ -162,54 +162,55 @@ func searchSession(t *testing.T) *session.Session {
 
 type hubSearch struct {
 	name       string
-	in         universeSearchIn
+	in         UniverseSearchIn
 	stations   []int
 	total      int
 	noStations bool
-	// The query is not a hub's name: the result says nothing about a trade hub.
-	notAHub bool
+	notAHub    bool
 }
 
-func TestSearchListsTheHubStationFirstAmongStations(t *testing.T) {
-	t.Parallel()
-	strict := true
-	for _, c := range []hubSearch{
+func hubSearches() []hubSearch {
+	return []hubSearch{
 		{
 			name:     "ESI found the hub among others on a shorter prefix: it leads and is not listed twice",
-			in:       universeSearchIn{Query: shortJita44},
+			in:       UniverseSearchIn{Query: shortJita44},
 			stations: []int{esitest.JitaStation, esitest.JitaParagonStation, esitest.JitaMoon5Station}, total: 3,
 		},
 		{
 			name:     carelessly,
-			in:       universeSearchIn{Query: " jita 4-4 "},
+			in:       UniverseSearchIn{Query: " jita 4-4 "},
 			stations: []int{esitest.JitaStation, esitest.JitaParagonStation, esitest.JitaMoon5Station}, total: 3,
 		},
 		{
 			name:     "one row asked: the hub is that row, and the total still counts the rest",
-			in:       universeSearchIn{Query: shortJita44, Limit: 1},
+			in:       UniverseSearchIn{Query: shortJita44, Limit: 1},
 			stations: []int{esitest.JitaStation}, total: 3,
 		},
 		{
 			name:     "strict: ESI knows nothing by that name, the hub is the only station",
-			in:       universeSearchIn{Query: shortJita44, Strict: &strict},
+			in:       UniverseSearchIn{Query: shortJita44, Strict: new(true)},
 			stations: []int{esitest.JitaStation}, total: 1,
 		},
 		{
 			name:     "ESI found no station at all",
-			in:       universeSearchIn{Query: shortAmarr8},
+			in:       UniverseSearchIn{Query: shortAmarr8},
 			stations: []int{esitest.AmarrStation}, total: 1,
 		},
 		{
 			name: "stations were not asked for",
-			in:   universeSearchIn{Query: shortJita44, Categories: "solar_system,character"}, noStations: true,
+			in:   UniverseSearchIn{Query: shortJita44, Categories: "solar_system,character"}, noStations: true,
 		},
 		{
-			// Shorter names lead: that is how every category is ordered.
 			name:     "a system name is not a hub: the usual order stands",
-			in:       universeSearchIn{Query: "Jita"},
+			in:       UniverseSearchIn{Query: "Jita"},
 			stations: []int{esitest.JitaParagonStation, esitest.JitaStation, esitest.JitaMoon5Station}, total: 3, notAHub: true,
 		},
-	} {
+	}
+}
+
+func TestSearchListsTheHubStationFirstAmongStations(t *testing.T) {
+	t.Parallel()
+	for _, c := range hubSearches() {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			got, err := eveUniverseSearch(t.Context(), searchSession(t), c.in)

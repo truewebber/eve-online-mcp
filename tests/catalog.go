@@ -96,7 +96,6 @@ type toolSpec struct {
 	Params      map[string]paramSpec
 }
 
-// toolHints is the Annotations part of a tool's Title line; a tool entry without that line has none.
 type toolHints struct {
 	ReadOnly    bool
 	Destructive bool
@@ -160,42 +159,53 @@ func parseTOOLS(text string) (catalog, error) {
 		Paging: map[string]pageClass{},
 	}
 	lines := splitLines(text)
-	i := 0
-	for i < len(lines) {
-		line := lines[i]
-		switch {
-		case isPipeTable(line) && tableKind(line) == "shared":
-			shared := parseSharedTable(lines, i)
-			maps.Copy(out.Shared, shared.Val)
-			i = shared.Next
-		case strings.HasPrefix(line, serverInstructions):
-			block, err := parseInstructionFence(lines, i+1)
-			if err != nil {
-				return catalog{}, err
-			}
-			out.Instructions = block.Val
-			i = block.Next
-		case strings.HasPrefix(line, "### Pagination by tool"):
-			paging := parsePagingTable(lines, i+1)
-			out.Paging = paging.Val
-			i = paging.Next
-		case reBareEveHeading.MatchString(line) && !reToolHeading.MatchString(line):
-			return catalog{}, fmt.Errorf("%w: %s", errBadHeading, line)
-		case reToolHeading.MatchString(line):
-			scanned, err := parseDocTool(lines, i, out.Shared)
-			if err != nil {
-				return catalog{}, err
-			}
-			out.Tools[scanned.Val.Name] = scanned.Val
-			i = scanned.Next
-		case strings.HasPrefix(line, notInCatalog):
-			return out, nil
-		default:
-			i++
+	for i := 0; i < len(lines); {
+		next, err := out.readBlock(lines, i)
+		if err != nil {
+			return catalog{}, err
 		}
+		i = next
 	}
 
 	return out, nil
+}
+
+func (c *catalog) readBlock(lines []string, i int) (int, error) {
+	line := lines[i]
+	switch {
+	case isPipeTable(line) && tableKind(line) == "shared":
+		shared := parseSharedTable(lines, i)
+		maps.Copy(c.Shared, shared.Val)
+
+		return shared.Next, nil
+	case strings.HasPrefix(line, serverInstructions):
+		block, err := parseInstructionFence(lines, i+1)
+		if err != nil {
+			return 0, err
+		}
+		c.Instructions = block.Val
+
+		return block.Next, nil
+	case strings.HasPrefix(line, "### Pagination by tool"):
+		paging := parsePagingTable(lines, i+1)
+		c.Paging = paging.Val
+
+		return paging.Next, nil
+	case reBareEveHeading.MatchString(line) && !reToolHeading.MatchString(line):
+		return 0, fmt.Errorf("%w: %s", errBadHeading, line)
+	case reToolHeading.MatchString(line):
+		scanned, err := parseDocTool(lines, i, c.Shared)
+		if err != nil {
+			return 0, err
+		}
+		c.Tools[scanned.Val.Name] = scanned.Val
+
+		return scanned.Next, nil
+	case strings.HasPrefix(line, notInCatalog):
+		return len(lines), nil
+	default:
+		return i + 1, nil
+	}
 }
 
 func parseESI(text string) (esiDoc, error) {
@@ -412,18 +422,16 @@ func diffParam(in paramCmp) []finding {
 	if !sameBound(in.want.Bounds, gotBound) {
 		out = append(out, finding{Tool: in.tool, Field: in.name + "." + fieldBounds, Doc: formatBound(in.want.Bounds), Got: formatBound(gotBound)})
 	}
-	if len(in.want.Fields) == 0 {
-		return out
-	}
+
+	return append(out, diffNestedFields(in)...)
+}
+
+func diffNestedFields(in paramCmp) []finding {
 	items := jMap(in.prop[fieldItems])
 	nested := jMap(items[fieldProperties])
 	nestedReq := requiredSet(items["required"])
-	var fields []string
-	for f := range in.want.Fields {
-		fields = append(fields, f)
-	}
-	slices.Sort(fields)
-	for _, f := range fields {
+	out := make([]finding, 0, len(in.want.Fields))
+	for _, f := range slices.Sorted(maps.Keys(in.want.Fields)) {
 		out = append(out, diffParam(paramCmp{tool: in.tool, name: in.name + "." + f, want: in.want.Fields[f], prop: jMap(nested[f]), required: nestedReq[f]})...)
 	}
 
@@ -699,13 +707,8 @@ func parseRequired(raw string) (bool, error) {
 	}
 }
 
-func parseBound(raw string) (bound, error) {
-	s := strings.TrimSpace(raw)
-	out := bound{Raw: s}
-	if s == "" || s == "—" || s == "-" || s == "–" {
-		return out, nil
-	}
-	norm := strings.Map(func(r rune) rune {
+func plainBound(s string) string {
+	return strings.Map(func(r rune) rune {
 		switch r {
 		case '−', '–', '—':
 			return '-'
@@ -717,6 +720,15 @@ func parseBound(raw string) (bound, error) {
 			return r
 		}
 	}, s)
+}
+
+func parseBound(raw string) (bound, error) {
+	s := strings.TrimSpace(raw)
+	out := bound{Raw: s}
+	if s == "" || s == "—" || s == "-" || s == "–" {
+		return out, nil
+	}
+	norm := plainBound(s)
 	if strings.HasPrefix(norm, ">=") || strings.HasPrefix(norm, ">") {
 		n := strings.TrimPrefix(strings.TrimPrefix(norm, ">="), ">")
 		v, err := strconv.ParseFloat(n, 64)

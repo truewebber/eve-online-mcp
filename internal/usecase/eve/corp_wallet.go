@@ -2,15 +2,12 @@ package eve
 
 import (
 	"context"
-	"fmt"
 
-	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-func eveCorpWallet(ctx context.Context, a *session.Session, in corpWalletIn) (any, error) {
-	corp, err := openCorp(ctx, a, fWallets, fWallets, "corporation wallets")
+func eveCorpWallet(ctx context.Context, a *actor, in CorpWalletIn) (any, error) {
+	corp, err := openCorp(ctx, a, fWallets, "corporation wallets")
 	if err != nil {
 		return nil, err
 	}
@@ -53,8 +50,8 @@ func corpWalletRows(data any, names map[int]string) walletBalanceRows {
 	return walletBalanceRows{rows, total}
 }
 
-func corpWalletBalances(ctx context.Context, a *session.Session, corp *character.Corporation, divs map[string]map[int]string) (any, error) {
-	wallets, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "wallets"), &corp.Token.CharacterID, nil, nil)
+func corpWalletBalances(ctx context.Context, a *actor, corp *corporation, divs map[string]map[int]string) (any, error) {
+	wallets, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "wallets"), &corp.Character.CharacterID, nil, nil)
 	if err != nil {
 		return nil, wrap("corpWalletBalances", err)
 	}
@@ -67,14 +64,14 @@ func corpWalletBalances(ctx context.Context, a *session.Session, corp *character
 }
 
 type corpWalletMove struct {
-	corp *character.Corporation
-	in   corpWalletIn
+	corp *corporation
+	in   CorpWalletIn
 	kind string
 	div  int
 	divs map[string]map[int]string
 }
 
-func corpWalletMovements(ctx context.Context, a *session.Session, move corpWalletMove) (any, error) {
+func corpWalletMovements(ctx context.Context, a *actor, move corpWalletMove) (any, error) {
 	out := merge(who(move.corp), map[string]any{
 		fDivision: move.div, "division_name": walletLabel(move.div, move.divs[fWallet]),
 		fPeriod: "last ~30 days (ESI retention limit)",
@@ -89,7 +86,7 @@ func corpWalletMovements(ctx context.Context, a *session.Session, move corpWalle
 	if move.kind == fTransactions || move.kind == vBoth {
 		sec, err := transactionSection(ctx, a, txQuery{
 			path: esiPath("corporations", esiID(move.corp.CorporationID), "wallets", esiID(move.div), "transactions"),
-			cid:  move.corp.Token.CharacterID, offset: move.in.Offset,
+			cid:  move.corp.Character.CharacterID, offset: move.in.Offset,
 			limit: limitOr(move.in.Limit, limitDefault), conciseMode: concise(move.in.ResponseFormat),
 		})
 		if err != nil {
@@ -113,8 +110,8 @@ func corpWalletMovements(ctx context.Context, a *session.Session, move corpWalle
 	return out, nil
 }
 
-func corpWalletJournal(ctx context.Context, a *session.Session, corp *character.Corporation, div int, in corpWalletIn) (map[string]any, error) {
-	res, err := a.ESI.GetAllPages(ctx, esiPath("corporations", esiID(corp.CorporationID), "wallets", esiID(div), "journal"), &corp.Token.CharacterID, nil, pagesShort)
+func corpWalletJournal(ctx context.Context, a *actor, corp *corporation, div int, in CorpWalletIn) (map[string]any, error) {
+	res, err := a.ESI.GetAllPages(ctx, esiPath("corporations", esiID(corp.CorporationID), "wallets", esiID(div), "journal"), &corp.Character.CharacterID, nil, pagesShort)
 	if err != nil {
 		return nil, wrap("corpWalletJournal", err)
 	}
@@ -122,6 +119,6 @@ func corpWalletJournal(ctx context.Context, a *session.Session, corp *character.
 	return summarizeJournal(journalSummary{
 		data: res.Data, stale: res.StaleNote(), truncated: res.Truncated, pageCap: pagesShort,
 		refType: in.RefType, offset: in.Offset, limit: limitOr(in.Limit, limitDefault),
-		conciseMode: concise(in.ResponseFormat), divisionNote: fmt.Sprintf("division %d", div),
+		conciseMode: concise(in.ResponseFormat),
 	})
 }

@@ -1,0 +1,448 @@
+{
+  "method": "GET",
+  "path": "/universe/types/24698",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 02:53:48 GMT",
+    "Etag": "W/\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Mon, 28 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Sun, 27 Dec 2026 11:03:23 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "12",
+    "X-Esi-Request-Id": "6354b80e-1994-423c-9538-caf8dff81caa"
+  },
+  "body": {
+    "capacity": 450.0,
+    "description": "Of the meticulous craftsmanship the Caldari are renowned for, the Drake was born. It was found beneath such a ship to rely on anything other than the time-honored combat tradition of missile fire, while the inclusion of sufficient CPU capabilities for decent electronic warfare goes without saying.",
+    "dogma_attributes": [
+      {
+        "attribute_id": 3,
+        "value": 0.0
+      },
+      {
+        "attribute_id": 4,
+        "value": 13500000.0
+      },
+      {
+        "attribute_id": 9,
+        "value": 3750.0
+      },
+      {
+        "attribute_id": 1547,
+        "value": 2.0
+      },
+      {
+        "attribute_id": 12,
+        "value": 4.0
+      },
+      {
+        "attribute_id": 13,
+        "value": 6.0
+      },
+      {
+        "attribute_id": 14,
+        "value": 7.0
+      },
+      {
+        "attribute_id": 15,
+        "value": 0.0
+      },
+      {
+        "attribute_id": 18,
+        "value": 0.0
+      },
+      {
+        "attribute_id": 19,
+        "value": 1.0
+      },
+      {
+        "attribute_id": 21,
+        "value": 0.0
+      },
+      {
+        "attribute_id": 37,
+        "value": 150.0
+      },
+      {
+        "attribute_id": 38,
+        "value": 450.0
+      },
+      {
+        "attribute_id": 552,
+        "value": 295.0
+      },
+      {
+        "attribute_id": 48,
+        "value": 500.0
+      },
+      {
+        "attribute_id": 49,
+        "value": 0.0
+      },
+      {
+        "attribute_id": 564,
+        "value": 195.0
+      },
+      {
+        "attribute_id": 55,
+        "value": 625000.0
+      },
+      {
+        "attribute_id": 2112,
+        "value": 1.0
+      },
+      {
+        "attribute_id": 2113,
+        "value": 1.0
+      },
+      {
+        "attribute_id": 11,
+        "value": 830.0
+      },
+      {
+        "attribute_id": 70,
+        "value": 0.65
+      },
+      {
+        "attribute_id": 524,
+        "value": 0.75
+      },
+      {
+        "attribute_id": 76,
+        "value": 65000.0
+      },
+      {
+        "attribute_id": 525,
+        "value": 1.0
+      },
+      {
+        "attribute_id": 2574,
+        "value": 50.0
+      },
+      {
+        "attribute_id": 600,
+        "value": 3.5
+      },
+      {
+        "attribute_id": 101,
+        "value": 6.0
+      },
+      {
+        "attribute_id": 102,
+        "value": 0.0
+      },
+      {
+        "attribute_id": 1132,
+        "value": 400.0
+      },
+      {
+        "attribute_id": 109,
+        "value": 0.67
+      },
+      {
+        "attribute_id": 110,
+        "value": 0.67
+      },
+      {
+        "attribute_id": 111,
+        "value": 0.67
+      },
+      {
+        "attribute_id": 1137,
+        "value": 3.0
+      },
+      {
+        "attribute_id": 1555,
+        "value": 200.0
+      },
+      {
+        "attribute_id": 633,
+        "value": 0.0
+      },
+      {
+        "attribute_id": 124,
+        "value": 16777215.0
+      },
+      {
+        "attribute_id": 129,
+        "value": 450.0
+      },
+      {
+        "attribute_id": 1154,
+        "value": 3.0
+      },
+      {
+        "attribute_id": 136,
+        "value": 1.0
+      },
+      {
+        "attribute_id": 661,
+        "value": 2000.0
+      },
+      {
+        "attribute_id": 662,
+        "value": 0.25
+      },
+      {
+        "attribute_id": 153,
+        "value": 8.13e-7
+      },
+      {
+        "attribute_id": 1178,
+        "value": 100.0
+      },
+      {
+        "attribute_id": 1179,
+        "value": 0.01
+      },
+      {
+        "attribute_id": 161,
+        "value": 252000.0
+      },
+      {
+        "attribute_id": 162,
+        "value": 263.0
+      },
+      {
+        "attribute_id": 5796,
+        "value": 2147483647000.0
+      },
+      {
+        "attribute_id": 113,
+        "value": 0.67
+      },
+      {
+        "attribute_id": 1196,
+        "value": 0.01
+      },
+      {
+        "attribute_id": 1198,
+        "value": 0.01
+      },
+      {
+        "attribute_id": 1199,
+        "value": 100.0
+      },
+      {
+        "attribute_id": 1200,
+        "value": 100.0
+      },
+      {
+        "attribute_id": 182,
+        "value": 33096.0
+      },
+      {
+        "attribute_id": 188,
+        "value": 0.0
+      },
+      {
+        "attribute_id": 192,
+        "value": 8.0
+      },
+      {
+        "attribute_id": 1224,
+        "value": 0.65
+      },
+      {
+        "attribute_id": 208,
+        "value": 0.0
+      },
+      {
+        "attribute_id": 209,
+        "value": 0.0
+      },
+      {
+        "attribute_id": 210,
+        "value": 0.0
+      },
+      {
+        "attribute_id": 211,
+        "value": 19.0
+      },
+      {
+        "attribute_id": 217,
+        "value": 395.0
+      },
+      {
+        "attribute_id": 6364,
+        "value": 14500.0
+      },
+      {
+        "attribute_id": 743,
+        "value": 10.0
+      },
+      {
+        "attribute_id": 1768,
+        "value": 11324.0
+      },
+      {
+        "attribute_id": 745,
+        "value": -4.0
+      },
+      {
+        "attribute_id": 1259,
+        "value": 0.79
+      },
+      {
+        "attribute_id": 1261,
+        "value": 0.76
+      },
+      {
+        "attribute_id": 1262,
+        "value": 0.63
+      },
+      {
+        "attribute_id": 246,
+        "value": 395.0
+      },
+      {
+        "attribute_id": 1271,
+        "value": 25.0
+      },
+      {
+        "attribute_id": 1281,
+        "value": 1.0
+      },
+      {
+        "attribute_id": 263,
+        "value": 5500.0
+      },
+      {
+        "attribute_id": 264,
+        "value": 0.0
+      },
+      {
+        "attribute_id": 265,
+        "value": 3250.0
+      },
+      {
+        "attribute_id": 267,
+        "value": 0.5
+      },
+      {
+        "attribute_id": 268,
+        "value": 0.9
+      },
+      {
+        "attribute_id": 269,
+        "value": 0.75
+      },
+      {
+        "attribute_id": 270,
+        "value": 0.55
+      },
+      {
+        "attribute_id": 271,
+        "value": 1.0
+      },
+      {
+        "attribute_id": 272,
+        "value": 0.5
+      },
+      {
+        "attribute_id": 273,
+        "value": 0.6
+      },
+      {
+        "attribute_id": 274,
+        "value": 0.8
+      },
+      {
+        "attribute_id": 277,
+        "value": 1.0
+      },
+      {
+        "attribute_id": 283,
+        "value": 25.0
+      },
+      {
+        "attribute_id": 2115,
+        "value": 1.0
+      },
+      {
+        "attribute_id": 422,
+        "value": 1.0
+      },
+      {
+        "attribute_id": 79,
+        "value": 7500.0
+      },
+      {
+        "attribute_id": 479,
+        "value": 1400000.0
+      },
+      {
+        "attribute_id": 482,
+        "value": 2500.0
+      },
+      {
+        "attribute_id": 484,
+        "value": 0.75
+      },
+      {
+        "attribute_id": 2043,
+        "value": 25.0
+      },
+      {
+        "attribute_id": 2045,
+        "value": 1.0
+      }
+    ],
+    "dogma_effects": [
+      {
+        "effect_id": 5335,
+        "is_default": false
+      },
+      {
+        "effect_id": 5336,
+        "is_default": false
+      },
+      {
+        "effect_id": 5337,
+        "is_default": false
+      },
+      {
+        "effect_id": 5338,
+        "is_default": false
+      },
+      {
+        "effect_id": 5339,
+        "is_default": false
+      },
+      {
+        "effect_id": 5340,
+        "is_default": false
+      },
+      {
+        "effect_id": 6175,
+        "is_default": false
+      },
+      {
+        "effect_id": 6783,
+        "is_default": false
+      }
+    ],
+    "graphic_id": 3169,
+    "group_id": 419,
+    "market_group_id": 471,
+    "mass": 13500000.0,
+    "name": "Drake",
+    "packaged_volume": 15000.0,
+    "portion_size": 1,
+    "published": true,
+    "radius": 263.0,
+    "type_id": 24698,
+    "volume": 252000.0
+  }
+}

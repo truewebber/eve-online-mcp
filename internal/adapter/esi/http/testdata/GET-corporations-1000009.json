@@ -1,0 +1,41 @@
+{
+  "method": "GET",
+  "path": "/corporations/1000009",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public, max-age=3600, must-revalidate, stale-if-error=900",
+    "Content-Language": "en",
+    "Content-Type": "application/json",
+    "Date": "Mon, 28 Dec 2026 02:53:47 GMT",
+    "Etag": "W/\"1dd29a7294b88c2c98ac8dbe7dbc89ff3895a3cd104e829d293e217d25e7fffa\"",
+    "Expires": "Mon, 28 Dec 2026 03:53:47 GMT",
+    "Last-Modified": "Mon, 28 Dec 2026 01:59:57 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2026-07-21",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "13"
+  },
+  "body": {
+    "state": "active",
+    "type": "npc_owned",
+    "name": "Caldari Provisions",
+    "ticker": "CP",
+    "description": "Caldari Provisions is one of the companies that were created by war veterans of the Gallente-Caldari War. Specializing in the distribution of supply and logistics, Caldari Provisions have carved themselves a nice little niche within the Caldari State and are looking towards expanding their operation in other empires.",
+    "ceo_id": 3004073,
+    "home_station_id": 60000856,
+    "member_count": 250836,
+    "tax_rates": {
+      "isk": 11.0,
+      "loyalty_point": 0.0
+    },
+    "shares": 2750495824,
+    "war_eligible": false,
+    "friendly_fire": "illegal"
+  }
+}

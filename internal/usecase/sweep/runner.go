@@ -14,6 +14,8 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/domain/mutation"
 	"github.com/truewebber/eve-online-mcp/internal/domain/oauthclient"
 	"github.com/truewebber/eve-online-mcp/internal/domain/session"
+	"github.com/truewebber/eve-online-mcp/internal/domain/sweeplock"
+	"github.com/truewebber/eve-online-mcp/internal/usecase/grant"
 )
 
 const Interval = 5 * time.Minute
@@ -28,11 +30,10 @@ var (
 	errClientsRequired   = errors.New("sweep: oauth client repository is required")
 	errSSORequired       = errors.New("sweep: SSO client is required")
 	errLoggerRequired    = errors.New("sweep: logger is required")
-	errPoolRequired      = errors.New("sweep: pool is required")
 )
 
 type Options struct {
-	Lock      Lock
+	Lock      sweeplock.Lock
 	Logins    loginstate.Repository
 	Codes     authcode.Repository
 	Confirms  confirm.Repository
@@ -44,14 +45,14 @@ type Options struct {
 }
 
 type Runner struct {
-	lock      Lock
+	lock      sweeplock.Lock
 	logins    loginstate.Repository
 	codes     authcode.Repository
 	confirms  confirm.Repository
 	sessions  session.Repository
 	mutations mutation.Repository
 	clients   oauthclient.Repository
-	sso       sso.Client
+	grants    *grant.Revoker
 	logger    log.Logger
 }
 
@@ -87,6 +88,12 @@ func New(opts Options) (*Runner, error) {
 	case opts.Logger == nil:
 		return nil, errLoggerRequired
 	}
+	grants, err := grant.NewRevoker(grant.Options{
+		SSO: opts.SSO, Sessions: opts.Sessions, Codes: opts.Codes, Logger: opts.Logger,
+	})
+	if err != nil {
+		return nil, wrap("New", err)
+	}
 
 	return &Runner{
 		lock:      opts.Lock,
@@ -96,7 +103,7 @@ func New(opts Options) (*Runner, error) {
 		sessions:  opts.Sessions,
 		mutations: opts.Mutations,
 		clients:   opts.Clients,
-		sso:       opts.SSO,
+		grants:    grants,
 		logger:    opts.Logger,
 	}, nil
 }

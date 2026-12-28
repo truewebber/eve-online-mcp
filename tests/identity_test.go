@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/truewebber/eve-online-mcp/internal/adapter/esi/http/esitest"
-
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/truewebber/eve-online-mcp/internal/adapter/esi/http/esitest"
 )
 
 func TestAccessTokenSubIsCharacterID(t *testing.T) {

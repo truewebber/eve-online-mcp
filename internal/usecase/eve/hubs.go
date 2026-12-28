@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
 const (
@@ -31,16 +30,15 @@ const (
 	regionMetropolisID = 10000042
 )
 
-// tradeHub is an NPC station most of a region's trade goes through.
 type tradeHub struct {
-	Key       string // the value of the hub parameter
+	Key       string
 	ShortName string
 	StationID int
 	SystemID  int
 	RegionID  int
 }
 
-// tradeHubs holds ids and short names only: station and region names are read from ESI, because CCP renames them.
+// Station and region names are read from ESI, because CCP renames them.
 func tradeHubs() []tradeHub {
 	return []tradeHub{
 		{Key: hubJita, ShortName: "Jita 4-4", StationID: stationJita44, SystemID: systemJita, RegionID: regionTheForge},
@@ -81,17 +79,20 @@ func hubOfRegion(regionID int) (tradeHub, bool) {
 	return tradeHub{}, false
 }
 
-// hubStation is a hub with the station's current name from ESI.
 type hubStation struct {
 	Hub  tradeHub
 	Name string
 }
 
-// namedHub finds the hub that a free-text station name means: its short name, or its full name as ESI gives it now.
-func namedHub(ctx context.Context, a *session.Session, text string) (hubStation, bool, error) {
+type namedHubSearch struct {
+	station hubStation
+	found   bool
+}
+
+func namedHub(ctx context.Context, a *actor, text string) (namedHubSearch, error) {
 	wanted := strings.TrimSpace(text)
 	if wanted == "" {
-		return hubStation{}, false, nil
+		return namedHubSearch{}, nil
 	}
 	hubs := tradeHubs()
 	ids := make([]int, 0, len(hubs))
@@ -100,18 +101,18 @@ func namedHub(ctx context.Context, a *session.Session, text string) (hubStation,
 	}
 	names, err := a.Resolver.Names(ctx, ids, nil)
 	if err != nil {
-		return hubStation{}, false, wrap("namedHub", err)
+		return namedHubSearch{}, wrap("namedHub", err)
 	}
 	for _, hub := range hubs {
 		if strings.EqualFold(wanted, hub.ShortName) || strings.EqualFold(wanted, names[hub.StationID]) {
-			return hubStation{Hub: hub, Name: names[hub.StationID]}, true, nil
+			return namedHubSearch{station: hubStation{Hub: hub, Name: names[hub.StationID]}, found: true}, nil
 		}
 	}
 
-	return hubStation{}, false, nil
+	return namedHubSearch{}, nil
 }
 
-// hubNameAlsoMeans says what else carries the name a hub was found by; characters are called "Jita 4-4" too.
+// Characters are called "Jita 4-4" too.
 func hubNameAlsoMeans(text string, hub hubStation, same esi.NameResolution) string {
 	if same.Chosen == nil {
 		return ""

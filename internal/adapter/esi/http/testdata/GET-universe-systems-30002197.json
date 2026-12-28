@@ -1,0 +1,125 @@
+{
+  "method": "GET",
+  "path": "/universe/systems/30002197",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 02:53:49 GMT",
+    "Etag": "W/\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Mon, 28 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Sun, 27 Dec 2026 11:03:23 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "11",
+    "X-Esi-Request-Id": "98984ad0-8ea8-48b4-9c64-374627909118"
+  },
+  "body": {
+    "constellation_id": 20000323,
+    "name": "Akhragan",
+    "planets": [
+      {
+        "asteroid_belts": [
+          40139939
+        ],
+        "planet_id": 40139938
+      },
+      {
+        "planet_id": 40139940
+      },
+      {
+        "moons": [
+          40139942
+        ],
+        "planet_id": 40139941
+      },
+      {
+        "asteroid_belts": [
+          40139944
+        ],
+        "planet_id": 40139943
+      },
+      {
+        "moons": [
+          40139946,
+          40139947
+        ],
+        "planet_id": 40139945
+      },
+      {
+        "asteroid_belts": [
+          40139949
+        ],
+        "moons": [
+          40139950
+        ],
+        "planet_id": 40139948
+      },
+      {
+        "moons": [
+          40139952,
+          40139953
+        ],
+        "planet_id": 40139951
+      },
+      {
+        "asteroid_belts": [
+          40139955,
+          40139957,
+          40139963,
+          40139965
+        ],
+        "moons": [
+          40139956,
+          40139958,
+          40139959,
+          40139960,
+          40139961,
+          40139962,
+          40139964
+        ],
+        "planet_id": 40139954
+      },
+      {
+        "moons": [
+          40139967,
+          40139968,
+          40139969
+        ],
+        "planet_id": 40139966
+      }
+    ],
+    "position": {
+      "x": -223258561687128700.0,
+      "y": 37290493523696750.0,
+      "z": -45042856524420184.0
+    },
+    "security_class": "B",
+    "security_status": 0.7987839579582214,
+    "star_id": 40139937,
+    "stargates": [
+      50000504,
+      50000505,
+      50000506,
+      50000507
+    ],
+    "stations": [
+      60005668,
+      60005680,
+      60006463,
+      60007738,
+      60007771,
+      60007888,
+      60008134
+    ],
+    "system_id": 30002197
+  }
+}

@@ -7,8 +7,6 @@ import (
 	"time"
 
 	"github.com/truewebber/gopkg/log"
-
-	"github.com/truewebber/eve-online-mcp/internal/usecase/oauth"
 )
 
 const (
@@ -28,7 +26,7 @@ func newLimiter(logger log.Logger) *limiter {
 
 func (l *limiter) wrap(next http.Handler, trustConnectingIP bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ip := oauth.ClientIP(r, trustConnectingIP)
+		ip := clientIP(r, trustConnectingIP)
 		retry, ok := l.allow(ip)
 		if ok {
 			next.ServeHTTP(w, r)

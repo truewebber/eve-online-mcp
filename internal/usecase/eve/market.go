@@ -10,9 +10,6 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const (
@@ -22,7 +19,7 @@ const (
 	plexMarketName = "the global PLEX market"
 )
 
-type marketPriceIn struct {
+type MarketPriceIn struct {
 	Item         string `json:"item"                     jsonschema:"Exact item type name, e.g. 'Tritanium' or 'Rifter'. Must match the in-game name exactly."`
 	Hub          string `json:"hub,omitempty"            jsonschema:"Trade hub to price at: 'jita', 'amarr', 'dodixie', 'rens' or 'hek'. Empty means the hub of the given region, or Jita when no region is given."`
 	Region       string `json:"region,omitempty"         jsonschema:"Exact region name. A region with one of the five trade hubs is priced at that hub; any other region is priced whole."`
@@ -32,78 +29,39 @@ type marketPriceIn struct {
 	HistoryDays  int    `json:"history_days,omitempty"   jsonschema:"Summarise this many days of daily price history. 0 skips it."`
 }
 
-type marketOrdersIn struct {
+type MarketOrdersIn struct {
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type marketContractsIn struct {
+type MarketContractsIn struct {
 	OutstandingOnly *bool  `json:"outstanding_only,omitempty" jsonschema:"Only contracts still awaiting action. Default true."`
 	Page            int    `json:"page,omitempty"             jsonschema:"Which page of results to fetch, starting at 1. The result says which page it is and how many exist. Only reach for page 2 if the user asked for more than page 1 showed."`
 	Limit           int    `json:"limit,omitempty"            jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat  string `json:"response_format,omitempty"  jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-func registerMarket(s *mcp.Server) {
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_market_price",
-		Title:       "Market price",
-		Description: "Live best buy and sell price for an item, from real orders on the market.\n\nUse this — not the average price in asset or mining results — whenever the answer involves actually buying or selling something. best_sell is what you would pay to buy right now; best_buy is what you would get selling instantly.\n\nThe quote is for one trade hub station: Jita 4-4 unless hub or region says otherwise. priced_at names the place that was priced. Sell orders count when they are at that station. Buy orders count when they reach it: placed there, or placed elsewhere with a range that covers it. A side with no such orders is empty, never filled from elsewhere.\n\nA book has a tail nobody trades against: bids of 0.01 ISK, asks at a thousand times the price. Only orders within price_band_pct of the best price of their side are counted, in the volumes and in the walk; beyond_band says how many units lie outside and at what price they start.\n\nThe best price may cover only a few units. Pass quantity to learn what a real amount costs: buy_now walks the sell orders, sell_now walks the buy orders. What the band does not cover is the shortfall. Fees are not included.\n\nPLEX trades on one market for all regions: hub, region and whole_region do not apply to it.\n\nReturns: priced_at, best_sell, best_buy, spread_pct, volumes, price_band_pct, beyond_band, ccp_average_price, packaged_volume_m3; with quantity also buy_now and sell_now.",
-	}), sessionTool(eveMarketPrice))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_market_orders",
-		Title:       "Market orders",
-		Description: "The character's own open buy and sell orders, with fill progress and expiry.\n\nReturns: open_orders, sell_side_value, buy_escrow_locked, orders[].",
-	}), sessionTool(eveMarketOrders))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_market_contracts",
-		Title:       "Contracts",
-		Description: "Contracts the character issued or was assigned, newest first within the page.\n\nCourier contracts are the ones with a collateral and a reward. Returns: total, outstanding, contracts[], page, total_pages.",
-	}), sessionTool(eveMarketContracts))
-}
-
-func eveMarketPrice(ctx context.Context, a *session.Session, in marketPriceIn) (any, error) {
-	if strings.TrimSpace(in.Item) == "" {
-		return nil, ValidationError{Field: "item", Invariant: invariantRequired}
-	}
-	if in.Quantity != nil && *in.Quantity < 1 {
-		return nil, ValidationError{Field: fQuantity, Invariant: "must be at least 1"}
-	}
-	bandPct, err := priceBandOf(in)
+func eveMarketPrice(ctx context.Context, a *actor, in MarketPriceIn) (any, error) {
+	asked, err := askedQuote(ctx, a, in)
 	if err != nil {
 		return nil, err
 	}
-	match, err := resolveNamed(ctx, a, in.Item, []string{catInventoryTypes})
-	if err != nil {
-		return nil, err
-	}
-	if match.Chosen == nil {
-		return nil, UnresolvedError{Names: []string{in.Item}}
-	}
-	place, err := marketPlace(ctx, a, in, match.Chosen.ID)
-	if err != nil {
-		return nil, err
-	}
-	if len(place.names) > 0 {
-		return nil, UnresolvedError{Names: place.names}
-	}
-	book, err := a.Resolver.OrderBook(ctx, match.Chosen.ID, place.regionID)
+	typeID, regionID := asked.match.Chosen.ID, asked.place.regionID
+	asked.book, err = a.Resolver.OrderBook(ctx, typeID, regionID)
 	if err != nil {
 		return nil, wrap("eveMarketPrice", err)
 	}
-	counted, err := countedOrders(ctx, a, book.Orders, place.hub)
+	asked.counted, err = countedOrders(ctx, a, asked.book.Orders, asked.place.hub)
 	if err != nil {
 		return nil, err
 	}
-	out, err := marketQuoteView(ctx, a, quoteView{
-		match: match, book: book, counted: counted, place: place, item: in.Item, quantity: in.Quantity,
-		bandPct: bandPct, sells: cutAtBand(counted.sells, bandPct), buys: cutAtBand(counted.buys, bandPct),
-	})
+	asked.sells, asked.buys = cutAtBand(asked.counted.sells, asked.bandPct), cutAtBand(asked.counted.buys, asked.bandPct)
+	out, err := marketQuoteView(ctx, a, asked)
 	if err != nil {
 		return nil, err
 	}
 	if in.HistoryDays > 0 {
-		h, histErr := marketHistory(ctx, a, match.Chosen.ID, place.regionID, in.HistoryDays)
+		h, histErr := marketHistory(ctx, a, typeID, regionID, in.HistoryDays)
 		if histErr == nil {
 			out["history"] = h
 		}
@@ -112,19 +70,47 @@ func eveMarketPrice(ctx context.Context, a *session.Session, in marketPriceIn) (
 	return out, nil
 }
 
-// priceBandOf is the band a call asks for: price_band_pct, or the default when it is not given.
-func priceBandOf(in marketPriceIn) (int, error) {
+func askedQuote(ctx context.Context, a *actor, in MarketPriceIn) (quoteView, error) {
+	if strings.TrimSpace(in.Item) == "" {
+		return quoteView{}, ValidationError{Field: "item", Invariant: invariantRequired}
+	}
+	if in.Quantity != nil && *in.Quantity < 1 {
+		return quoteView{}, ValidationError{Field: fQuantity, Invariant: "must be at least 1"}
+	}
+	bandPct, err := priceBandOf(in)
+	if err != nil {
+		return quoteView{}, err
+	}
+	match, err := resolveNamed(ctx, a, in.Item, []string{catInventoryTypes})
+	if err != nil {
+		return quoteView{}, err
+	}
+	if match.Chosen == nil {
+		return quoteView{}, UnresolvedError{Names: []string{in.Item}}
+	}
+	place, err := marketPlace(ctx, a, in, match.Chosen.ID)
+	if err != nil {
+		return quoteView{}, err
+	}
+	if len(place.names) > 0 {
+		return quoteView{}, UnresolvedError{Names: place.names}
+	}
+
+	return quoteView{match: match, place: place, quantity: in.Quantity, bandPct: bandPct}, nil
+}
+
+func priceBandOf(in MarketPriceIn) (int, error) {
 	if in.PriceBandPct == nil {
 		return defaultPriceBandPct, nil
 	}
-	if *in.PriceBandPct < 0 || *in.PriceBandPct > maxPriceBandPct {
+	if *in.PriceBandPct < 0 || *in.PriceBandPct > MaxPriceBandPct {
 		return 0, ValidationError{Field: fPriceBandPct, Invariant: "must be between 0 and 100"}
 	}
 
 	return *in.PriceBandPct, nil
 }
 
-func resolveNamed(ctx context.Context, a *session.Session, name string, only []string) (esi.NameResolution, error) {
+func resolveNamed(ctx context.Context, a *actor, name string, only []string) (esi.NameResolution, error) {
 	resolved, err := a.Resolver.ResolveNames(ctx, []string{name}, nil, only)
 	if err != nil {
 		return esi.NameResolution{}, wrap("resolveNamed", err)
@@ -134,16 +120,14 @@ func resolveNamed(ctx context.Context, a *session.Session, name string, only []s
 }
 
 type marketPlaceResult struct {
-	regionID   int
-	regionName string
-	// hub is nil when the whole region or the PLEX market is priced.
+	regionID     int
+	regionName   string
 	hub          *tradeHub
 	stationName  string
 	names        []string
 	global       bool
 	placeIgnored bool
-	// The asked region has none of the five hubs, so all of it is priced.
-	noHub bool
+	noHub        bool
 }
 
 func (p marketPlaceResult) pricedAt() string {
@@ -157,7 +141,7 @@ func (p marketPlaceResult) pricedAt() string {
 	}
 }
 
-func marketPlace(ctx context.Context, a *session.Session, in marketPriceIn, typeID int) (marketPlaceResult, error) {
+func marketPlace(ctx context.Context, a *actor, in MarketPriceIn, typeID int) (marketPlaceResult, error) {
 	if typeID == plexTypeID {
 		asked := strings.TrimSpace(in.Region) != "" || in.WholeRegion != nil || strings.TrimSpace(in.Hub) != ""
 
@@ -168,7 +152,8 @@ func marketPlace(ctx context.Context, a *session.Session, in marketPriceIn, type
 		return marketPlaceResult{}, err
 	}
 	hub, given := hubByKey(key)
-	out, priced, err := pricedRegion(ctx, a, in.Region, askedHub{hub: hub, given: given})
+	picked, err := pricedRegion(ctx, a, in.Region, askedHub{hub: hub, given: given})
+	out, priced := picked.place, picked.hub
 	if err != nil || out.names != nil || boolDef(in.WholeRegion, false) {
 		return out, err
 	}
@@ -190,9 +175,12 @@ type askedHub struct {
 	given bool
 }
 
-// pricedRegion returns the region to read and the hub to price in it: the hub asked, else the region's own,
-// else Jita when no region is asked either. A nil hub means the asked region has none.
-func pricedRegion(ctx context.Context, a *session.Session, region string, asked askedHub) (marketPlaceResult, *tradeHub, error) {
+type pricedPlace struct {
+	place marketPlaceResult
+	hub   *tradeHub
+}
+
+func pricedRegion(ctx context.Context, a *actor, region string, asked askedHub) (pricedPlace, error) {
 	if strings.TrimSpace(region) == "" {
 		hub := asked.hub
 		if !asked.given {
@@ -200,48 +188,59 @@ func pricedRegion(ctx context.Context, a *session.Session, region string, asked 
 		}
 		name, err := a.Resolver.Name(ctx, hub.RegionID, nil)
 		if err != nil {
-			return marketPlaceResult{}, nil, wrap("pricedRegion", err)
+			return pricedPlace{}, wrap("pricedRegion", err)
 		}
 
-		return marketPlaceResult{regionID: hub.RegionID, regionName: name}, &hub, nil
+		return pricedPlace{place: marketPlaceResult{regionID: hub.RegionID, regionName: name}, hub: &hub}, nil
 	}
 	r, err := resolveNamed(ctx, a, region, []string{"regions"})
 	if err != nil {
-		return marketPlaceResult{}, nil, err
+		return pricedPlace{}, err
 	}
 	if r.Chosen == nil {
-		return marketPlaceResult{names: []string{region}}, nil, nil
+		return pricedPlace{place: marketPlaceResult{names: []string{region}}, hub: nil}, nil
 	}
 	out := marketPlaceResult{regionID: r.Chosen.ID, regionName: r.Chosen.Name}
 	if asked.given {
 		if asked.hub.RegionID != out.regionID {
-			return marketPlaceResult{}, nil, ValidationError{Field: fHub, Invariant: fmt.Sprintf("contradicts region: %s is not in %s; give one of the two", asked.hub.ShortName, out.regionName)}
+			return pricedPlace{}, ValidationError{Field: fHub, Invariant: fmt.Sprintf("contradicts region: %s is not in %s; give one of the two", asked.hub.ShortName, out.regionName)}
 		}
 
-		return out, &asked.hub, nil
+		return pricedPlace{place: out, hub: &asked.hub}, nil
 	}
 	if own, has := hubOfRegion(out.regionID); has {
-		return out, &own, nil
+		return pricedPlace{place: out, hub: &own}, nil
 	}
 
-	return out, nil, nil
+	return pricedPlace{place: out, hub: nil}, nil
 }
 
 type quoteView struct {
-	match    esi.NameResolution
-	book     esi.OrderBook
-	counted  countedBook
-	place    marketPlaceResult
-	item     string
-	quantity *int
-	bandPct  int
-	// The counted orders of each side, cut at bandPct.
+	match       esi.NameResolution
+	book        esi.OrderBook
+	counted     countedBook
+	place       marketPlaceResult
+	quantity    *int
+	bandPct     int
 	sells, buys bookSide
 }
 
-func marketQuoteView(ctx context.Context, a *session.Session, in quoteView) (map[string]any, error) {
+func (a *actor) referencePrice(ctx context.Context, typeID int) float64 {
+	prices, err := a.Resolver.ReferencePrices(ctx)
+	if err != nil {
+		return 0
+	}
+	entry := prices[typeID]
+	if entry["average"] != 0 {
+		return entry["average"]
+	}
+
+	return entry["adjusted"]
+}
+
+func marketQuoteView(ctx context.Context, a *actor, in quoteView) (map[string]any, error) {
 	typeID := in.match.Chosen.ID
-	average := a.Resolver.ReferencePrice(ctx, typeID)
+	average := a.referencePrice(ctx, typeID)
 	info, err := a.Resolver.TypeInfo(ctx, typeID)
 	if err != nil {
 		return nil, wrap("marketQuoteView", err)
@@ -274,19 +273,10 @@ func marketQuoteView(ctx context.Context, a *session.Session, in quoteView) (map
 	if note := marketNote(in, depth); note != "" {
 		out[fNote] = note
 	}
-	if in.match.Ambiguous() {
-		others := make([]string, 0, len(in.match.Alternatives))
-		for _, m := range in.match.Alternatives {
-			others = append(others, fmt.Sprintf("#%d", m.ID))
-		}
-		out["ambiguity_note"] = fmt.Sprintf("%d item types are named %q; priced #%d. Others: %s. Call eve_universe_search with categories='inventory_type' to pick.", len(in.match.Alternatives)+1, in.item, typeID, strings.Join(others, ", "))
-	}
 
 	return out, nil
 }
 
-// marketNote says what the numbers alone do not: a side with no orders, a quantity the orders
-// cannot fill, and orders that were not looked at. With no quantity asked, depth is nil.
 func marketNote(in quoteView, depth *marketDepth) string {
 	var parts []string
 	if in.place.global {
@@ -313,7 +303,6 @@ func marketNote(in quoteView, depth *marketDepth) string {
 	return strings.Join(slices.DeleteFunc(parts, func(part string) bool { return part == "" }), " ")
 }
 
-// marketGapNote says which side has no orders. Across a region it speaks only when both are missing.
 func marketGapNote(in quoteView) string {
 	noSell, noBuy := len(in.counted.sells) == 0, len(in.counted.buys) == 0
 	switch {
@@ -346,15 +335,12 @@ func marketSpread(bestSell, bestBuy any) any {
 	return mathRound(percentScale*(bs-bb)/bs, decimalPlaces)
 }
 
-func eveMarketOrders(ctx context.Context, a *session.Session, in marketOrdersIn) (any, error) {
+func eveMarketOrders(ctx context.Context, a *actor, in MarketOrdersIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
 	token, err := a.Character(ctx)
 	if err != nil {
-		return nil, wrap("eveMarketOrders", err)
-	}
-	if err := a.RequireScope(token, "esi-markets.read_character_orders.v1", "market orders"); err != nil {
 		return nil, wrap("eveMarketOrders", err)
 	}
 	cid := token.CharacterID
@@ -369,15 +355,12 @@ func eveMarketOrders(ctx context.Context, a *session.Session, in marketOrdersIn)
 	})
 }
 
-func eveMarketContracts(ctx context.Context, a *session.Session, in marketContractsIn) (any, error) {
+func eveMarketContracts(ctx context.Context, a *actor, in MarketContractsIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
 	token, err := a.Character(ctx)
 	if err != nil {
-		return nil, wrap("eveMarketContracts", err)
-	}
-	if err := a.RequireScope(token, "esi-contracts.read_character_contracts.v1", fContracts); err != nil {
 		return nil, wrap("eveMarketContracts", err)
 	}
 	cid := token.CharacterID
@@ -393,7 +376,7 @@ func eveMarketContracts(ctx context.Context, a *session.Session, in marketContra
 	})
 }
 
-func marketHistory(ctx context.Context, a *session.Session, typeID, regionID, days int) (map[string]any, error) {
+func marketHistory(ctx context.Context, a *actor, typeID, regionID, days int) (map[string]any, error) {
 	result, err := a.ESI.Get(ctx, esiPath("markets", esiID(regionID), "history"), nil, map[string]any{fTypeID: typeID}, nil)
 	if err != nil {
 		return nil, wrap("marketHistory", err)
@@ -443,70 +426,31 @@ type orderView struct {
 	walletNames map[int]string
 }
 
-func formatOrders(ctx context.Context, a *session.Session, in orderView) (map[string]any, error) {
+func formatOrders(ctx context.Context, a *actor, in orderView) (map[string]any, error) {
 	orders := j.Maps(in.data)
 	if len(orders) == 0 {
 		return map[string]any{fCharacter: in.character, fOrders: []any{}, fNote: "No open market orders.", fDataAge: in.stale}, nil
 	}
-	typeSet, placeSet := map[int]struct{}{}, map[int]struct{}{}
-	for _, o := range orders {
-		typeSet[j.Int(o[fTypeID])] = struct{}{}
-		placeSet[j.Int(o["location_id"])] = struct{}{}
-	}
-	names, err := a.Resolver.Names(ctx, setToList(typeSet), nil)
-	if err != nil {
-		return nil, wrap("formatOrders", err)
-	}
-	places, err := a.Resolver.Names(ctx, setToList(placeSet), &in.cid)
+	named, err := typeAndPlaceNames(ctx, a, orders, in.cid)
 	if err != nil {
 		return nil, wrap("formatOrders", err)
 	}
 	now := time.Now().UTC()
-	var rows []map[string]any
+	rows := make([]map[string]any, 0, len(orders))
 	var sellValue, buyEscrow float64
 	for _, o := range orders {
-		isBuy := j.Bool(o["is_buy_order"])
-		remaining := j.Int(o["volume_remain"])
-		if isBuy {
+		if j.Bool(o["is_buy_order"]) {
 			buyEscrow += j.Float(o["escrow"])
 		} else {
-			sellValue += j.Float(o[fPrice]) * float64(remaining)
+			sellValue += j.Float(o[fPrice]) * float64(j.Int(o["volume_remain"]))
 		}
-		issued := parseTime(j.Str(o["issued"]))
-		expiresIn := vUnknown
-		if issued != nil {
-			expires := issued.Add(time.Duration(j.Int(o["duration"])) * 24 * time.Hour)
-			expiresIn = humanDelta(expires.Sub(now))
-		}
-		var filled any
-		if tot := j.Float(o["volume_total"]); tot != 0 {
-			filled = mathRound(percentScale*(1-float64(remaining)/tot), 1)
-		}
-		side := "sell"
-		if isBuy {
-			side = "buy"
-		}
-		row := map[string]any{
-			fSide: side, fItem: names[j.Int(o[fTypeID])], fPrice: isk(o[fPrice]),
-			"remaining": remaining, "filled_pct": filled,
-			fLocation: nameOr(places, j.Int(o["location_id"])), "expires_in": expiresIn,
-		}
-		if isBuy {
-			row["range"] = o["range"]
-			row["escrow"] = isk(o["escrow"])
-		}
+		row := ownOrderRow(o, named.types, named.places, now)
 		if in.walletNames != nil {
 			row[fWallet] = walletLabel(j.Int(o["wallet_division"]), in.walletNames)
 		}
 		rows = append(rows, row)
 	}
-	sort.Slice(rows, func(i, k int) bool {
-		if j.Str(rows[i][fSide]) != j.Str(rows[k][fSide]) {
-			return j.Str(rows[i][fSide]) < j.Str(rows[k][fSide])
-		}
-
-		return j.Str(rows[i][fItem]) < j.Str(rows[k][fItem])
-	})
+	sortBySideThenItem(rows)
 	paged := applyLimit(rows, in.limit, "")
 	keep := []string{fSide, fItem, fPrice, "remaining", "filled_pct", fLocation, "expires_in"}
 	if in.walletNames != nil {
@@ -520,6 +464,41 @@ func formatOrders(ctx context.Context, a *session.Session, in orderView) (map[st
 	}, paged.fields), nil
 }
 
+func sortBySideThenItem(rows []map[string]any) {
+	sort.Slice(rows, func(i, k int) bool {
+		if j.Str(rows[i][fSide]) != j.Str(rows[k][fSide]) {
+			return j.Str(rows[i][fSide]) < j.Str(rows[k][fSide])
+		}
+
+		return j.Str(rows[i][fItem]) < j.Str(rows[k][fItem])
+	})
+}
+
+func ownOrderRow(o map[string]any, names, places map[int]string, now time.Time) map[string]any {
+	remaining := j.Int(o["volume_remain"])
+	expiresIn := vUnknown
+	if issued := parseTime(j.Str(o["issued"])); issued != nil {
+		expires := issued.Add(time.Duration(j.Int(o["duration"])) * 24 * time.Hour)
+		expiresIn = humanDelta(expires.Sub(now))
+	}
+	var filled any
+	if tot := j.Float(o["volume_total"]); tot != 0 {
+		filled = mathRound(percentScale*(1-float64(remaining)/tot), 1)
+	}
+	row := map[string]any{
+		fSide: "sell", fItem: names[j.Int(o[fTypeID])], fPrice: isk(o[fPrice]),
+		"remaining": remaining, "filled_pct": filled,
+		fLocation: nameOr(places, j.Int(o["location_id"])), "expires_in": expiresIn,
+	}
+	if j.Bool(o["is_buy_order"]) {
+		row[fSide] = "buy"
+		row["range"] = o["range"]
+		row["escrow"] = isk(o["escrow"])
+	}
+
+	return row
+}
+
 type contractView struct {
 	character               string
 	cid                     int
@@ -530,7 +509,7 @@ type contractView struct {
 	conciseMode, corp       bool
 }
 
-func formatContracts(ctx context.Context, a *session.Session, in contractView) (map[string]any, error) {
+func formatContracts(ctx context.Context, a *actor, in contractView) (map[string]any, error) {
 	contracts := j.Maps(in.data)
 	if in.outstandingOnly {
 		contracts = outstandingContracts(contracts)

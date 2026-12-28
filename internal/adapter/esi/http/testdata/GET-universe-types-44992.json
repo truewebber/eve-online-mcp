@@ -1,0 +1,40 @@
+{
+  "method": "GET",
+  "path": "/universe/types/44992",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 02:53:48 GMT",
+    "Etag": "W/\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Mon, 28 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Sun, 27 Dec 2026 11:03:23 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "12",
+    "X-Esi-Request-Id": "6a4cf9b5-b54e-4924-9898-fffe1290c603"
+  },
+  "body": {
+    "capacity": 0.0,
+    "description": "PLEX is an item that can be traded between players on the market. PLEX can also be used in the New Eden Store to upgrade your account to Omega Clone State, purchase virtual goods, and activate other account services.\r\n\r\n\u003cfont size=\"14\"\u003e\u003cb\u003eGetting PLEX\u003c\/b\u003e\u003c\/font\u003e\r\nPLEX can be purchased on the market for ISK, from the PLEX Vault, or securely on \u003curl=https:\/\/store.eveonline.com\/#plex\u003ehttps:\/\/store.eveonline.com\/#plex\u003c\/url\u003e using a variety of methods.\r\n\r\n\u003cfont color=\"#ff3399cc\"\u003eTIP: Purchasing PLEX to sell for ISK to other players is a great way to kickstart your capsuleer career!\u003c\/font\u003e\r\n\r\n\u003cfont size=\"14\"\u003e\u003cb\u003eUsing PLEX\u003c\/b\u003e\u003c\/font\u003e\r\nPLEX can be used to upgrade your account to Omega Clone State, purchase virtual goods, and activate account services via the New Eden Store. To use PLEX in the New Eden Store, PLEX must be placed in your PLEX Vault.\r\n\r\n\u003cfont size=\"14\"\u003e\u003cb\u003ePLEX Vault\u003c\/b\u003e\u003c\/font\u003e\r\nThe PLEX Vault is a secure location in your inventory, shared across all characters on your account, where PLEX can be placed for use in the New Eden Store. You can find the PLEX Vault in your inventory in the list of locations to the left of the window.",
+    "group_id": 1875,
+    "icon_id": 21481,
+    "market_group_id": 1923,
+    "mass": 0.0,
+    "name": "PLEX",
+    "packaged_volume": 0.0002,
+    "portion_size": 1,
+    "published": true,
+    "radius": 1.0,
+    "type_id": 44992,
+    "volume": 0.0002
+  }
+}

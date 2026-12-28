@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/truewebber/eve-online-mcp/internal/j"
-
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/truewebber/eve-online-mcp/internal/j"
 )
 
 func TestLintNamespace(t *testing.T) {

@@ -2,6 +2,7 @@ package sweep
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -23,6 +24,7 @@ import (
 	oauthclientpgx "github.com/truewebber/eve-online-mcp/internal/domain/oauthclient/pgx"
 	dbsession "github.com/truewebber/eve-online-mcp/internal/domain/session"
 	sessionpgx "github.com/truewebber/eve-online-mcp/internal/domain/session/pgx"
+	sweeplockpgx "github.com/truewebber/eve-online-mcp/internal/domain/sweeplock/pgx"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
 	"github.com/truewebber/eve-online-mcp/internal/postgres"
 	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
@@ -43,39 +45,53 @@ const (
 	testRedirect     = "http://localhost/cb"
 )
 
-func openRunner(t *testing.T) (*Runner, *postgres.DB, *mocks.MockSSOClient) {
+var errCCPDown = errors.New("CCP is down")
+
+type openedRunner struct {
+	runner *Runner
+	db     *postgres.DB
+	sso    *mocks.MockSSOClient
+}
+
+func openRunner(t *testing.T) openedRunner {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	logger := mocks.QuietLogger(ctrl)
 	db := pgtest.Open(t, logger)
 	sso := mocks.NewMockSSOClient(ctrl)
-	pool := db.Pool()
+	sso.EXPECT().ForgetAccess(gomock.Any()).AnyTimes()
 
-	lock, err := NewPoolLock(pool)
+	return openedRunner{runner: runnerOver(t, db, sso), db: db, sso: sso}
+}
+
+func runnerOver(t *testing.T, db *postgres.DB, sso *mocks.MockSSOClient) *Runner {
+	t.Helper()
+	pool := db.Pool()
+	lock, err := sweeplockpgx.New(pool)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r, err := New(Options{
 		Lock:      lock,
-		Logins:    loginstatepgx.New(pool),
-		Codes:     authcodepgx.New(pool),
-		Confirms:  confirmpgx.New(pool),
-		Sessions:  sessionpgx.New(pool),
-		Mutations: mutationpgx.New(pool),
-		Clients:   oauthclientpgx.New(pool),
+		Logins:    pgtest.Repo(t, loginstatepgx.New, pool),
+		Codes:     pgtest.Repo(t, authcodepgx.New, pool),
+		Confirms:  pgtest.Repo(t, confirmpgx.New, pool),
+		Sessions:  pgtest.Repo(t, sessionpgx.New, pool),
+		Mutations: pgtest.Repo(t, mutationpgx.New, pool),
+		Clients:   pgtest.Repo(t, oauthclientpgx.New, pool),
 		SSO:       sso,
-		Logger:    logger,
+		Logger:    mocks.QuietLogger(gomock.NewController(t)),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return r, db, sso
+	return r
 }
 
 func seedCharacter(t *testing.T, db *postgres.DB, id int64) {
 	t.Helper()
-	if err := characterpgx.New(db.Pool()).Upsert(
+	if err := pgtest.Repo(t, characterpgx.New, db.Pool()).Upsert(
 		context.Background(), character.Character{ID: id, Name: "P", OwnerHash: "h"},
 	); err != nil {
 		t.Fatal(err)
@@ -84,7 +100,8 @@ func seedCharacter(t *testing.T, db *postgres.DB, id int64) {
 
 func TestExpireSessionRevokesAtCCP(t *testing.T) {
 	t.Parallel()
-	r, db, sso := openRunner(t)
+	opened := openRunner(t)
+	r, db, sso := opened.runner, opened.db, opened.sso
 	ctx := t.Context()
 	seedCharacter(t, db, 31)
 	row, err := r.sessions.Create(ctx, dbsession.Session{
@@ -110,7 +127,8 @@ func TestExpireSessionRevokesAtCCP(t *testing.T) {
 
 func TestFailedCCPRevokeLeavesSessionRevoked(t *testing.T) {
 	t.Parallel()
-	r, db, sso := openRunner(t)
+	opened := openRunner(t)
+	r, db, sso := opened.runner, opened.db, opened.sso
 	ctx := t.Context()
 	seedCharacter(t, db, 32)
 	row, err := r.sessions.Create(ctx, dbsession.Session{
@@ -122,7 +140,7 @@ func TestFailedCCPRevokeLeavesSessionRevoked(t *testing.T) {
 	if _, err := db.Pool().Exec(ctx, ageValidTilSQL, row.ID); err != nil {
 		t.Fatal(err)
 	}
-	sso.EXPECT().Revoke(gomock.Any(), "rt-fail")
+	sso.EXPECT().Revoke(gomock.Any(), "rt-fail").Return(errCCPDown)
 	r.Once(ctx)
 	var tokenGone, marked bool
 	if err := db.Pool().QueryRow(ctx, sessionRowSQL, row.ID).Scan(&tokenGone, &marked); err != nil {
@@ -135,7 +153,8 @@ func TestFailedCCPRevokeLeavesSessionRevoked(t *testing.T) {
 
 func TestAbandonedAuthCodeRevokedBeforeDelete(t *testing.T) {
 	t.Parallel()
-	r, db, sso := openRunner(t)
+	opened := openRunner(t)
+	r, db, sso := opened.runner, opened.db, opened.sso
 	ctx := t.Context()
 	if err := r.codes.Put(ctx, authcode.Code{
 		Value: "parked", CharacterID: 1, RefreshToken: "rt-code",
@@ -158,17 +177,26 @@ func TestAbandonedAuthCodeRevokedBeforeDelete(t *testing.T) {
 
 func TestAdjacentRowsSurvive(t *testing.T) {
 	t.Parallel()
-	r, db, sso := openRunner(t)
+	opened := openRunner(t)
+	r, db, sso := opened.runner, opened.db, opened.sso
 	ctx := t.Context()
 	live := seedAdjacent(t, r, db)
 	sso.EXPECT().Revoke(gomock.Any(), "rt-exp")
-	sso.EXPECT().Revoke(gomock.Any(), "rt-code")
 	r.Once(ctx)
 	assertAdjacentKept(t, r, db, live)
 	assertAdjacentGone(t, r)
 }
 
 func seedAdjacent(t *testing.T, r *Runner, db *postgres.DB) int64 {
+	t.Helper()
+	live := seedLiveAndExpiredSession(t, r, db)
+	seedHandshakeRows(t, r, db, live)
+	seedMutationsAndClients(t, r, db)
+
+	return live
+}
+
+func seedLiveAndExpiredSession(t *testing.T, r *Runner, db *postgres.DB) int64 {
 	t.Helper()
 	ctx := t.Context()
 	seedCharacter(t, db, 33)
@@ -188,6 +216,13 @@ func seedAdjacent(t *testing.T, r *Runner, db *postgres.DB) int64 {
 	if _, err := db.Pool().Exec(ctx, ageValidTilSQL, expired.ID); err != nil {
 		t.Fatal(err)
 	}
+
+	return live.ID
+}
+
+func seedHandshakeRows(t *testing.T, r *Runner, db *postgres.DB, liveSession int64) {
+	t.Helper()
+	ctx := t.Context()
 	putLogin(t, r, "old-login")
 	putLogin(t, r, "live-login")
 	if _, err := db.Pool().Exec(ctx, ageLoginSQL, "old-login"); err != nil {
@@ -196,13 +231,18 @@ func seedAdjacent(t *testing.T, r *Runner, db *postgres.DB) int64 {
 	putCode(t, r, "old-code", "rt-code", time.Now().Add(-time.Minute))
 	putCode(t, r, "live-code", "rt-keep", time.Now().Add(2*time.Minute))
 	if err := r.confirms.Put(ctx, confirm.Confirm{
-		Value: "old-confirm", SessionID: live.ID, Tool: "t", ArgsDigest: "d",
+		Value: "old-confirm", SessionID: liveSession, Tool: "t", ArgsDigest: "d",
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, expireConfirmSQL, "old-confirm"); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func seedMutationsAndClients(t *testing.T, r *Runner, db *postgres.DB) {
+	t.Helper()
+	ctx := t.Context()
 	putMutation(t, r, "keep")
 	putMutation(t, r, "drop")
 	if _, err := db.Pool().Exec(ctx, ageMutationSQL, int64(33), "drop"); err != nil {
@@ -219,8 +259,6 @@ func seedAdjacent(t *testing.T, r *Runner, db *postgres.DB) int64 {
 	if _, err := db.Pool().Exec(ctx, softAgeSQL, "longgone"); err != nil {
 		t.Fatal(err)
 	}
-
-	return live.ID
 }
 
 func putLogin(t *testing.T, r *Runner, state string) {
@@ -298,7 +336,8 @@ func assertAdjacentGone(t *testing.T, r *Runner) {
 
 func TestLockHeldSkipsWork(t *testing.T) {
 	t.Parallel()
-	r, db, sso := openRunner(t)
+	opened := openRunner(t)
+	r, db, sso := opened.runner, opened.db, opened.sso
 	ctx := t.Context()
 	seedCharacter(t, db, 35)
 	row, err := r.sessions.Create(ctx, dbsession.Session{
@@ -310,13 +349,8 @@ func TestLockHeldSkipsWork(t *testing.T) {
 	if _, err := db.Pool().Exec(ctx, ageValidTilSQL, row.ID); err != nil {
 		t.Fatal(err)
 	}
-	conn, err := db.Pool().Acquire(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var held bool
-	if err := conn.QueryRow(ctx, tryLockSQL, lockKey).Scan(&held); err != nil || !held {
-		conn.Release()
+	otherPod := pgtest.Repo(t, sweeplockpgx.New, db.Pool())
+	if held, err := otherPod.Try(ctx); err != nil || !held {
 		t.Fatalf("hold %v %v", held, err)
 	}
 	r.Once(ctx)
@@ -327,10 +361,9 @@ func TestLockHeldSkipsWork(t *testing.T) {
 	if tokenGone || marked {
 		t.Fatal("swept while another pod held the lock")
 	}
-	if _, err := conn.Exec(ctx, unlockSQL, lockKey); err != nil {
+	if err := otherPod.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
-	conn.Release()
 	sso.EXPECT().Revoke(gomock.Any(), "rt-held")
 	r.Once(ctx)
 	if err := db.Pool().QueryRow(ctx, sessionRowSQL, row.ID).Scan(&tokenGone, &marked); err != nil {
@@ -343,27 +376,9 @@ func TestLockHeldSkipsWork(t *testing.T) {
 
 func TestTwoSweepersDoTheWorkOnce(t *testing.T) {
 	t.Parallel()
-	r1, db, sso := openRunner(t)
-	logger := mocks.QuietLogger(gomock.NewController(t))
-	pool := db.Pool()
-	lock, err := NewPoolLock(pool)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r2, err := New(Options{
-		Lock:      lock,
-		Logins:    loginstatepgx.New(pool),
-		Codes:     authcodepgx.New(pool),
-		Confirms:  confirmpgx.New(pool),
-		Sessions:  sessionpgx.New(pool),
-		Mutations: mutationpgx.New(pool),
-		Clients:   oauthclientpgx.New(pool),
-		SSO:       sso,
-		Logger:    logger,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	opened := openRunner(t)
+	r1, db, sso := opened.runner, opened.db, opened.sso
+	r2 := runnerOver(t, db, sso)
 	ctx := t.Context()
 	seedCharacter(t, db, 36)
 	row, err := r1.sessions.Create(ctx, dbsession.Session{

@@ -17,12 +17,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/truewebber/gopkg/log"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-
-	"github.com/golang-jwt/jwt/v5"
 )
 
 const (
@@ -67,6 +66,8 @@ var (
 	errUserAgentRequired = errors.New("sso: user agent is required")
 	errHTTPRequired      = errors.New("sso: http client is required")
 	errLoggerRequired    = errors.New("sso: logger is required")
+	errNoRefreshToken    = errors.New("sso: no refresh token to revoke")
+	errRevokeRefused     = errors.New("sso: CCP did not accept the revoke")
 )
 
 type jwksState struct {
@@ -138,8 +139,6 @@ func (c *Client) PrepareLogin(scopes []string) (*sso.PreparedLogin, error) {
 	}, nil
 }
 
-// ExchangeCode takes the PKCE verifier from the persisted login_states row,
-// not process memory — any replica can finish the handshake.
 func (c *Client) ExchangeCode(ctx context.Context, code, verifier string) (*sso.CharacterToken, error) {
 	data := url.Values{
 		"grant_type":    {"authorization_code"},
@@ -148,7 +147,7 @@ func (c *Client) ExchangeCode(ctx context.Context, code, verifier string) (*sso.
 		"code_verifier": {verifier},
 		"redirect_uri":  {c.opts.CallbackURL},
 	}
-	payload, err := c.tokenRequest(ctx, data, c.opts.ClientID, c.opts.ClientSecret)
+	payload, err := c.tokenRequest(ctx, data)
 	if err != nil {
 		return nil, err
 	}
@@ -177,34 +176,50 @@ func (c *Client) AccessToken(ctx context.Context, refreshToken string) (*sso.Cha
 	return c.refresh(ctx, refreshToken)
 }
 
-func (c *Client) Revoke(ctx context.Context, refreshToken string) {
+func (c *Client) Revoke(ctx context.Context, refreshToken string) error {
 	if refreshToken == "" {
-		return
+		return errNoRefreshToken
 	}
-	data := url.Values{
+	req, err := c.formRequest(ctx, pathRevoke, url.Values{
 		"token_type_hint": {formRefreshToken},
 		"token":           {refreshToken},
 		formClientID:      {c.opts.ClientID},
-	}
-	req, err := nhttp.NewRequestWithContext(ctx, nhttp.MethodPost, c.endpoint(pathRevoke, nil), strings.NewReader(data.Encode()))
+	})
 	if err != nil {
-		c.logger.Error("sso: revoke request", "err", err)
-		c.access.drop(refreshToken)
+		return wrap("Revoke", err)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return wrap("Revoke", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != nhttp.StatusOK {
+		return fmt.Errorf("%w: status %d", errRevokeRefused, resp.StatusCode)
+	}
 
-		return
+	return nil
+}
+
+func (c *Client) ForgetAccess(refreshToken string) {
+	c.access.drop(refreshToken)
+}
+
+// CCP answers 400 when the client credentials are in both the Authorization header and the form.
+func (c *Client) formRequest(ctx context.Context, path string, data url.Values) (*nhttp.Request, error) {
+	if c.opts.ClientSecret != "" {
+		data.Del(formClientID)
+	}
+	req, err := nhttp.NewRequestWithContext(ctx, nhttp.MethodPost, c.endpoint(path, nil), strings.NewReader(data.Encode()))
+	if err != nil {
+		return nil, wrap("formRequest", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("User-Agent", c.opts.UserAgent)
 	if c.opts.ClientSecret != "" {
 		req.SetBasicAuth(c.opts.ClientID, c.opts.ClientSecret)
 	}
-	resp, err := c.http.Do(req)
-	if err != nil {
-		c.logger.Error("sso: revoke call", "err", err)
-	} else {
-		resp.Body.Close()
-	}
-	c.access.drop(refreshToken)
+
+	return req, nil
 }
 
 func (c *Client) endpoint(path string, q url.Values) string {
@@ -253,7 +268,7 @@ func (c *Client) exchangeRefresh(ctx context.Context, refreshToken string, fallb
 		formRefreshToken: {refreshToken},
 		formClientID:     {c.opts.ClientID},
 	}
-	payload, err := c.tokenRequest(ctx, data, c.opts.ClientID, c.opts.ClientSecret)
+	payload, err := c.tokenRequest(ctx, data)
 	if err != nil {
 		return nil, err
 	}
@@ -261,19 +276,10 @@ func (c *Client) exchangeRefresh(ctx context.Context, refreshToken string, fallb
 	return c.tokenFromPayload(ctx, payload, fallback)
 }
 
-func (c *Client) tokenRequest(ctx context.Context, data url.Values, clientID, secret string) (map[string]any, error) {
-	if secret != "" {
-		data.Del(formClientID)
-	}
-	req, err := nhttp.NewRequestWithContext(ctx, nhttp.MethodPost, c.endpoint(pathOAuthToken, nil), strings.NewReader(data.Encode()))
+func (c *Client) tokenRequest(ctx context.Context, data url.Values) (map[string]any, error) {
+	req, err := c.formRequest(ctx, pathOAuthToken, data)
 	if err != nil {
 		return nil, wrap("tokenRequest", err)
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Host", "login.eveonline.com")
-	req.Header.Set("User-Agent", c.opts.UserAgent)
-	if secret != "" {
-		req.SetBasicAuth(clientID, secret)
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {

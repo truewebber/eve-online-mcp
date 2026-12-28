@@ -26,23 +26,34 @@ func (c *Client) GetAllPages(ctx context.Context, path esi.Route, characterID *i
 	if capped < total {
 		c.logger.Info("esi: capping pages", "path", path.String(), "total", total, "capped", capped)
 	}
-	type box struct {
-		r   esi.Result
-		err error
-	}
-	ch := make(chan box, capped-1)
+	later := make(chan pageAnswer, capped-1)
 	for page := 2; page <= capped; page++ {
 		p := withPage(params, page)
 		go func() {
 			r, err := c.cachedGet(ctx, path, characterID, p, nil)
-			ch <- box{r, err}
+			later <- pageAnswer{r, err}
 		}()
 	}
+	joined, err := joinPages(first, later, capped-1)
+	if err != nil {
+		return esi.Result{}, err
+	}
+	joined.Pages, joined.Truncated = &total, capped < total
+
+	return joined, nil
+}
+
+type pageAnswer struct {
+	r   esi.Result
+	err error
+}
+
+func joinPages(first esi.Result, later <-chan pageAnswer, n int) (esi.Result, error) {
 	data := append([]any{}, j.Slice(first.Data)...)
 	oldest := first.AgeSeconds
 	allCached := first.FromCache
-	for range capped - 1 {
-		b := <-ch
+	for range n {
+		b := <-later
 		if b.err != nil {
 			return esi.Result{}, b.err
 		}
@@ -55,10 +66,7 @@ func (c *Client) GetAllPages(ctx context.Context, path esi.Route, characterID *i
 		allCached = allCached && b.r.FromCache
 	}
 
-	return esi.Result{
-		Data: data, FromCache: allCached, AgeSeconds: oldest,
-		ExpiresAt: first.ExpiresAt, Pages: &total, Truncated: capped < total,
-	}, nil
+	return esi.Result{Data: data, FromCache: allCached, AgeSeconds: oldest, ExpiresAt: first.ExpiresAt}, nil
 }
 
 type cursorWalk struct {

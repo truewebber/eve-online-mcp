@@ -14,8 +14,6 @@ const (
 	labelPath   = "path"
 )
 
-// Registry is the process Prometheus registry. Constructed in main and
-// injected; nothing reaches for a package-level default.
 type Registry struct {
 	reg *prometheus.Registry
 

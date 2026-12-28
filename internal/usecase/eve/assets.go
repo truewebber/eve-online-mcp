@@ -7,12 +7,9 @@ import (
 	"strings"
 
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-type assetsListIn struct {
+type AssetsListIn struct {
 	Location       string  `json:"location,omitempty"        jsonschema:"Case-insensitive substring of a station or structure name, e.g. 'Jita' or 'Amarr VIII'. A trade hub's short name such as 'Jita 4-4' means exactly that station. Empty means every location."`
 	MinValue       float64 `json:"min_value,omitempty"       jsonschema:"Hide locations holding less than this many ISK."`
 	Limit          int     `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
@@ -21,14 +18,14 @@ type assetsListIn struct {
 	ResponseFormat string  `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type assetsFindIn struct {
+type AssetsFindIn struct {
 	Name           string `json:"name"                      jsonschema:"Case-insensitive substring of the item type name, e.g. 'Drake' or 'Tritanium'."`
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	Offset         int    `json:"offset,omitempty"          jsonschema:"Skip this many rows of the result before returning any. The result carries the total, so this is how you continue a long list."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type assetsBlueprintsIn struct {
+type AssetsBlueprintsIn struct {
 	Page           int    `json:"page,omitempty"            jsonschema:"Which page of results to fetch, starting at 1. The result says which page it is and how many exist. Only reach for page 2 if the user asked for more than page 1 showed."`
 	Limit          int    `json:"limit,omitempty"           jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
@@ -40,33 +37,12 @@ type assetBucket struct {
 	types map[int]int
 }
 
-func registerAssets(s *mcp.Server) {
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_assets_list",
-		Title:       "Assets",
-		Description: "Assets grouped by the station or structure they sit in, with an ISK estimate.\n\nItems nested inside containers and ship holds are rolled up into the station that ultimately holds them. Valuation uses CCP's global average price per type, not a hub quote. ESI caches assets for a full hour.\n\nReturns: total_estimated_value, total_locations, locations[] sorted by value.",
-	}), sessionTool(eveAssetsList))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_assets_find",
-		Title:       "Find assets",
-		Description: "Locate a specific item across every hangar, container and ship hold.\n\nAnswers \"where did I leave my Orca\" or \"do I still have any Tritanium\". Searches personal assets only. Corporation hangars are eve_corp_assets_find.\n\nReturns: total_units, total_stacks, matches[].",
-	}), sessionTool(eveAssetsFind))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_assets_blueprints",
-		Title:       "Blueprints",
-		Description: "Blueprints with material/time efficiency and remaining runs.\n\nOriginals (BPO) can be used forever and report runs_left absent; copies (BPC) are consumed. Material efficiency (0-10) cuts input materials; time efficiency (0-20) cuts job duration.\n\nReturns: originals, copies, blueprints[] — the counts describe the page\nyou asked for.",
-	}), sessionTool(eveAssetsBlueprints))
-}
-
-func eveAssetsList(ctx context.Context, a *session.Session, in assetsListIn) (any, error) {
+func eveAssetsList(ctx context.Context, a *actor, in AssetsListIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
 	token, err := a.Character(ctx)
 	if err != nil {
-		return nil, wrap("eveAssetsList", err)
-	}
-	if err := a.RequireScope(token, "esi-assets.read_assets.v1", fAssets); err != nil {
 		return nil, wrap("eveAssetsList", err)
 	}
 	cid := token.CharacterID
@@ -78,46 +54,54 @@ func eveAssetsList(ctx context.Context, a *session.Session, in assetsListIn) (an
 	if len(assets) == 0 {
 		return map[string]any{fCharacter: token.CharacterName, fLocations: []any{}, fNote: "This character holds no personal assets (corp hangars are separate).", fDataAge: result.StaleNote()}, nil
 	}
-	roots := rootLocations(assets)
-	prices, err := a.Resolver.ReferencePrices(ctx)
+	valued, err := valueAssets(ctx, a, cid, assets)
 	if err != nil {
 		return nil, wrap("eveAssetsList", err)
 	}
-	var typeIDs []int
-	for _, i := range assets {
-		typeIDs = append(typeIDs, j.Int(i[fTypeID]))
-	}
-	typeNames, err := a.Resolver.Names(ctx, typeIDs, nil)
-	if err != nil {
-		return nil, wrap("eveAssetsList", err)
-	}
-	placeNames, err := a.Resolver.Names(ctx, valuesOf(roots), &cid)
-	if err != nil {
-		return nil, wrap("eveAssetsList", err)
-	}
-	location, err := locationAsked(ctx, a, in.Location)
+	valued.location, err = locationAsked(ctx, a, in.Location)
 	if err != nil {
 		return nil, err
 	}
-	buckets := assetBuckets(assets, roots, prices)
-	rows := assetLocationRows(assetLocIn{
-		buckets: buckets, placeNames: placeNames, typeNames: typeNames, prices: prices,
-		location: location, minValue: in.MinValue, itemsN: limitOr(in.Items, limitTopItems),
-	})
+	valued.minValue, valued.itemsN = in.MinValue, limitOr(in.Items, limitTopItems)
+
+	return merge(assetsListAnswer(in, valued), map[string]any{fCharacter: token.CharacterName, fDataAge: result.StaleNote()}), nil
+}
+
+func valueAssets(ctx context.Context, a *actor, cid int, assets []map[string]any) (assetLocIn, error) {
+	roots := rootLocations(assets)
+	prices, err := a.Resolver.ReferencePrices(ctx)
+	if err != nil {
+		return assetLocIn{}, wrap("valueAssets", err)
+	}
+	typeNames, err := a.Resolver.Names(ctx, collectTypeIDs(assets), nil)
+	if err != nil {
+		return assetLocIn{}, wrap("valueAssets", err)
+	}
+	placeNames, err := a.Resolver.Names(ctx, valuesOf(roots), &cid)
+	if err != nil {
+		return assetLocIn{}, wrap("valueAssets", err)
+	}
+
+	return assetLocIn{
+		buckets: assetBuckets(assets, roots, prices), placeNames: placeNames, typeNames: typeNames, prices: prices,
+	}, nil
+}
+
+func assetsListAnswer(in AssetsListIn, valued assetLocIn) map[string]any {
+	rows := assetLocationRows(valued)
 	sort.Slice(rows, func(i, k int) bool { return j.Float(rows[i]["value_isk"]) > j.Float(rows[k]["value_isk"]) })
 	paged := pageByOffset(rows, in.Offset, limitOr(in.Limit, limitShort), "Pass offset to continue, or filter with `location` / `min_value`.")
 	total := 0.0
-	for _, b := range buckets {
+	for _, b := range valued.buckets {
 		total += b.value
 	}
 
 	return merge(map[string]any{
-		fCharacter: token.CharacterName, fTotalEstimatedValue: isk(total),
-		"total_locations": len(buckets), "matching_locations": len(rows),
+		fTotalEstimatedValue: isk(total),
+		"total_locations":    len(valued.buckets), "matching_locations": len(rows),
 		fValuationBasis: valuationCCPAvg,
-		fDataAge:        result.StaleNote(),
 		fLocations:      project(paged.Rows, []string{fLocation, fValue, fDistinctTypes, fUnits}, concise(in.ResponseFormat)),
-	}, paged.fields), nil
+	}, paged.fields)
 }
 
 func assetBuckets(assets []map[string]any, roots map[int]int, prices map[int]map[string]float64) map[int]*assetBucket {
@@ -176,20 +160,18 @@ func assetLocationRows(in assetLocIn) []map[string]any {
 	return rows
 }
 
-// askedLocation is the location filter of the asset lists: a trade hub keeps its station alone,
-// any other text keeps the places whose name contains it.
 type askedLocation struct {
 	hub          *tradeHub
 	nameContains string
 }
 
-func locationAsked(ctx context.Context, a *session.Session, text string) (askedLocation, error) {
-	found, isHub, err := namedHub(ctx, a, text)
+func locationAsked(ctx context.Context, a *actor, text string) (askedLocation, error) {
+	named, err := namedHub(ctx, a, text)
 	if err != nil {
 		return askedLocation{}, err
 	}
-	if isHub {
-		return askedLocation{hub: &found.Hub, nameContains: ""}, nil
+	if named.found {
+		return askedLocation{hub: &named.station.Hub, nameContains: ""}, nil
 	}
 
 	return askedLocation{hub: nil, nameContains: strings.ToLower(strings.TrimSpace(text))}, nil
@@ -223,7 +205,7 @@ func topItemLines(types map[int]int, typeNames map[int]string, prices map[int]ma
 	return topItems
 }
 
-func eveAssetsFind(ctx context.Context, a *session.Session, in assetsFindIn) (any, error) {
+func eveAssetsFind(ctx context.Context, a *actor, in AssetsFindIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
@@ -234,20 +216,13 @@ func eveAssetsFind(ctx context.Context, a *session.Session, in assetsFindIn) (an
 	if err != nil {
 		return nil, wrap("eveAssetsFind", err)
 	}
-	if err := a.RequireScope(token, "esi-assets.read_assets.v1", fAssets); err != nil {
-		return nil, wrap("eveAssetsFind", err)
-	}
 	cid := token.CharacterID
 	result, err := a.ESI.GetAllPages(ctx, esiPath("characters", esiID(cid), "assets"), &cid, nil, pagesESI)
 	if err != nil {
 		return nil, wrap("eveAssetsFind", err)
 	}
 	items := j.Maps(result.Data)
-	var typeIDs []int
-	for _, i := range items {
-		typeIDs = append(typeIDs, j.Int(i[fTypeID]))
-	}
-	typeNames, err := a.Resolver.Names(ctx, typeIDs, nil)
+	typeNames, err := a.Resolver.Names(ctx, collectTypeIDs(items), nil)
 	if err != nil {
 		return nil, wrap("eveAssetsFind", err)
 	}
@@ -259,29 +234,35 @@ func eveAssetsFind(ctx context.Context, a *session.Session, in assetsFindIn) (an
 			fDataAge: result.StaleNote(),
 		}, nil
 	}
-	roots := rootLocations(items)
-	byID := map[int]map[string]any{}
-	for _, i := range items {
-		byID[j.Int(i["item_id"])] = i
+	found, err := placeAndPriceMatches(ctx, a, cid, assetFindInRows{matches: matches, roots: rootLocations(items), byID: itemsByID(items), typeNames: typeNames})
+	if err != nil {
+		return nil, wrap("eveAssetsFind", err)
 	}
+
+	return merge(assetsFindAnswer(in, assetFindRows(found)), map[string]any{fCharacter: token.CharacterName, fDataAge: result.StaleNote()}), nil
+}
+
+func placeAndPriceMatches(ctx context.Context, a *actor, cid int, found assetFindInRows) (assetFindInRows, error) {
 	placeSet := map[int]struct{}{}
-	for _, i := range matches {
-		if r, ok := roots[j.Int(i["item_id"])]; ok {
-			placeSet[r] = struct{}{}
+	for _, item := range found.matches {
+		if root, ok := found.roots[j.Int(item["item_id"])]; ok {
+			placeSet[root] = struct{}{}
 		}
 	}
-	placeNames, err := a.Resolver.Names(ctx, setToList(placeSet), &cid)
+	var err error
+	found.placeNames, err = a.Resolver.Names(ctx, setToList(placeSet), &cid)
 	if err != nil {
-		return nil, wrap("eveAssetsFind", err)
+		return assetFindInRows{}, wrap("placeAndPriceMatches", err)
 	}
-	prices, err := a.Resolver.ReferencePrices(ctx)
+	found.prices, err = a.Resolver.ReferencePrices(ctx)
 	if err != nil {
-		return nil, wrap("eveAssetsFind", err)
+		return assetFindInRows{}, wrap("placeAndPriceMatches", err)
 	}
-	rows := assetFindRows(assetFindInRows{
-		matches: matches, roots: roots, byID: byID,
-		typeNames: typeNames, placeNames: placeNames, prices: prices,
-	})
+
+	return found, nil
+}
+
+func assetsFindAnswer(in AssetsFindIn, rows []map[string]any) map[string]any {
 	sort.Slice(rows, func(i, k int) bool { return j.Int(rows[i][fQuantity]) > j.Int(rows[k][fQuantity]) })
 	paged := pageByOffset(rows, in.Offset, limitOr(in.Limit, limitMedium), "")
 	total := 0
@@ -290,10 +271,9 @@ func eveAssetsFind(ctx context.Context, a *session.Session, in assetsFindIn) (an
 	}
 
 	return merge(map[string]any{
-		fCharacter: token.CharacterName, fQuery: in.Name,
-		"total_units": total, "total_stacks": len(rows), fDataAge: result.StaleNote(),
+		fQuery: in.Name, "total_units": total, "total_stacks": len(rows),
 		fMatches: project(paged.Rows, []string{fItem, fQuantity, fLocation, fEstimatedValue}, concise(in.ResponseFormat)),
-	}, paged.fields), nil
+	}, paged.fields)
 }
 
 func assetFindMatches(items []map[string]any, typeNames map[int]string, name string) []map[string]any {
@@ -340,15 +320,12 @@ func assetFindRows(in assetFindInRows) []map[string]any {
 	return rows
 }
 
-func eveAssetsBlueprints(ctx context.Context, a *session.Session, in assetsBlueprintsIn) (any, error) {
+func eveAssetsBlueprints(ctx context.Context, a *actor, in AssetsBlueprintsIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
 	token, err := a.Character(ctx)
 	if err != nil {
-		return nil, wrap("eveAssetsBlueprints", err)
-	}
-	if err := a.RequireScope(token, "esi-characters.read_blueprints.v1", fBlueprints); err != nil {
 		return nil, wrap("eveAssetsBlueprints", err)
 	}
 	cid := token.CharacterID
@@ -360,52 +337,74 @@ func eveAssetsBlueprints(ctx context.Context, a *session.Session, in assetsBluep
 	if len(bps) == 0 {
 		return merge(map[string]any{fCharacter: token.CharacterName, fBlueprints: []any{}, fNote: "None owned.", fDataAge: result.StaleNote()}, pageByNumber(nil, in.Page, result.PageCount(), limitOr(in.Limit, limitLong)).fields), nil
 	}
-	var typeIDs, placeIDs []int
-	for _, b := range bps {
-		typeIDs = append(typeIDs, j.Int(b[fTypeID]))
-		placeIDs = append(placeIDs, j.Int(b["location_id"]))
-	}
-	typeNames, err := a.Resolver.Names(ctx, typeIDs, nil)
+	named, err := typeAndPlaceNames(ctx, a, bps, cid)
 	if err != nil {
 		return nil, wrap("eveAssetsBlueprints", err)
 	}
-	placeNames, err := a.Resolver.Names(ctx, placeIDs, &cid)
-	if err != nil {
-		return nil, wrap("eveAssetsBlueprints", err)
+	listed := blueprintRows(bps, named.types, named.places)
+	paged := pageByNumber(listed.rows, in.Page, result.PageCount(), limitOr(in.Limit, limitLong))
+
+	return merge(map[string]any{
+		fCharacter: token.CharacterName, "originals": listed.originals, "copies": listed.copies,
+		fDataAge:    result.StaleNote(),
+		fBlueprints: project(paged.Rows, []string{fBlueprint, fKind, fMaterialEfficiency, fTimeEfficiency, fRunsLeft}, concise(in.ResponseFormat)),
+	}, paged.fields), nil
+}
+
+type itemNames struct {
+	types, places map[int]string
+}
+
+func typeAndPlaceNames(ctx context.Context, a *actor, rows []map[string]any, cid int) (itemNames, error) {
+	placeIDs := make([]int, 0, len(rows))
+	for _, row := range rows {
+		placeIDs = append(placeIDs, j.Int(row["location_id"]))
 	}
-	var rows []map[string]any
-	orig, copies := 0, 0
+	types, err := a.Resolver.Names(ctx, collectTypeIDs(rows), nil)
+	if err != nil {
+		return itemNames{}, wrap("typeAndPlaceNames", err)
+	}
+	places, err := a.Resolver.Names(ctx, placeIDs, &cid)
+	if err != nil {
+		return itemNames{}, wrap("typeAndPlaceNames", err)
+	}
+
+	return itemNames{types: types, places: places}, nil
+}
+
+type blueprintList struct {
+	rows              []map[string]any
+	originals, copies int
+}
+
+func blueprintRows(bps []map[string]any, typeNames, placeNames map[int]string) blueprintList {
+	var listed blueprintList
 	for _, b := range bps {
 		kind := vOriginal
 		var runs any
 		if j.Float(b["runs"]) == -1 {
-			orig++
+			listed.originals++
 		} else {
 			kind = "copy"
 			runs = b["runs"]
-			copies++
+			listed.copies++
 		}
-		rows = append(rows, map[string]any{
+		listed.rows = append(listed.rows, map[string]any{
 			fBlueprint: typeNames[j.Int(b[fTypeID])], fKind: kind,
 			fMaterialEfficiency: b[fMaterialEfficiency], fTimeEfficiency: b[fTimeEfficiency],
 			fRunsLeft: runs, fLocation: nameOr(placeNames, j.Int(b["location_id"])),
 			fQuantity: b[fQuantity],
 		})
 	}
-	sort.Slice(rows, func(i, k int) bool {
-		if j.Str(rows[i][fKind]) != j.Str(rows[k][fKind]) {
-			return j.Str(rows[i][fKind]) == vOriginal
+	sort.Slice(listed.rows, func(i, k int) bool {
+		if j.Str(listed.rows[i][fKind]) != j.Str(listed.rows[k][fKind]) {
+			return j.Str(listed.rows[i][fKind]) == vOriginal
 		}
 
-		return j.Int(rows[i][fMaterialEfficiency]) > j.Int(rows[k][fMaterialEfficiency])
+		return j.Int(listed.rows[i][fMaterialEfficiency]) > j.Int(listed.rows[k][fMaterialEfficiency])
 	})
-	paged := pageByNumber(rows, in.Page, result.PageCount(), limitOr(in.Limit, limitLong))
 
-	return merge(map[string]any{
-		fCharacter: token.CharacterName, "originals": orig, "copies": copies,
-		fDataAge:    result.StaleNote(),
-		fBlueprints: project(paged.Rows, []string{fBlueprint, fKind, fMaterialEfficiency, fTimeEfficiency, fRunsLeft}, concise(in.ResponseFormat)),
-	}, paged.fields), nil
+	return listed
 }
 
 func valuesOf(m map[int]int) []int {

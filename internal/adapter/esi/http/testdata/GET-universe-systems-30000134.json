@@ -1,0 +1,158 @@
+{
+  "method": "GET",
+  "path": "/universe/systems/30000134",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 02:53:48 GMT",
+    "Etag": "W/\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Mon, 28 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Sun, 27 Dec 2026 11:03:23 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "12",
+    "X-Esi-Request-Id": "2ae8e501-4852-45b5-8099-2bf66737998f"
+  },
+  "body": {
+    "constellation_id": 20000019,
+    "name": "Hykkota",
+    "planets": [
+      {
+        "asteroid_belts": [
+          40008526
+        ],
+        "planet_id": 40008525
+      },
+      {
+        "moons": [
+          40008528
+        ],
+        "planet_id": 40008527
+      },
+      {
+        "moons": [
+          40008530,
+          40008531,
+          40008532,
+          40008533,
+          40008534,
+          40008535,
+          40008536,
+          40008537,
+          40008538,
+          40008539,
+          40008540,
+          40008541,
+          40008542,
+          40008543,
+          40008544
+        ],
+        "planet_id": 40008529
+      },
+      {
+        "moons": [
+          40008546,
+          40008547,
+          40008548,
+          40008549,
+          40008550,
+          40008551,
+          40008552,
+          40008553,
+          40008554,
+          40008555,
+          40008556,
+          40008557,
+          40008558,
+          40008559,
+          40008560,
+          40008561,
+          40008562,
+          40008563,
+          40008564
+        ],
+        "planet_id": 40008545
+      },
+      {
+        "asteroid_belts": [
+          40008585
+        ],
+        "moons": [
+          40008566,
+          40008567,
+          40008568,
+          40008569,
+          40008570,
+          40008571,
+          40008572,
+          40008573,
+          40008574,
+          40008575,
+          40008576,
+          40008577,
+          40008578,
+          40008579,
+          40008580,
+          40008581,
+          40008582,
+          40008583,
+          40008584
+        ],
+        "planet_id": 40008565
+      },
+      {
+        "asteroid_belts": [
+          40008587,
+          40008588,
+          40008589,
+          40008591
+        ],
+        "moons": [
+          40008590,
+          40008592,
+          40008593,
+          40008594,
+          40008595,
+          40008596,
+          40008597,
+          40008598,
+          40008599,
+          40008600,
+          40008601,
+          40008602,
+          40008603,
+          40008604
+        ],
+        "planet_id": 40008586
+      }
+    ],
+    "position": {
+      "x": -146700680788000000.0,
+      "y": 51392265432600000.0,
+      "z": 105853589168000000.0
+    },
+    "security_class": "B",
+    "security_status": 0.8236534595489502,
+    "star_id": 40008524,
+    "stargates": [
+      50006031,
+      50006032,
+      50006033,
+      50016550
+    ],
+    "stations": [
+      60003109,
+      60003148
+    ],
+    "system_id": 30000134
+  }
+}

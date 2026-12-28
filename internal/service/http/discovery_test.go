@@ -136,7 +136,7 @@ func TestIndexAdvertisesDiscoveryAndCallbackPagesAreNoIndex(t *testing.T) {
 		t.Fatalf("index is noindex:\n%s", index)
 	}
 	rec := httptest.NewRecorder()
-	writePage(rec, pageGeneric, "")
+	writePage(rec, errLoginFailed, "")
 	if !strings.Contains(rec.Body.String(), headNoIndex) {
 		t.Fatalf("error page indexable:\n%s", rec.Body.String())
 	}
@@ -219,7 +219,9 @@ func TestMCPRegistryAuthUnsetIs404(t *testing.T) {
 	t.Parallel()
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/.well-known/mcp-registry-auth", nil)
-	(&API{Logger: mocks.QuietLogger(gomock.NewController(t))}).GetMCPRegistryAuth(rec, req)
+	h := plainAPI(t)
+	h.registryAuth = nil
+	h.GetMCPRegistryAuth(rec, req)
 	if rec.Code != http.StatusNotFound || rec.Header().Get("Cache-Control") != noStore {
 		t.Fatalf("status %d, cache-control %q", rec.Code, rec.Header().Get("Cache-Control"))
 	}

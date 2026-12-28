@@ -19,10 +19,14 @@ type Code struct {
 	ExpiresAt     time.Time
 }
 
-// Tokens of rows the sweep deleted, to revoke at CCP after the commit.
+type Cleared struct {
+	CharacterID  int64
+	RefreshToken string
+}
+
 type Swept struct {
-	Count  int64
-	Tokens []string
+	Count   int64
+	Cleared []Cleared
 }
 
 //go:generate go tool go.uber.org/mock/mockgen -destination=../../mocks/authcode.go -package=mocks -mock_names=Repository=MockAuthcodeRepository github.com/truewebber/eve-online-mcp/internal/domain/authcode Repository
@@ -31,4 +35,5 @@ type Repository interface {
 	Get(ctx context.Context, value string) (*Code, error)
 	Take(ctx context.Context, value string) (*Code, error)
 	SweepExpired(ctx context.Context) (Swept, error)
+	HasUnexpired(ctx context.Context, characterID int64) (bool, error)
 }

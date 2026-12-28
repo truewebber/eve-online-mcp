@@ -34,7 +34,7 @@ secrets_inventory:
   login_states.state:   {holder: postgres,           transit: "browser URL (to CCP and back)",            ttl: 15m,      leak: "useless alone: consumed once, binds no tokens"}
   pkce_verifier_ours:   {holder: postgres,           transit: never,                                      ttl: 15m,      leak: "needs matching EVE code too"}
   eve_auth_code:        {holder: nobody,             transit: "eve_sso -> browser URL -> eve_mcp",        ttl: "5m, single use", leak: "unusable without pkce_verifier_ours (in PG)"}
-  eve_refresh_token:    {holder: "postgres (auth_codes -> sessions)", transit: "eve_sso -> eve_mcp (TLS)", ttl: "revoked at CCP and cleared from the row when the session ends, including on expiry (DB.md sweeps)", leak: "CROWN JEWELS: full account read. Never sent to client or browser"}
+  eve_refresh_token:    {holder: "postgres (auth_codes -> sessions)", transit: "eve_sso -> eve_mcp (TLS)", ttl: "cleared from the row when the session ends, including on expiry (DB.md sweeps); revoked at CCP when the character is left with no sign-in (SPEC §3.1)", leak: "CROWN JEWELS: full account read. Never sent to client or browser"}
   eve_access_token:     {holder: "eve_mcp process memory", transit: "eve_mcp -> esi header (TLS)",        ttl: 20m,      leak: "20 min of access; not persisted anywhere"}
   client_pkce_verifier: {holder: mcp_client,         transit: "mcp_client -> eve_mcp at token exchange",  ttl: minutes,  leak: "useless without our auth code"}
   our_auth_code:        {holder: postgres,           transit: "eve_mcp -> browser URL -> client callback",ttl: "2m, single use", leak: "unusable without client_pkce_verifier (in the app)"}
@@ -72,7 +72,9 @@ flows:
       server_does: "consume login_states; POST eve_sso /v2/oauth/token
                     (EVE_CODE + our pkce_verifier [+ CLIENT_SECRET]) -> eve tokens;
                     CHECK granted scp covers the build's required set (SPEC §3.2);
-                    upsert postgres.characters; park grant in postgres.auth_codes; mint OUR_CODE"
+                    ONE TRANSACTION: pg_advisory_xact_lock(character_id)
+                    -> upsert postgres.characters -> park grant in postgres.auth_codes;
+                    mint OUR_CODE"
       result: "302 -> client redirect_uri?code=OUR_CODE&state=mcp_state&iss=PUBLIC_URL"
       invariant: "EVE tokens NEVER enter this redirect — only our one-time code"
       short_grant: "no code minted, no session; 302 -> client redirect_uri?error=access_denied;
@@ -92,8 +94,9 @@ flows:
                     -> insert sessions row (grant moves in) -> commit -> issue JWTs (sub=character, sid)"
       why_the_lock: "two exchanges for one character would each revoke only the
                      predecessors their snapshot sees, then collide on sessions_one_live"
-      after_commit: "POST eve_sso /v2/oauth/revoke for the predecessor's refresh token,
-                     best effort, failure logged only — never inside the transaction"
+      after_commit: "nothing is sent to eve_sso: a revoke ends every grant of the character,
+                     the new session's included (SPEC §3.1). The predecessor's refresh token
+                     is cleared from its row and that is all"
       result: "access + refresh JWT -> client storage"
 
   tool_call:
@@ -124,7 +127,10 @@ flows:
 
   logout:
     - {from: mcp_client, to: eve_mcp, via: "eve_auth_logout",
-       server_does: "revoke session; soft-delete character; after commit revoke session.refresh_token at CCP"}
+       server_does: "revoke session; then, unless another sign-in of the character is parked in
+                     auth_codes: soft-delete character and, after commit, POST eve_sso
+                     /v2/oauth/revoke for session.refresh_token, best effort, failure logged
+                     with the status and never the token"}
 ```
 
 ## Leak audit — what cannot escape, by construction
@@ -147,7 +153,9 @@ flows:
    player who signs in once and never returns leaves nothing usable in
    this database, and one best-effort call at CCP behind that — the
    difference between a lifetime that is stated and one that is
-   enforced.
+   enforced. A token that a new sign-in replaced is cleared from its row
+   at once and revoked at CCP only when the character's last session
+   ends (SPEC §3.1); in between nobody holds it.
 5. **Postgres is where account access rests** (refresh tokens); the JWT
    signing key lives separately, in the `HMAC_KEY` env secret. A
    database backup alone still exposes the EVE grants — DB.md's rule
@@ -179,7 +187,9 @@ above.
    soft-deleted still occupies a row forever, and the defence would be
    a comment rather than a bound (DB.md `oauth_clients`).
 5. Revoking at CCP never happens inside a database transaction, and
-   never before the replacement session is committed.
+   never while the character has a live session or a sign-in parked in
+   `auth_codes`: one revoke ends every grant of the character
+   (SPEC §3.1).
 6. A login that came back with fewer scopes than the build requires
    never becomes a session (SPEC §3.2). This is a usability rule with a
    security shape: the alternative is a session whose grant is known to

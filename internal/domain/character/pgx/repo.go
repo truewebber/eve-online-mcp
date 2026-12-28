@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/truewebber/eve-online-mcp/internal/domain/character"
-	"github.com/truewebber/eve-online-mcp/internal/postgres"
-
 	jackpgx "github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/truewebber/eve-online-mcp/internal/domain/character"
+	"github.com/truewebber/eve-online-mcp/internal/postgres"
 )
 
 type Repo struct {
@@ -35,12 +35,14 @@ const (
 		WHERE character_id = $1 AND deleted_at IS NULL`
 )
 
-func New(pool *pgxpool.Pool) *Repo {
+var errPoolRequired = errors.New("character/pgx: pool is required")
+
+func New(pool *pgxpool.Pool) (*Repo, error) {
 	if pool == nil {
-		panic("character/pgx: pool is required")
+		return nil, errPoolRequired
 	}
 
-	return &Repo{pool: pool}
+	return &Repo{pool: pool}, nil
 }
 
 func (r *Repo) Upsert(ctx context.Context, c character.Character) error {

@@ -3,6 +3,7 @@ package pgx
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -15,14 +16,17 @@ import (
 )
 
 const (
-	characterID int64 = 2112000019
-	capMailSend       = "mail_send"
-	ageSQL            = `UPDATE mutations SET created_at = now() - interval '2 hours' WHERE id = $1`
-	ageOldSQL         = `UPDATE mutations SET created_at = now() - interval '91 days' WHERE character_id = $1 AND summary = $2`
-	listSQL           = `
+	characterID      int64 = 2112000019
+	capMailSend            = "mail_send"
+	ageSQL                 = `UPDATE mutations SET created_at = now() - interval '2 hours' WHERE id = $1`
+	ageOldSQL              = `UPDATE mutations SET created_at = now() - interval '91 days' WHERE character_id = $1 AND summary = $2`
+	ageAlmostHourSQL       = `UPDATE mutations SET created_at = now() - interval '59 minutes' WHERE character_id = $1 AND summary = $2`
+	listSQL                = `
 		SELECT tool, summary, outcome, esi_status, error
 		FROM mutations WHERE character_id = $1 ORDER BY id`
 	firstIDSQL = `SELECT id FROM mutations WHERE character_id = $1 ORDER BY id LIMIT 1`
+
+	seedCharacterSQL = `INSERT INTO characters (character_id, name, owner_hash) VALUES ($1, 'P', 'h')`
 )
 
 var errOverCap = errors.New("mail cap")
@@ -31,12 +35,11 @@ func openRepo(t *testing.T) *Repo {
 	t.Helper()
 	db := pgtest.Open(t, mocks.QuietLogger(gomock.NewController(t)))
 	ctx := t.Context()
-	if _, err := db.Pool().Exec(ctx, `
-		INSERT INTO characters (character_id, name, owner_hash) VALUES ($1, 'P', 'h')`, characterID); err != nil {
+	if _, err := db.Pool().Exec(ctx, seedCharacterSQL, characterID); err != nil {
 		t.Fatal(err)
 	}
 
-	return New(db.Pool())
+	return pgtest.Repo(t, New, db.Pool())
 }
 
 func appendOK(t *testing.T, repo *Repo, summary string) {
@@ -69,9 +72,14 @@ func TestMailCapCountsOnlyRecentOK(t *testing.T) {
 	if _, err := repo.pool.Exec(ctx, ageSQL, firstID); err != nil {
 		t.Fatal(err)
 	}
+	const almostAnHourAgo = "mail to 1 recipients, subject 'almost an hour ago'"
+	appendOK(t, repo, almostAnHourAgo)
+	if _, err := repo.pool.Exec(ctx, ageAlmostHourSQL, characterID, almostAnHourAgo); err != nil {
+		t.Fatal(err)
+	}
 	n, err := repo.CountMailCap(ctx, characterID)
-	if err != nil || n != 1 {
-		t.Fatalf("count %d %v", n, err)
+	if err != nil || n != 2 {
+		t.Fatalf("a mail sent 59 minutes ago and one sent now count, the failed one and the one of two hours ago do not: %d %v", n, err)
 	}
 }
 
@@ -123,6 +131,32 @@ func TestDeleteOld(t *testing.T) {
 	}
 }
 
+func sendUnderHold(ctx context.Context, repo *Repo) error {
+	hold, err := repo.HoldMailCap(ctx, characterID)
+	if err != nil {
+		return err
+	}
+	if hold.Count >= 5 {
+		if relErr := hold.Release(errOverCap); relErr != nil {
+			return fmt.Errorf("release the hold: %w", relErr)
+		}
+
+		return errOverCap
+	}
+	err = hold.Do(func(ctx context.Context) error {
+		return repo.Append(ctx, mutation.Mutation{
+			CharacterID: characterID, Tool: mutation.ToolMailSend, Capability: capMailSend,
+			ArgsDigest: "race16bytesxxxxx", Summary: "mail to 1 recipients, subject 'fifth'",
+			Outcome: mutation.OutcomeOK,
+		})
+	})
+	if relErr := hold.Release(err); err == nil {
+		err = relErr
+	}
+
+	return err
+}
+
 func TestHoldSerializesFifthMail(t *testing.T) {
 	t.Parallel()
 	repo := openRepo(t)
@@ -133,35 +167,7 @@ func TestHoldSerializesFifthMail(t *testing.T) {
 	var wg sync.WaitGroup
 	errc := make(chan error, 2)
 	for range 2 {
-		wg.Go(func() {
-			hold, err := repo.HoldMailCap(ctx, characterID)
-			if err != nil {
-				errc <- err
-
-				return
-			}
-			if hold.Count >= 5 {
-				if relErr := hold.Release(errOverCap); relErr != nil {
-					errc <- relErr
-
-					return
-				}
-				errc <- errOverCap
-
-				return
-			}
-			err = hold.Do(func(ctx context.Context) error {
-				return repo.Append(ctx, mutation.Mutation{
-					CharacterID: characterID, Tool: mutation.ToolMailSend, Capability: capMailSend,
-					ArgsDigest: "race16bytesxxxxx", Summary: "mail to 1 recipients, subject 'fifth'",
-					Outcome: mutation.OutcomeOK,
-				})
-			})
-			if relErr := hold.Release(err); err == nil {
-				err = relErr
-			}
-			errc <- err
-		})
+		wg.Go(func() { errc <- sendUnderHold(ctx, repo) })
 	}
 	wg.Wait()
 	close(errc)
@@ -182,5 +188,12 @@ func TestHoldSerializesFifthMail(t *testing.T) {
 	n, err := repo.CountMailCap(ctx, characterID)
 	if err != nil || n != 5 {
 		t.Fatalf("after %d %v", n, err)
+	}
+}
+
+func TestNewRefusesNoPool(t *testing.T) {
+	t.Parallel()
+	if repo, err := New(nil); !errors.Is(err, errPoolRequired) || repo != nil {
+		t.Fatalf("repo %v err %v", repo, err)
 	}
 }

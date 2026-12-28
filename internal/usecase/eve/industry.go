@@ -6,54 +6,31 @@ import (
 	"sort"
 	"time"
 
+	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-type industryJobsIn struct {
+type IndustryJobsIn struct {
 	IncludeCompleted *bool  `json:"include_completed,omitempty" jsonschema:"Also return jobs that already delivered. Default false."`
 	Limit            int    `json:"limit,omitempty"             jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	ResponseFormat   string `json:"response_format,omitempty"   jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-type industryPlanetsIn struct {
+type IndustryPlanetsIn struct {
 	Detail *bool `json:"detail,omitempty" jsonschema:"Fetch each colony's layout to report extractor expiry and stored output. Default false."`
 }
 
-type industryMiningIn struct {
+type IndustryMiningIn struct {
 	Limit  int `json:"limit,omitempty"  jsonschema:"Maximum rows to return. Keep it small — every row costs context. Results say truncated when more exist."`
 	Offset int `json:"offset,omitempty" jsonschema:"Skip this many rows of the result before returning any. The result carries the total, so this is how you continue a long list."`
 }
 
-func registerIndustry(s *mcp.Server) {
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_industry_jobs",
-		Title:       "Industry jobs",
-		Description: "Manufacturing, research, invention and reaction jobs with time remaining.\n\nJobs whose end time has passed show ready: true — they are finished but still need collecting in game.\n\nReturns: active_jobs, ready_to_deliver, jobs[] sorted by end time.",
-	}), sessionTool(eveIndustryJobs))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_industry_planets",
-		Title:       "Planetary colonies",
-		Description: "Planetary interaction colonies: where they are and whether they have stalled.\n\nPass detail=true to get extractor_expires_in per colony — anything reading \"expired\" is currently earning nothing.\n\nReturns: colony_count, colonies[].",
-	}), sessionTool(eveIndustryPlanets))
-	addTool(s, reading(&mcp.Tool{
-		Name:        "eve_industry_mining",
-		Title:       "Mining ledger",
-		Description: "Mining ledger for the last ~30 days, aggregated by ore type and valued.\n\nValues use CCP's global average price. Returns: total_estimated_value, top_systems[], ores[] sorted by volume.",
-	}), sessionTool(eveIndustryMining))
-}
-
-func eveIndustryJobs(ctx context.Context, a *session.Session, in industryJobsIn) (any, error) {
+func eveIndustryJobs(ctx context.Context, a *actor, in IndustryJobsIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
 	token, err := a.Character(ctx)
 	if err != nil {
-		return nil, wrap("eveIndustryJobs", err)
-	}
-	if err := a.RequireScope(token, "esi-industry.read_character_jobs.v1", "industry jobs"); err != nil {
 		return nil, wrap("eveIndustryJobs", err)
 	}
 	cid := token.CharacterID
@@ -68,12 +45,9 @@ func eveIndustryJobs(ctx context.Context, a *session.Session, in industryJobsIn)
 	})
 }
 
-func eveIndustryPlanets(ctx context.Context, a *session.Session, in industryPlanetsIn) (any, error) {
+func eveIndustryPlanets(ctx context.Context, a *actor, in IndustryPlanetsIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
-		return nil, wrap("eveIndustryPlanets", err)
-	}
-	if err := a.RequireScope(token, "esi-planets.manage_planets.v1", "planetary colonies"); err != nil {
 		return nil, wrap("eveIndustryPlanets", err)
 	}
 	cid := token.CharacterID
@@ -85,22 +59,9 @@ func eveIndustryPlanets(ctx context.Context, a *session.Session, in industryPlan
 	if len(colonies) == 0 {
 		return map[string]any{fCharacter: token.CharacterName, "colonies": []any{}, fNote: "No PI colonies.", fDataAge: result.StaleNote()}, nil
 	}
-	idSet := map[int]struct{}{}
-	for _, c := range colonies {
-		idSet[j.Int(c["planet_id"])] = struct{}{}
-		idSet[j.Int(c["solar_system_id"])] = struct{}{}
-	}
-	names, err := a.Resolver.Names(ctx, setToList(idSet), nil)
+	rows, err := colonyRows(ctx, a, colonies)
 	if err != nil {
 		return nil, wrap("eveIndustryPlanets", err)
-	}
-	var rows []map[string]any
-	for _, c := range colonies {
-		rows = append(rows, map[string]any{
-			"planet": names[j.Int(c["planet_id"])], fSystem: names[j.Int(c["solar_system_id"])],
-			fType: c["planet_type"], "upgrade_level": c["upgrade_level"],
-			"pins": c["num_pins"], "planet_id": c["planet_id"],
-		})
 	}
 	ages := []float64{result.AgeSeconds}
 	if boolDef(in.Detail, false) {
@@ -113,12 +74,43 @@ func eveIndustryPlanets(ctx context.Context, a *session.Session, in industryPlan
 	}, nil
 }
 
-func eveIndustryMining(ctx context.Context, a *session.Session, in industryMiningIn) (any, error) {
+func colonyRows(ctx context.Context, a *actor, colonies []map[string]any) ([]map[string]any, error) {
+	systemIDs := map[int]struct{}{}
+	for _, c := range colonies {
+		systemIDs[j.Int(c["solar_system_id"])] = struct{}{}
+	}
+	systems, err := a.Resolver.Names(ctx, setToList(systemIDs), nil)
+	if err != nil {
+		return nil, wrap("colonyRows", err)
+	}
+	rows := make([]map[string]any, 0, len(colonies))
+	for _, c := range colonies {
+		planetID := j.Int(c["planet_id"])
+		planet := celestialName(ctx, a, esiPath("universe", "planets", esiID(planetID)), planetID)
+		rows = append(rows, map[string]any{
+			"planet": planet, fSystem: systems[j.Int(c["solar_system_id"])],
+			fType: c["planet_type"], "upgrade_level": c["upgrade_level"],
+			"pins": c["num_pins"], "planet_id": c["planet_id"],
+		})
+	}
+
+	return rows, nil
+}
+
+// /universe/names knows neither a planet nor a moon and answers 404 to a whole request that holds one; each is named
+// at its own endpoint.
+func celestialName(ctx context.Context, a *actor, path esi.Route, id int) string {
+	found, err := a.ESI.Get(ctx, path, nil, nil, nil)
+	if err != nil {
+		a.Logger.Error("eve: celestial name", "id", id, "err", err)
+	}
+
+	return nameOr(map[int]string{id: j.Str(j.Map(found.Data)[fName])}, id)
+}
+
+func eveIndustryMining(ctx context.Context, a *actor, in IndustryMiningIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
-		return nil, wrap("eveIndustryMining", err)
-	}
-	if err := a.RequireScope(token, "esi-industry.read_character_mining.v1", "the mining ledger"); err != nil {
 		return nil, wrap("eveIndustryMining", err)
 	}
 	cid := token.CharacterID
@@ -209,7 +201,7 @@ type jobsView struct {
 	conciseMode, withInstaller bool
 }
 
-func industryJobsResult(ctx context.Context, a *session.Session, in jobsView) (map[string]any, error) {
+func industryJobsResult(ctx context.Context, a *actor, in jobsView) (map[string]any, error) {
 	jobs := j.Maps(in.data)
 	if len(jobs) == 0 {
 		return map[string]any{
@@ -218,30 +210,12 @@ func industryJobsResult(ctx context.Context, a *session.Session, in jobsView) (m
 			fDataAge: in.stale,
 		}, nil
 	}
-	idSet := map[int]struct{}{}
-	placeSet := map[int]struct{}{}
-	people := map[int]struct{}{}
-	for _, job := range jobs {
-		idSet[j.Int(job["blueprint_type_id"])] = struct{}{}
-		if j.Int(job["product_type_id"]) != 0 {
-			idSet[j.Int(job["product_type_id"])] = struct{}{}
-		}
-		loc := j.Int(job["station_id"])
-		if loc == 0 {
-			loc = j.Int(job["output_location_id"])
-		}
-		if loc != 0 {
-			placeSet[loc] = struct{}{}
-		}
-		if in.withInstaller && j.Int(job["installer_id"]) != 0 {
-			people[j.Int(job["installer_id"])] = struct{}{}
-		}
-	}
-	names, err := a.Resolver.Names(ctx, append(setToList(idSet), setToList(people)...), nil)
+	named, placed := industryJobIDs(jobs, in.withInstaller)
+	names, err := a.Resolver.Names(ctx, named, nil)
 	if err != nil {
 		return nil, wrap("industryJobsResult", err)
 	}
-	places, err := a.Resolver.Names(ctx, setToList(placeSet), &in.cid)
+	places, err := a.Resolver.Names(ctx, placed, &in.cid)
 	if err != nil {
 		return nil, wrap("industryJobsResult", err)
 	}
@@ -259,6 +233,28 @@ func industryJobsResult(ctx context.Context, a *session.Session, in jobsView) (m
 	}, paged.fields), nil
 }
 
+func industryJobIDs(jobs []map[string]any, withInstaller bool) ([]int, []int) {
+	idSet, placeSet := map[int]struct{}{}, map[int]struct{}{}
+	for _, job := range jobs {
+		idSet[j.Int(job["blueprint_type_id"])] = struct{}{}
+		if j.Int(job["product_type_id"]) != 0 {
+			idSet[j.Int(job["product_type_id"])] = struct{}{}
+		}
+		loc := j.Int(job["station_id"])
+		if loc == 0 {
+			loc = j.Int(job["output_location_id"])
+		}
+		if loc != 0 {
+			placeSet[loc] = struct{}{}
+		}
+		if withInstaller && j.Int(job["installer_id"]) != 0 {
+			idSet[j.Int(job["installer_id"])] = struct{}{}
+		}
+	}
+
+	return setToList(idSet), setToList(placeSet)
+}
+
 func industryJobRows(jobs []map[string]any, names, places map[int]string, withInstaller bool) []map[string]any {
 	now := time.Now().UTC()
 	rows := make([]map[string]any, 0, len(jobs))
@@ -271,14 +267,7 @@ func industryJobRows(jobs []map[string]any, names, places map[int]string, withIn
 }
 
 func industryJobRow(job map[string]any, names, places map[int]string, withInstaller bool, now time.Time) map[string]any {
-	end := parseTime(j.Str(job["end_date"]))
-	ready := end != nil && !end.After(now)
-	ends := vUnknown
-	if ready {
-		ends = "ready to deliver"
-	} else if end != nil {
-		ends = humanDelta(end.Sub(now))
-	}
+	ends, ready := jobEnds(job, now)
 	product := names[j.Int(job["product_type_id"])]
 	if product == "" {
 		product = names[j.Int(job["blueprint_type_id"])]
@@ -308,9 +297,10 @@ type jobCounts struct {
 func industryJobCounts(rows []map[string]any) jobCounts {
 	var out jobCounts
 	for _, r := range rows {
-		if j.Bool(r["ready"]) {
+		switch {
+		case j.Bool(r["ready"]):
 			out.ready++
-		} else {
+		case j.Str(r[fStatus]) == jobStatusActive:
 			out.active++
 		}
 	}
@@ -318,7 +308,30 @@ func industryJobCounts(rows []map[string]any) jobCounts {
 	return out
 }
 
-func decorateColonyDetails(ctx context.Context, a *session.Session, cid int, colonies, rows []map[string]any) []float64 {
+const (
+	jobStatusActive = "active"
+	jobStatusReady  = "ready"
+)
+
+// ESI can leave the status of a finished job at "active" until somebody delivers it, so a running job whose end date
+// has passed is ready.
+func jobEnds(job map[string]any, now time.Time) (string, bool) {
+	status := j.Str(job[fStatus])
+	if status != jobStatusActive && status != jobStatusReady {
+		return status, false
+	}
+	end := parseTime(j.Str(job["end_date"]))
+	switch {
+	case status == jobStatusReady, end != nil && !end.After(now):
+		return "ready to deliver", true
+	case end == nil:
+		return vUnknown, false
+	default:
+		return humanDelta(end.Sub(now)), false
+	}
+}
+
+func decorateColonyDetails(ctx context.Context, a *actor, cid int, colonies, rows []map[string]any) []float64 {
 	now := time.Now().UTC()
 	var ages []float64
 	for i, c := range colonies {
@@ -336,7 +349,7 @@ type colonyDecorate struct {
 	now         time.Time
 }
 
-func decorateColonyDetail(ctx context.Context, a *session.Session, in colonyDecorate) (float64, bool) {
+func decorateColonyDetail(ctx context.Context, a *actor, in colonyDecorate) (float64, bool) {
 	layout, err := a.ESI.Get(ctx, esiPath("characters", esiID(in.cid), "planets", esiID(j.Int(in.colony["planet_id"]))), &in.cid, nil, nil)
 	if err != nil {
 		return 0, false
@@ -377,7 +390,7 @@ func colonyExtractorExpiry(pins []map[string]any, now time.Time) string {
 	return humanDelta(soonest.Sub(now))
 }
 
-func colonyStored(ctx context.Context, a *session.Session, pins []map[string]any) (map[string]int, error) {
+func colonyStored(ctx context.Context, a *actor, pins []map[string]any) (map[string]int, error) {
 	stored := map[int]int{}
 	for _, p := range pins {
 		for _, content := range j.Maps(p["contents"]) {

@@ -1,0 +1,113 @@
+{
+  "method": "GET",
+  "path": "/universe/systems/30000138",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 02:53:48 GMT",
+    "Etag": "W/\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Mon, 28 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Sun, 27 Dec 2026 11:03:23 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "12",
+    "X-Esi-Request-Id": "c3cb6033-f0b0-42af-9ea1-a680ab22d264"
+  },
+  "body": {
+    "constellation_id": 20000019,
+    "name": "Ikuchi",
+    "planets": [
+      {
+        "planet_id": 40008854
+      },
+      {
+        "planet_id": 40008855
+      },
+      {
+        "asteroid_belts": [
+          40008857
+        ],
+        "moons": [
+          40008858
+        ],
+        "planet_id": 40008856
+      },
+      {
+        "asteroid_belts": [
+          40008860,
+          40008861
+        ],
+        "moons": [
+          40008862
+        ],
+        "planet_id": 40008859
+      },
+      {
+        "asteroid_belts": [
+          40008864
+        ],
+        "moons": [
+          40008865,
+          40008866
+        ],
+        "planet_id": 40008863
+      },
+      {
+        "asteroid_belts": [
+          40008876,
+          40008883,
+          40008885,
+          40008887
+        ],
+        "moons": [
+          40008868,
+          40008869,
+          40008870,
+          40008871,
+          40008872,
+          40008873,
+          40008874,
+          40008875,
+          40008877,
+          40008878,
+          40008879,
+          40008880,
+          40008881,
+          40008882,
+          40008884,
+          40008886
+        ],
+        "planet_id": 40008867
+      }
+    ],
+    "position": {
+      "x": -137996816819160930.0,
+      "y": 63157462493689000.0,
+      "z": 114295800169879070.0
+    },
+    "security_class": "A",
+    "security_status": 0.9490000009536743,
+    "star_id": 40008853,
+    "stargates": [
+      50010438,
+      50010439,
+      50013926,
+      50013927
+    ],
+    "stations": [
+      60000394,
+      60000403,
+      60006427
+    ],
+    "system_id": 30000138
+  }
+}

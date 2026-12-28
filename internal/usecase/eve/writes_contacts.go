@@ -9,19 +9,16 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-type contactsSetIn struct {
+type ContactsSetIn struct {
 	Names        []string `json:"names"                   jsonschema:"Exact character, corporation or alliance names."`
 	Standing     float64  `json:"standing"                jsonschema:"-10.0 to 10.0."`
 	Watched      *bool    `json:"watched,omitempty"       jsonschema:"Add to the watch list. Characters only."`
 	ConfirmToken string   `json:"confirm_token,omitempty" jsonschema:"Leave empty on the first call: the tool returns a preview of exactly what it would do plus a single-use token. Show that preview to the user, get an explicit yes, then call again with identical arguments and the token here."`
 }
 
-type contactsDeleteIn struct {
+type ContactsDeleteIn struct {
 	Names        []string `json:"names"                   jsonschema:"Exact contact names to remove."`
 	ConfirmToken string   `json:"confirm_token,omitempty" jsonschema:"Leave empty on the first call: the tool returns a preview of exactly what it would do plus a single-use token. Show that preview to the user, get an explicit yes, then call again with identical arguments and the token here."`
 }
@@ -32,26 +29,7 @@ type contactOp struct {
 	flag bool
 }
 
-type contactApplyResult struct {
-	appliedU []int
-	appliedA []int
-	fail     map[string]any
-}
-
-func registerContacts(s *mcp.Server) {
-	addTool(s, changing(&mcp.Tool{
-		Name:        write.ToolContactsSet,
-		Title:       "Set contacts",
-		Description: "Add or update contacts with a standing.\n\nA negative standing colours that player red in the overview. Treat it as a visible social act.",
-	}, effect{Destructive: true, OpenWorld: false}), sessionTool(eveContactsSet))
-	addTool(s, changing(&mcp.Tool{
-		Name:        write.ToolContactsDelete,
-		Title:       "Delete contacts",
-		Description: "Remove contacts from this character's contact list.\n\nDeleting a contact also clears any standing set on them. That is a visible social change, so confirm the names before the second call. It does not block or report anyone.",
-	}, effect{Destructive: true, OpenWorld: false}), sessionTool(eveContactsDelete))
-}
-
-func eveContactsSet(ctx context.Context, a *session.Session, in contactsSetIn) (any, error) {
+func eveContactsSet(ctx context.Context, a *actor, in ContactsSetIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveContactsSet", err)
@@ -60,20 +38,17 @@ func eveContactsSet(ctx context.Context, a *session.Session, in contactsSetIn) (
 	if err != nil {
 		return nil, err
 	}
-	if found.failure != nil {
-		return found.failure, nil
-	}
 	existing, err := a.ESI.GetAllPages(ctx, esiPath("characters", esiID(token.CharacterID), "contacts"), &token.CharacterID, nil, pagesESI)
 	if err != nil {
 		return nil, wrap("eveContactsSet", err)
 	}
-	plan := planContactSet(found.matches, knownContactIDs(existing.Data))
+	plan := planContactSet(found, knownContactIDs(existing.Data))
 	watched := boolDef(in.Watched, false)
 	args := map[string]any{fContactIDs: plan.ids, fStanding: in.Standing, fWatched: watched, fCharacterID: token.CharacterID}
 	preview := contactSetPreview(token.CharacterName, plan, in.Standing, watched)
-	blocked, err := a.Guard.Authorize(ctx, write.Authz{
+	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolContactsSet, Capability: write.CapContacts,
-		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
+		Args: args, Preview: preview, Token: in.ConfirmToken,
 	})
 	if err != nil {
 		return nil, wrap("eveContactsSet", err)
@@ -81,15 +56,12 @@ func eveContactsSet(ctx context.Context, a *session.Session, in contactsSetIn) (
 	if blocked.Required != nil {
 		return blocked.Required, nil
 	}
-	applied, err := applyContactOps(ctx, a, contactApplyIn{
+	err = applyContactOps(ctx, a, contactApplyIn{
 		characterID: token.CharacterID, standing: in.Standing,
 		ops: buildContactOps(plan.updating, plan.neu, watched, plan.watchable),
 	})
 	if err != nil {
 		return nil, err
-	}
-	if applied.fail != nil {
-		return applied.fail, nil
 	}
 
 	return map[string]any{fStatus: vDone, fContacts: plan.names, fStanding: in.Standing}, nil
@@ -141,7 +113,7 @@ func contactSetPreview(character string, plan contactPlan, standing float64, wat
 	return preview
 }
 
-func eveContactsDelete(ctx context.Context, a *session.Session, in contactsDeleteIn) (any, error) {
+func eveContactsDelete(ctx context.Context, a *actor, in ContactsDeleteIn) (any, error) {
 	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveContactsDelete", err)
@@ -150,10 +122,7 @@ func eveContactsDelete(ctx context.Context, a *session.Session, in contactsDelet
 	if err != nil {
 		return nil, err
 	}
-	if found.failure != nil {
-		return found.failure, nil
-	}
-	matches := found.matches
+	matches := found
 	var ids []int
 	var resolved []string
 	for _, m := range matches {
@@ -162,9 +131,9 @@ func eveContactsDelete(ctx context.Context, a *session.Session, in contactsDelet
 	}
 	args := map[string]any{fContactIDs: ids, fCharacterID: token.CharacterID}
 	preview := map[string]any{fAction: "Delete contacts and the standings set on them", fCharacter: token.CharacterName, fContacts: resolved}
-	blocked, err := a.Guard.Authorize(ctx, write.Authz{
+	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolContactsDelete, Capability: write.CapContacts,
-		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
+		Args: args, Preview: preview, Token: in.ConfirmToken,
 	})
 	if err != nil {
 		return nil, wrap("eveContactsDelete", err)
@@ -181,16 +150,11 @@ func eveContactsDelete(ctx context.Context, a *session.Session, in contactsDelet
 	return map[string]any{fStatus: vDone, "removed": resolved}, nil
 }
 
-type contactResolved struct {
-	matches []esi.NameMatch
-	failure map[string]any
-}
-
-func resolveContacts(ctx context.Context, a *session.Session, namesIn []string) (contactResolved, error) {
+func resolveContacts(ctx context.Context, a *actor, namesIn []string) ([]esi.NameMatch, error) {
 	only := []string{fCharacters, fCorporations, fAlliances}
 	resolutions, err := a.Resolver.ResolveNames(ctx, namesIn, nil, only)
 	if err != nil {
-		return contactResolved{}, wrap("resolveContacts", err)
+		return nil, wrap("resolveContacts", err)
 	}
 	var matches []esi.NameMatch
 	var unknown []string
@@ -207,19 +171,11 @@ func resolveContacts(ctx context.Context, a *session.Session, namesIn []string) 
 			matches = append(matches, *match.Chosen)
 		}
 	}
-	if len(unknown) > 0 {
-		return contactResolved{failure: unresolvedResult(unknown...)}, nil
-	}
-	if len(ambiguous) > 0 {
-		var parts []string
-		for _, m := range ambiguous {
-			parts = append(parts, m.Describe())
-		}
-
-		return contactResolved{failure: ambiguousResult(parts)}, nil
+	if err := namesNotFound(unknown, ambiguous); err != nil {
+		return nil, err
 	}
 
-	return contactResolved{matches: matches}, nil
+	return matches, nil
 }
 
 func buildContactOps(updating, neu []int, watched bool, watchable map[int]struct{}) []contactOp {
@@ -261,37 +217,30 @@ type contactApplyIn struct {
 	ops         []contactOp
 }
 
-func applyContactOps(ctx context.Context, a *session.Session, in contactApplyIn) (contactApplyResult, error) {
-	appliedU, appliedA := []int{}, []int{}
+func applyContactOps(ctx context.Context, a *actor, in contactApplyIn) error {
+	updated, added := 0, 0
 	path := esiPath("characters", esiID(in.characterID), "contacts")
 	for _, op := range in.ops {
 		err := runContactOp(ctx, a, contactOpRun{characterID: in.characterID, path: path, standing: in.standing, op: op})
 		if err != nil {
-			if len(appliedU)+len(appliedA) == 0 {
-				return contactApplyResult{}, err
+			if updated+added == 0 {
+				return err
 			}
-			status := 0
-			if e, ok := errors.AsType[esi.Error](err); ok {
-				status = e.Status
+			partial := PartialWriteError{Standing: in.standing, Updated: updated, Added: added, err: err}
+			if refused, ok := errors.AsType[esi.Error](err); ok {
+				partial.Status = refused.Status
 			}
 
-			return contactApplyResult{fail: map[string]any{
-				fError:     "Partially applied. Call eve_contacts_set again with the same arguments.",
-				fKind:      "EsiError",
-				fStatus:    status,
-				"standing": in.standing,
-				"updated":  len(appliedU),
-				"added":    len(appliedA),
-			}}, nil
+			return partial
 		}
 		if op.verb == vUpdate {
-			appliedU = append(appliedU, op.ids...)
+			updated += len(op.ids)
 		} else {
-			appliedA = append(appliedA, op.ids...)
+			added += len(op.ids)
 		}
 	}
 
-	return contactApplyResult{appliedU: appliedU, appliedA: appliedA}, nil
+	return nil
 }
 
 type contactOpRun struct {
@@ -301,7 +250,7 @@ type contactOpRun struct {
 	op          contactOp
 }
 
-func runContactOp(ctx context.Context, a *session.Session, in contactOpRun) error {
+func runContactOp(ctx context.Context, a *actor, in contactOpRun) error {
 	var call func(context.Context, esi.Route, *int, map[string]any, any) (any, error)
 	if in.op.verb == vUpdate {
 		call = a.ESI.Put

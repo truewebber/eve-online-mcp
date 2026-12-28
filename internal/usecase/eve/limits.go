@@ -53,12 +53,12 @@ const (
 	corpHangarCount    = 7
 	journalCategoryCap = 15
 
-	argLimitMax    float64 = 500
-	argItemsMax    float64 = 200
-	argDivisionMax float64 = 7
-	argHistoryDays float64 = 365
-	argStandingMin float64 = -10
-	argStandingMax float64 = 10
+	ArgLimitMax       float64 = 500
+	ArgItemsMax       float64 = 200
+	ArgDivisionMax    float64 = 7
+	ArgHistoryDaysMax float64 = 365
+	ArgStandingMin    float64 = -10
+	ArgStandingMax    float64 = 10
 
 	activityManufacturing = 1
 	activityResearchTE    = 3

@@ -26,7 +26,7 @@ const (
 	backoffCap         = 8 * time.Second
 	throttleRetryCap   = 2 * time.Second
 	jitterFloor        = 0.5
-	maxConcurrency     = 8
+	MaxConcurrency     = 8
 )
 
 var (
@@ -82,7 +82,7 @@ func New(opts esi.Options, httpClient *nhttp.Client, logger log.Logger) (*Client
 		base:        base,
 		http:        ownHTTP(httpClient),
 		cache:       newResponseCache(),
-		sem:         make(chan struct{}, maxConcurrency),
+		sem:         make(chan struct{}, MaxConcurrency),
 		errorRemain: errorLimitBudget,
 		bucket:      newUserBucket(),
 		budget:      newErrorBudget(),
@@ -104,7 +104,7 @@ func (c *Client) ForUser(auth esi.TokenSource) esi.Client {
 		http:        c.http,
 		auth:        auth,
 		cache:       c.cache,
-		sem:         make(chan struct{}, maxConcurrency),
+		sem:         make(chan struct{}, MaxConcurrency),
 		errorRemain: errorLimitBudget,
 		bucket:      newUserBucket(),
 		budget:      newErrorBudget(),

@@ -12,7 +12,6 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi/http/esitest"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
 const (
@@ -112,7 +111,7 @@ func TestApplyOverviewQueueReportsTraining(t *testing.T) {
 func TestApplyOverviewQueueEmptySliceWarns(t *testing.T) {
 	t.Parallel()
 	out := map[string]any{}
-	applyOverviewQueue(t.Context(), &session.Session{}, overviewBox{r: esi.Result{Data: []any{}}}, out)
+	applyOverviewQueue(t.Context(), &actor{}, overviewBox{r: esi.Result{Data: []any{}}}, out)
 	if out["warning"] == nil {
 		t.Fatal("empty skillqueue must warn")
 	}
@@ -121,7 +120,7 @@ func TestApplyOverviewQueueEmptySliceWarns(t *testing.T) {
 func TestApplyOverviewQueueDoesNotTreatObjectAsEmpty(t *testing.T) {
 	t.Parallel()
 	out := map[string]any{}
-	applyOverviewQueue(t.Context(), &session.Session{}, overviewBox{r: esi.Result{Data: map[string]any{
+	applyOverviewQueue(t.Context(), &actor{}, overviewBox{r: esi.Result{Data: map[string]any{
 		overviewKeySystem: overviewSystemID,
 	}}}, out)
 	if out["warning"] != nil {
@@ -132,7 +131,7 @@ func TestApplyOverviewQueueDoesNotTreatObjectAsEmpty(t *testing.T) {
 func TestApplyOverviewQueueSkipsPausedEntries(t *testing.T) {
 	t.Parallel()
 	out := map[string]any{}
-	applyOverviewQueue(t.Context(), &session.Session{}, overviewBox{r: esi.Result{Data: []any{
+	applyOverviewQueue(t.Context(), &actor{}, overviewBox{r: esi.Result{Data: []any{
 		map[string]any{overviewKeySkill: overviewSkillID, overviewKeyLevel: 4, overviewKeyPosition: 0},
 	}}}, out)
 	if out["warning"] == nil {
@@ -187,7 +186,7 @@ func TestCharacterOverviewReportsAlphaSubscription(t *testing.T) {
 	data := sampleOverviewData()
 	data.skills = overviewSkillsPayload(5, 2)
 	body := asMap(t, mustCall(t, func() (any, error) {
-		return eveCharacterOverview(t.Context(), toolSession(t, newOverviewESI(data), false), empty{})
+		return eveCharacterOverview(t.Context(), toolSession(t, newOverviewESI(data), false), NoArgs{})
 	}))
 	if body[fSubscription] != vAlpha {
 		t.Fatalf("subscription %v", body[fSubscription])
@@ -265,7 +264,7 @@ func TestFetchOverviewAssignsSlotsWhenResponsesArriveReversed(t *testing.T) {
 func TestFetchOverviewAssignsSlotsUnderRandomJitter(t *testing.T) {
 	t.Parallel()
 	for i := range overviewJitterRuns {
-		got := fetchOverview(t.Context(), &session.Session{ESI: newJitterESI(t, i)}, esitest.FixtureCharacterID)
+		got := fetchOverview(t.Context(), &actor{ESI: newJitterESI(t, i)}, esitest.FixtureCharacterID)
 		assertOverviewSlots(t, got)
 	}
 }
@@ -273,7 +272,7 @@ func TestFetchOverviewAssignsSlotsUnderRandomJitter(t *testing.T) {
 func TestFetchOverviewRequestsEachEndpointOnce(t *testing.T) {
 	t.Parallel()
 	client := newOverviewESI(sampleOverviewData())
-	_ = fetchOverview(t.Context(), &session.Session{ESI: client}, esitest.FixtureCharacterID)
+	_ = fetchOverview(t.Context(), &actor{ESI: client}, esitest.FixtureCharacterID)
 	paths := fixtureOverviewPaths()
 	want := []string{paths.public, paths.wallet, paths.location, paths.ship, paths.online, paths.queue, paths.attributes, paths.skills}
 	got := client.callsSnapshot()
@@ -297,7 +296,7 @@ func TestFetchOverviewKeepsPerEndpointErrors(t *testing.T) {
 	client := newOverviewESI(data)
 	paths := fixtureOverviewPaths()
 	client.byPath[paths.wallet] = overviewBox{err: errInner}
-	got := fetchOverview(t.Context(), &session.Session{ESI: client}, esitest.FixtureCharacterID)
+	got := fetchOverview(t.Context(), &actor{ESI: client}, esitest.FixtureCharacterID)
 	if !errors.Is(got.wallet.err, errInner) {
 		t.Fatalf("wallet err %v", got.wallet.err)
 	}
@@ -330,7 +329,7 @@ func TestCharacterOverviewPartialWalletErrorKeepsQueue(t *testing.T) {
 	paths := fixtureOverviewPaths()
 	client.byPath[paths.wallet] = overviewBox{err: errInner}
 	body := asMap(t, mustCall(t, func() (any, error) {
-		return eveCharacterOverview(t.Context(), toolSession(t, client, false), empty{})
+		return eveCharacterOverview(t.Context(), toolSession(t, client, false), NoArgs{})
 	}))
 	if body[fWallet] != nil || body["wallet_isk"] != nil {
 		t.Fatalf("wallet fields after error: %+v", body)
@@ -351,7 +350,7 @@ func TestCharacterOverviewHTTPFixturesKeepWalletBalance(t *testing.T) {
 	var zeros int
 	for range overviewJitterRuns {
 		body := asMap(t, mustCall(t, func() (any, error) {
-			return eveCharacterOverview(t.Context(), fixtureSession(t), empty{})
+			return eveCharacterOverview(t.Context(), fixtureSession(t), NoArgs{})
 		}))
 		if body[fWallet] == "0.00" {
 			zeros++
@@ -381,7 +380,7 @@ func runGatedOverview(t *testing.T, order overviewOrder) overviewFetch {
 	paths := fixtureOverviewPaths()
 	done := make(chan overviewFetch, 1)
 	go func() {
-		done <- fetchOverview(t.Context(), &session.Session{ESI: client}, esitest.FixtureCharacterID)
+		done <- fetchOverview(t.Context(), &actor{ESI: client}, esitest.FixtureCharacterID)
 	}()
 	waitOverviewStarts(t, client.started, overviewLaunchOrder(paths))
 	releaseOverviewInOrder(t, client, order(paths))
@@ -406,7 +405,7 @@ func callGatedOverview(t *testing.T, order overviewOrder) map[string]any {
 	}
 	done := make(chan result, 1)
 	go func() {
-		got, err := eveCharacterOverview(t.Context(), a, empty{})
+		got, err := eveCharacterOverview(t.Context(), a, NoArgs{})
 		if err != nil {
 			done <- result{err: err}
 
@@ -811,4 +810,20 @@ func overviewNameIDs(body any) []int {
 	default:
 		return nil
 	}
+}
+
+func TestTheOverviewSaysWhoThePilotIsWhereHeIsAndWhatHeFlies(t *testing.T) {
+	t.Parallel()
+	got, err := eveCharacterOverview(t.Context(), fixtureSession(t), NoArgs{})
+	wantJSON(t, answered(t, got, err), `{
+		"character_id": 2112000001, "name": "Fixture Pilot", "corporation": "Caldari Provisions",
+		"birthday": "2010-01-01T00:00:00Z", "security_status": 0.5,
+		"wallet": "1.00m", "wallet_isk": 1000000,
+		"online": false, "last_login": "2026-08-17T18:00:00Z",
+		"solar_system": "Jita", "docked_at": "Jita IV - Moon 4 - Caldari Navy Assembly Plant", "location_age": "0s old",
+		"ship_type": "Rifter", "ship_name": "Fixture Pilot's Rifter",
+		"subscription": "omega", "remaps_available": 1,
+		"warning": "Skill queue is empty — training time is being wasted.",
+		"data_age": "0s old"
+	}`)
 }

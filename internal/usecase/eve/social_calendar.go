@@ -5,10 +5,9 @@ import (
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-type calendarListIn struct {
+type CalendarListIn struct {
 	FromEvent      int    `json:"from_event,omitempty"      jsonschema:"Continue after this event id — pass back the next_cursor from a previous call. Empty starts from now."`
 	UnansweredOnly *bool  `json:"unanswered_only,omitempty" jsonschema:"Only events this character has not responded to yet."`
 	Detail         *bool  `json:"detail,omitempty"          jsonschema:"Fetch each listed event's full record: organiser, duration and description text. One extra request per event, so use it for the one event the user asked about, not for a whole month."`
@@ -17,15 +16,12 @@ type calendarListIn struct {
 	ResponseFormat string `json:"response_format,omitempty" jsonschema:"'concise' (default) returns only the high-signal fields and costs far fewer tokens. Use 'detailed' when you need secondary fields and raw ids."`
 }
 
-func eveCalendarList(ctx context.Context, a *session.Session, in calendarListIn) (any, error) {
+func eveCalendarList(ctx context.Context, a *actor, in CalendarListIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
 	token, err := a.Character(ctx)
 	if err != nil {
-		return nil, wrap("eveCalendarList", err)
-	}
-	if err := a.RequireScope(token, "esi-calendar.read_calendar_events.v1", "calendar"); err != nil {
 		return nil, wrap("eveCalendarList", err)
 	}
 	listed, err := fetchCalendarPage(ctx, a, token.CharacterID, in.FromEvent)
@@ -65,7 +61,7 @@ type calendarPage struct {
 	age    float64
 }
 
-func fetchCalendarPage(ctx context.Context, a *session.Session, characterID, fromEvent int) (calendarPage, error) {
+func fetchCalendarPage(ctx context.Context, a *actor, characterID, fromEvent int) (calendarPage, error) {
 	params := map[string]any{}
 	if fromEvent > 0 {
 		params[fFromEvent] = fromEvent
@@ -107,7 +103,7 @@ type calendarEvents struct {
 	ages   []float64
 }
 
-func attachCalendarDetail(ctx context.Context, a *session.Session, in calendarAttach) (calendarEvents, error) {
+func attachCalendarDetail(ctx context.Context, a *actor, in calendarAttach) (calendarEvents, error) {
 	events, ages := in.events, in.ages
 	for i, e := range events {
 		id := j.Int(e[fEventID])
@@ -126,7 +122,7 @@ func attachCalendarDetail(ctx context.Context, a *session.Session, in calendarAt
 	return calendarEvents{events: events, ages: ages}, nil
 }
 
-func attachCalendarAttendees(ctx context.Context, a *session.Session, in calendarAttach) (calendarEvents, error) {
+func attachCalendarAttendees(ctx context.Context, a *actor, in calendarAttach) (calendarEvents, error) {
 	events, ages := in.events, in.ages
 	for i, e := range events {
 		id := j.Int(e[fEventID])

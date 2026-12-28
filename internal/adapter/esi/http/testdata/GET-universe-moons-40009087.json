@@ -1,0 +1,35 @@
+{
+  "method": "GET",
+  "path": "/universe/moons/40009087",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 12:22:51 GMT",
+    "Etag": "\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Tue, 29 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Mon, 28 Dec 2026 11:03:20 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "MISS",
+    "X-Esi-Error-Limit-Remain": "98",
+    "X-Esi-Error-Limit-Reset": "9",
+    "X-Esi-Request-Id": "1fc92e1f-d172-48b5-8f73-394dc48ab4a2"
+  },
+  "body": {
+    "moon_id": 40009087,
+    "name": "Jita IV - Moon 4",
+    "position": {
+      "x": -107306319871.0,
+      "y": -18744939412.0,
+      "z": 436491860176.0
+    },
+    "system_id": 30000142
+  }
+}

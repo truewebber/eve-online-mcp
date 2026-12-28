@@ -7,17 +7,18 @@ import (
 
 	"go.uber.org/mock/gomock"
 
-	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
-
 	"github.com/truewebber/eve-online-mcp/internal/domain/loginstate"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
+	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
 )
+
+const ageStateSQL = `UPDATE login_states SET created_at = now() - interval '20 minutes' WHERE state = $1`
 
 func openRepo(t *testing.T) *Repo {
 	t.Helper()
 	db := pgtest.Open(t, mocks.QuietLogger(gomock.NewController(t)))
 
-	return New(db.Pool())
+	return pgtest.Repo(t, New, db.Pool())
 }
 
 func TestPutGetTake(t *testing.T) {
@@ -59,7 +60,7 @@ func TestGetExpires(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	_, err := repo.pool.Exec(ctx, `UPDATE login_states SET created_at = now() - interval '20 minutes' WHERE state = 'st'`)
+	_, err := repo.pool.Exec(ctx, ageStateSQL, "st")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,11 +78,18 @@ func TestDeleteExpired(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.pool.Exec(ctx, `UPDATE login_states SET created_at = now() - interval '20 minutes' WHERE state = 'old'`); err != nil {
+	if _, err := repo.pool.Exec(ctx, ageStateSQL, "old"); err != nil {
 		t.Fatal(err)
 	}
 	n, err := repo.DeleteExpired(ctx)
 	if err != nil || n < 1 {
 		t.Fatalf("purge %d %v", n, err)
+	}
+}
+
+func TestNewRefusesNoPool(t *testing.T) {
+	t.Parallel()
+	if repo, err := New(nil); !errors.Is(err, errPoolRequired) || repo != nil {
+		t.Fatalf("repo %v err %v", repo, err)
 	}
 }

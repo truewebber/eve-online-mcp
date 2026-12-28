@@ -1,0 +1,141 @@
+{
+  "method": "GET",
+  "path": "/universe/systems/30005192",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 02:53:48 GMT",
+    "Etag": "W/\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Mon, 28 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Sun, 27 Dec 2026 11:03:23 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "100",
+    "X-Esi-Error-Limit-Reset": "12",
+    "X-Esi-Request-Id": "0ec9d8ce-2e02-479b-a1fa-5e5438286a94"
+  },
+  "body": {
+    "constellation_id": 20000760,
+    "name": "Shera",
+    "planets": [
+      {
+        "moons": [
+          40328351
+        ],
+        "planet_id": 40328350
+      },
+      {
+        "planet_id": 40328352
+      },
+      {
+        "moons": [
+          40328354
+        ],
+        "planet_id": 40328353
+      },
+      {
+        "asteroid_belts": [
+          40328356
+        ],
+        "planet_id": 40328355
+      },
+      {
+        "planet_id": 40328357
+      },
+      {
+        "asteroid_belts": [
+          40328359
+        ],
+        "moons": [
+          40328360
+        ],
+        "planet_id": 40328358
+      },
+      {
+        "asteroid_belts": [
+          40328365
+        ],
+        "moons": [
+          40328362,
+          40328363,
+          40328364
+        ],
+        "planet_id": 40328361
+      },
+      {
+        "moons": [
+          40328367
+        ],
+        "planet_id": 40328366
+      },
+      {
+        "moons": [
+          40328369,
+          40328370,
+          40328371,
+          40328372,
+          40328373,
+          40328374
+        ],
+        "planet_id": 40328368
+      },
+      {
+        "asteroid_belts": [
+          40328376,
+          40328380,
+          40328386,
+          40328388
+        ],
+        "moons": [
+          40328377,
+          40328378,
+          40328379,
+          40328381,
+          40328382,
+          40328383,
+          40328384,
+          40328385,
+          40328387
+        ],
+        "planet_id": 40328375
+      },
+      {
+        "asteroid_belts": [
+          40328390,
+          40328392
+        ],
+        "moons": [
+          40328391,
+          40328393
+        ],
+        "planet_id": 40328389
+      }
+    ],
+    "position": {
+      "x": -214901322056554940.0,
+      "y": 48767623253026184.0,
+      "z": -24932842198391908.0
+    },
+    "security_class": "B1",
+    "security_status": 0.5980781316757202,
+    "star_id": 40328349,
+    "stargates": [
+      50000491,
+      50000492,
+      50000493,
+      50000494
+    ],
+    "stations": [
+      60007066
+    ],
+    "system_id": 30005192
+  }
+}

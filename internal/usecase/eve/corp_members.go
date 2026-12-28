@@ -5,20 +5,18 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	"github.com/truewebber/eve-online-mcp/internal/j"
-	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
 
-func eveCorpMembers(ctx context.Context, a *session.Session, in corpMembersIn) (any, error) {
+func eveCorpMembers(ctx context.Context, a *actor, in CorpMembersIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	corp, err := openCorp(ctx, a, fMembers, "", "corporation membership")
+	corp, err := openCorp(ctx, a, "", "corporation membership")
 	if err != nil {
 		return nil, err
 	}
-	result, err := a.ESI.GetAllPages(ctx, esiPath("corporations", esiID(corp.CorporationID), "members"), &corp.Token.CharacterID, nil, pagesESI)
+	result, err := a.ESI.GetAllPages(ctx, esiPath("corporations", esiID(corp.CorporationID), "members"), &corp.Character.CharacterID, nil, pagesESI)
 	if err != nil {
 		return nil, wrap("eveCorpMembers", err)
 	}
@@ -53,12 +51,12 @@ func corpMemberIDs(data any) []int {
 	return memberIDs
 }
 
-func corpMemberRoleMap(ctx context.Context, a *session.Session, corp *character.Corporation, conciseMode bool) map[int][]string {
+func corpMemberRoleMap(ctx context.Context, a *actor, corp *corporation, conciseMode bool) map[int][]string {
 	roleMap := map[int][]string{}
 	if conciseMode || !corp.HasRole(roleDirector) {
 		return roleMap
 	}
-	rolesRes, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "roles"), &corp.Token.CharacterID, nil, nil)
+	rolesRes, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "roles"), &corp.Character.CharacterID, nil, nil)
 	if err != nil {
 		a.Logger.Error("eve: corporation roles roster", "err", err)
 
