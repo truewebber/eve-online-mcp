@@ -236,6 +236,24 @@ paths:
                 type: string
         "404":
           description: MCP_REGISTRY_AUTH is not set
+  /.well-known/mcptry-verify.txt:
+    get:
+      operationId: getMCPTryVerify
+      summary: mcptry.com domain proof
+      description: |
+        The line from `MCPTRY_VERIFY` (`mcptry-verify=…`) that mcptry.com
+        reads to see that the host of this instance maintains its
+        listing there. 404 when the env is empty.
+      tags: [discovery]
+      responses:
+        "200":
+          description: The line, as plain text
+          content:
+            text/plain:
+              schema:
+                type: string
+        "404":
+          description: MCPTRY_VERIFY is not set
   /auth/login:
     get:
       operationId: getAuthLogin

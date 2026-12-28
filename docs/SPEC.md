@@ -89,6 +89,7 @@ into per-module `Options`.
 | `ALLOW_LOOPBACK_REDIRECTS` | no | `true` accepts any loopback redirect URI (§3.1), which is how desktop and CLI clients sign in; not set means `false` |
 | `EXTRA_REDIRECT_URIS` | no | Comma-separated redirect URIs accepted as whole strings (§3.1) and listed in `/llms.txt`; the callbacks of known clients are in [REDIRECT_URIS.md](REDIRECT_URIS.md). Empty means none |
 | `MCP_REGISTRY_AUTH` | no | Comma-separated MCP Registry proof records (`v=MCPv1; k=ed25519; p=<base64 public key>`) served at `/.well-known/mcp-registry-auth`; empty means that path is 404. Public keys only, at most 4096 bytes in all |
+| `MCPTRY_VERIFY` | no | The line mcptry.com gives to verify who maintains the instance listed there (`mcptry-verify=<value>`), served at `/.well-known/mcptry-verify.txt`; empty means that path is 404 |
 | `DATABASE_URL` | **yes** | PostgreSQL DSN; sole durable store (see DB.md) |
 | `HMAC_KEY` | **yes** | MCP JWT signing key, min 32 bytes (`openssl rand -hex 32`). Rotation = new secret + restart → all clients re-authenticate |
 
@@ -800,8 +801,9 @@ bearer is covered: `/oauth/register`, `/oauth/authorize`, `/oauth/token`,
 `/auth/callback`, `/auth/login`, both `/.well-known/oauth-*` documents,
 `GET /` and the discovery documents (`/robots.txt`, `/sitemap.xml`,
 `/llms.txt`, `/llms-full.txt`, `/.well-known/security.txt`,
-`/.well-known/mcp-registry-auth`, the icons and `/og.png`). Each caller
-IP gets 60 requests per minute across all of them; over
+`/.well-known/mcp-registry-auth`, `/.well-known/mcptry-verify.txt`,
+the icons and `/og.png`). Each caller IP gets 60 requests per minute
+across all of them; over
 that, `429` with `Retry-After`. Combined with the sweeps in DB.md
 (`login_states` 15 min, `auth_codes` 2 min, registrations that never
 produced a session 30 days) this bounds what an anonymous caller can
@@ -844,6 +846,7 @@ cannot steal the route.
 | `GET /llms-full.txt` | `/llms.txt`, then `docs/TOOLS.md` and `docs/AUTH.md` as compiled in (`docs/docs.gen.go`, `make generate`; a test fails when they drift from the files) |
 | `GET /.well-known/security.txt` | RFC 9116: GitHub private advisories as `Contact`, `Expires` one calendar month after today's UTC date (clamped to the month's last day), `SECURITY.md` as `Policy` |
 | `GET /.well-known/mcp-registry-auth` | MCP Registry HTTP domain proof from `MCP_REGISTRY_AUTH` (§2); `404` when unset |
+| `GET /.well-known/mcptry-verify.txt` | mcptry.com domain proof: the line from `MCPTRY_VERIFY` (§2) as plain text; `404` when unset |
 | `GET /favicon.ico`, `/favicon.svg`, `/icon.svg`, `/icon.png`, `/apple-touch-icon.png`, `/og.png` | Icons and the 1200×630 link-preview image. The SVGs in `docs/assets` are the only sources: `make assets` renders the PNG and ICO files into the git-ignored `.build/assets` and compiles them, with the two SVGs, into string constants in `internal/service/http/assets.gen.go`. Tests fail when an SVG constant drifts from its file or a PNG/ICO constant has the wrong size. `/` carries Open Graph and Twitter card tags pointing at `/og.png` |
 | `GET /auth/login` | Redirect to `/oauth/authorize` |
 | `GET /auth/callback` | EVE SSO callback → 302 back to the MCP client with `code` or `error`, and `iss` (§3.1). A callback that cannot be tied to a client renders a static catalog page. CCP query strings and Go errors stay in the log |

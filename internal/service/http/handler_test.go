@@ -26,6 +26,7 @@ import (
 const (
 	testHMACKey       = "0123456789abcdef0123456789abcdef"
 	testRegistryProof = "v=MCPv1; k=ed25519; p=dGVzdC1wdWJsaWMta2V5"
+	testMCPTryVerify  = "mcptry-verify=dGVzdC12YWx1ZQ"
 	pilotName         = "Pilot"
 )
 
@@ -304,7 +305,7 @@ func apiOver(t *testing.T, parts apiParts) *API {
 		t.Fatal(err)
 	}
 	h, err := New(Options{
-		OAuth: srv, Host: host, Tools: tools, RegistryAuth: []string{testRegistryProof}, Logger: parts.logger,
+		OAuth: srv, Host: host, Tools: tools, RegistryAuth: []string{testRegistryProof}, MCPTryVerify: testMCPTryVerify, Logger: parts.logger,
 	})
 	if err != nil {
 		t.Fatal(err)

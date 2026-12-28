@@ -215,6 +215,33 @@ func TestMCPRegistryAuthServesTheConfiguredProof(t *testing.T) {
 	}
 }
 
+func TestTheMCPTryFileIsTheConfiguredLine(t *testing.T) {
+	t.Parallel()
+	rec := httptest.NewRecorder()
+	discoveryMux(t).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/.well-known/mcptry-verify.txt", nil))
+	if rec.Code != http.StatusOK || rec.Body.String() != testMCPTryVerify+"\n" {
+		t.Fatalf("status %d, body %q", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Content-Type"); got != textPlain {
+		t.Fatalf("content-type %q", got)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != noStore {
+		t.Fatalf("cache-control %q", got)
+	}
+}
+
+func TestAnInstanceThatIsNotVerifiedAtMCPTryHasNoSuchFile(t *testing.T) {
+	t.Parallel()
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/.well-known/mcptry-verify.txt", nil)
+	h := plainAPI(t)
+	h.mcptryVerify = ""
+	h.GetMCPTryVerify(rec, req)
+	if rec.Code != http.StatusNotFound || rec.Header().Get("Cache-Control") != noStore {
+		t.Fatalf("status %d, cache-control %q", rec.Code, rec.Header().Get("Cache-Control"))
+	}
+}
+
 func TestMCPRegistryAuthUnsetIs404(t *testing.T) {
 	t.Parallel()
 	rec := httptest.NewRecorder()

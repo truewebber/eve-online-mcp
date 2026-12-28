@@ -143,6 +143,16 @@ func (h *API) GetMCPRegistryAuth(w http.ResponseWriter, r *http.Request) {
 	writeText(w, textPlain, noStore, strings.Join(h.registryAuth, "\n")+"\n")
 }
 
+func (h *API) GetMCPTryVerify(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", noStore)
+	if h.mcptryVerify == "" {
+		http.NotFound(w, r)
+
+		return
+	}
+	writeText(w, textPlain, noStore, h.mcptryVerify+"\n")
+}
+
 // OAuth, the EVE callback and MCP are machine endpoints: a crawler
 // following them spends the per-IP limit and creates login rows.
 func (h *API) closedPaths() []string {

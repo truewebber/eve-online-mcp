@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"unicode"
 
 	"github.com/caarlos0/env/v11"
 	"github.com/joho/godotenv"
@@ -20,6 +21,7 @@ const (
 	schemeHTTPS       = "https"
 	registryRecordTag = "v=MCPv1;"
 	registryMaxBytes  = 4096
+	mcptryLineName    = "mcptry-verify="
 )
 
 var (
@@ -39,6 +41,7 @@ var (
 	errRedirectFragment  = errors.New("EXTRA_REDIRECT_URIS entries must not contain a fragment")
 	errRegistryRecord    = errors.New("MCP_REGISTRY_AUTH entries must look like v=MCPv1; k=ed25519; p=<base64 public key>")
 	errRegistryTooLong   = errors.New("MCP_REGISTRY_AUTH must be at most 4096 bytes: the registry reads no more")
+	errMCPTryVerify      = errors.New("MCPTRY_VERIFY must be the one line mcptry.com gives: mcptry-verify=<value>")
 )
 
 type config struct {
@@ -52,6 +55,7 @@ type config struct {
 	RedirectsRaw      string `env:"EXTRA_REDIRECT_URIS"`
 	LoopbackRedirects bool   `env:"ALLOW_LOOPBACK_REDIRECTS"`
 	RegistryRaw       string `env:"MCP_REGISTRY_AUTH"`
+	MCPTryVerify      string `env:"MCPTRY_VERIFY"`
 	DatabaseURL       string `env:"DATABASE_URL"`
 	HMACKey           string `env:"HMAC_KEY"`
 
@@ -134,7 +138,11 @@ func (c *config) validate() error {
 		return err
 	}
 
-	return c.checkRegistryAuth()
+	if err := c.checkRegistryAuth(); err != nil {
+		return err
+	}
+
+	return c.checkMCPTryVerify()
 }
 
 func (c *config) checkDatabase() error {
@@ -223,6 +231,19 @@ func (c *config) checkRegistryAuth() error {
 	}
 	if size > registryMaxBytes {
 		return errRegistryTooLong
+	}
+
+	return nil
+}
+
+func (c *config) checkMCPTryVerify() error {
+	c.MCPTryVerify = strings.TrimSpace(c.MCPTryVerify)
+	if c.MCPTryVerify == "" {
+		return nil
+	}
+	value, named := strings.CutPrefix(c.MCPTryVerify, mcptryLineName)
+	if !named || value == "" || strings.ContainsFunc(value, unicode.IsSpace) {
+		return errMCPTryVerify
 	}
 
 	return nil
