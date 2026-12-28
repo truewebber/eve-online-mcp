@@ -171,12 +171,15 @@ above.
 
 1. `PUBLIC_URL` is HTTPS (authorization codes travel in browser URLs).
    Validated at boot (SPEC §2), not left to the operator's memory.
-2. The redirect allowlist stays exact. It is what stops our code from
-   being sent to an attacker's callback. It is the URIs in
-   `EXTRA_REDIRECT_URIS`, absolute, wildcard-free and compared as whole
-   strings, plus loopback callbacks when `ALLOW_LOOPBACK_REDIRECTS` is
-   `true`. No vendor is compiled in, and only the host can set either
-   — they are env, never anything a client can influence.
+2. The redirect allowlist stays exact. Our code goes only to a
+   callback the host listed, or, when the host allows it, to the
+   player's own machine. It is the URIs in `EXTRA_REDIRECT_URIS`,
+   absolute, wildcard-free and compared as whole strings, plus loopback
+   callbacks when `ALLOW_LOOPBACK_REDIRECTS` is `true`. A loopback
+   callback is on the player's machine, and a process listening there
+   can read a code sent to it. No vendor is compiled in, and only the
+   host can set either — they are env, never anything a client can
+   influence.
 3. The public listener is reachable only through the tunnel. Until that
    is true, `CF-Connecting-IP` is attacker-controlled and the socket
    address is used for `sessions.ip` instead (SPEC §10).

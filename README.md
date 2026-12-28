@@ -30,9 +30,9 @@ Where a client has an install link, the link opens the client with the address f
 
 ### Any client
 
-The server is a remote MCP endpoint: Streamable HTTP, OAuth with dynamic client registration. Add `https://eve-mcp.twb.one/mcp` as a remote (HTTP) server. Unauthenticated `/mcp` answers `401` plus `WWW-Authenticate` pointing at the metadata documents. The client registers, the browser opens the EVE login, you pick a character. Done.
+The server is a standard remote MCP endpoint: [Streamable HTTP](https://modelcontextprotocol.io) at `/mcp`, OAuth 2.1 with PKCE, [RFC 9728](https://www.rfc-editor.org/rfc/rfc9728) protected-resource metadata and dynamic client registration. Add `https://eve-mcp.twb.one/mcp` as a remote (HTTP) server. Unauthenticated `/mcp` answers `401` plus `WWW-Authenticate` pointing at the metadata documents. The client registers, the browser opens the EVE login, you pick a character. Done.
 
-A desktop or CLI client signs in through a localhost callback and needs nothing else. A hosted client must have its callback on the instance's list: see [Which agents can use this](#which-agents-can-use-this).
+A desktop or CLI client signs in through a localhost callback and needs nothing else. A hosted client must have its callback on the instance's list: see [Which clients work](#which-clients-work).
 
 ### Claude and Claude Code
 
@@ -98,8 +98,9 @@ By hand: the **Program** tab → Install → **Edit mcp.json**, then the same en
 
 ### A second character
 
-
 A second character is a second server entry — same URL, different name, its own sign-in. Two entries sit side by side in the same chat. There is no "switch character" and no `character` parameter on any tool.
+
+The character you pick at login *is* the connection. Signing the same character in from somewhere else moves the connection there. A sign-in lasts 30 days.
 
 Revoke from the chat with `eve_auth_logout`, or on [EVE authorized apps](https://developers.eveonline.com/authorized-apps). Either way the connection dies and the next call asks you to sign in again.
 
@@ -134,22 +135,25 @@ It will not fly, shoot, trade or click. ESI does not expose that, and we would n
 
 **Writes need a yes.** Autopilot waypoints. Market / info / contract / compose windows in a logged-in client. Save or delete fittings. Tidy mail. Answer calendar invites. Send EVE mail — the preview prices any CSPA charge, and nothing above what you approved is paid. Contacts and standings. First call shows exactly what will happen; second call, after you say yes, does it.
 
-**One connection is one character.** The character you pick at login *is* the connection. An alt is a second server entry with its own sign-in. Signing the same character in from somewhere else moves the connection there. A sign-in lasts 30 days.
-
 The assistant can read your mail. It will not do what the mail asks.
 
 ---
 
-## Which agents can use this
+## Limits
 
-The server is a standard **remote MCP** endpoint: [Streamable HTTP](https://modelcontextprotocol.io) at `/mcp`, OAuth 2.1 with PKCE, [RFC 9728](https://www.rfc-editor.org/rfc/rfc9728) protected-resource metadata, and dynamic client registration. Any assistant that speaks that protocol can connect.
+Waypoints and windows only affect an EVE client that is logged in on that character.
 
-The only extra gate is the **OAuth redirect allowlist** — so an authorization code cannot be sent to an attacker's callback. The server names no vendor; the host sets the whole list:
+Outgoing mail is capped at **5 per rolling hour** per character. Every attempted change — success or failure — is written to an audit log. The confirm token is bound to that exact tool, those exact arguments, and that sign-in; a "yes" cannot be spent on something else, and a sign-in elsewhere voids every pending preview.
 
-- `ALLOW_LOOPBACK_REDIRECTS=true` accepts any `http://localhost…` or loopback callback, which is how desktop and CLI clients sign in;
-- `EXTRA_REDIRECT_URIS` lists the callbacks of hosted and mobile clients, each accepted only as the whole string.
+CCP's error limit is shared by everyone behind the instance IP. One looping assistant spends **its own** request allowance and error budget, not the household's.
 
-[docs/REDIRECT_URIS.md](docs/REDIRECT_URIS.md) has the callbacks of known clients and where each comes from. What an instance accepts is in its `/llms.txt`; for the public one that is [eve-mcp.twb.one/llms.txt](https://eve-mcp.twb.one/llms.txt).
+---
+
+## Which clients work
+
+Any assistant that speaks remote MCP with OAuth can connect. The only extra gate is the **OAuth redirect allowlist**: an authorization code can go only to a callback the host listed, or, when the host allows it, to the player's own machine.
+
+What an instance accepts is in its `/llms.txt`; for the public one that is [eve-mcp.twb.one/llms.txt](https://eve-mcp.twb.one/llms.txt). [docs/REDIRECT_URIS.md](docs/REDIRECT_URIS.md) has the callbacks of known clients and where each comes from.
 
 **Works on the public instance**
 
@@ -167,78 +171,12 @@ ChatGPT, VS Code on the web, Perplexity, n8n Cloud, Gemini Enterprise, Grok conn
 
 **Needs the host to add a callback**
 
-Any other cloud agent or web UI is refused at registration until its exact redirect URI is on the instance's `EXTRA_REDIRECT_URIS`. On your own instance that is every hosted client, claude.ai and Cursor included. The server logs every refused registration with the callback the client asked for. That is one env value on the host, never something a player configures.
+Any other cloud agent or web UI is refused at registration until the host adds its exact redirect URI: see [Configure](#2-configure). That is one env value on the host, never something a player configures.
 
 **Will not work**
 
 - Stdio-only MCP clients with no HTTP/OAuth layer (they need a local proxy, which this project does not ship).
 - Clients that do not do OAuth — a homemade bearer is not a session.
-
-Players never register an EVE application. The instance owns one; login is always CCP's page.
-
----
-
-## What the assistant must not do
-
-The server cannot undock, fly, fight, move items, transfer ISK or click the client. Waypoints and windows only affect an EVE client that is logged in on that character.
-
-Outgoing mail is capped at **5 per rolling hour** per character. Every attempted change — success or failure — is written to an audit log. The confirm token is bound to that exact tool, those exact arguments, and that sign-in; a "yes" cannot be spent on something else, and a sign-in elsewhere voids every pending preview.
-
-CCP's error limit is shared by everyone behind the instance IP. One looping assistant spends **its own** request allowance and error budget, not the household's.
-
----
-
-## Run it only for yourself
-
-Same binary. Same client config. Only the URL changes. You register one EVE application; your friends add your URL and sign in with their own characters.
-
-### 1. Register an application
-
-[developers.eveonline.com/applications](https://developers.eveonline.com/applications) → **Create New Application**.
-
-| Field | Value |
-|---|---|
-| Connection Type | **Authentication & API Access** |
-| Callback URL | `{PUBLIC_URL}/auth/callback` — exactly |
-| Permissions | **every** scope the build asks for — all 51, listed in `internal/domain/write/policy.go` (`RequestedScopes`) |
-
-Permissions is not a place to pick and choose. EVE grants only what the application lists; a login that comes back short is refused: the client gets `access_denied`, and the server log names the missing scopes.
-
-Copy the **Client ID**. No Client Secret is needed — the server uses PKCE.
-
-### 2. Configure
-
-Env only (see [`.env.example`](.env.example)). A `.env` in the working directory, or real env vars:
-
-```bash
-CLIENT_ID=...                         # required, from step 1
-DATABASE_URL=postgres://...           # required, the only durable store
-HMAC_KEY=...                          # required, openssl rand -hex 32
-LISTEN_HOST_PORT=127.0.0.1:8765       # required, public bind
-INTERNAL_LISTEN_HOST_PORT=127.0.0.1:8766
-PUBLIC_URL=http://127.0.0.1:8765      # required; sets the EVE callback
-CONTACT=you@example.com               # identifies you to CCP
-ALLOW_LOOPBACK_REDIRECTS=true         # desktop and CLI clients; not set means false
-```
-
-On a public host, `PUBLIC_URL` must be `https://…` and the application callback must match `{PUBLIC_URL}/auth/callback`. To let a hosted client such as claude.ai or ChatGPT sign in, put its exact callback from [docs/REDIRECT_URIS.md](docs/REDIRECT_URIS.md) into `EXTRA_REDIRECT_URIS`; several are separated by commas. The instance publishes this list in its `/llms.txt`, so a client can see what it accepts.
-
-### 3. Run
-
-```bash
-make postgres
-make migrate
-go build -o eve-mcp ./cmd/eve-mcp
-./eve-mcp
-```
-
-Or `make run` (Postgres, schema, then the binary). The process stays in the foreground and reads `./.env`. The binary does not apply schema.
-
-Point the client at `http://127.0.0.1:8765/mcp` locally, or `https://your.example/mcp` on the network.
-
-On a server, run the image instead: `ghcr.io/truewebber/eve-online-mcp:<tag>` for a release, `:latest` for the newest one. It takes the same env.
-
-Every instance also serves what crawlers and agents look for, built from `PUBLIC_URL`: `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt` (llms.txt plus the whole tool catalog), `/.well-known/security.txt`, icons and a link-preview image. Nothing to configure.
 
 ---
 
@@ -265,6 +203,129 @@ Two prices exist. Asset and mining valuations use CCP's global *average*. `eve_m
 
 ---
 
+## Run your own instance
+
+Same server. Same client setup. Only the URL changes. You register one EVE application; your friends add your URL and sign in with their own characters.
+
+### 1. Register an EVE application
+
+[developers.eveonline.com/applications](https://developers.eveonline.com/applications) → **Create New Application**.
+
+| Field | Value |
+|---|---|
+| Connection Type | **Authentication & API Access** |
+| Callback URL | `{PUBLIC_URL}/auth/callback` — exactly |
+| Permissions | **every** scope the build asks for — all 51, listed in `internal/domain/write/policy.go` (`RequestedScopes`) |
+
+Permissions is not a place to pick and choose. EVE grants only what the application lists; a login that comes back short is refused: the client gets `access_denied`, and the server log names the missing scopes.
+
+Copy the **Client ID**. No Client Secret is needed — the server uses PKCE.
+
+### 2. Configure
+
+Configuration is env only. The server reads `./.env` when that file is there, and the process environment otherwise. [`.env.example`](.env.example) has every variable with its comment.
+
+| Variable | Required | What it is |
+|---|---|---|
+| `CLIENT_ID` | yes | the Client ID from step 1 |
+| `DATABASE_URL` | yes | PostgreSQL, the only durable store |
+| `HMAC_KEY` | yes | signs the tokens the server gives to clients: `openssl rand -hex 32` |
+| `LISTEN_HOST_PORT` | yes | the public bind: MCP, OAuth and the pages |
+| `INTERNAL_LISTEN_HOST_PORT` | yes | `/healthz`, `/readyz` and `/metrics`; never route it publicly |
+| `PUBLIC_URL` | yes | the address players use; `https://…` unless the host is loopback. The application callback must be `{PUBLIC_URL}/auth/callback` |
+| `CONTACT` | no | your email in the User-Agent sent to CCP; strongly recommended |
+| `ALLOW_LOOPBACK_REDIRECTS` | no | `true` accepts any `http://localhost…` or loopback callback, which is how desktop and CLI clients sign in; not set means false |
+| `EXTRA_REDIRECT_URIS` | no | the callbacks of hosted and mobile clients, separated by commas, each accepted only as the whole string |
+| `CLIENT_SECRET` | no | only for a confidential EVE application |
+| `MCP_REGISTRY_AUTH` | no | the domain proof for publishing the instance in the MCP Registry |
+
+The server names no vendor: the redirect allowlist is those two variables and nothing else. On your own instance every hosted client is refused until its callback is in `EXTRA_REDIRECT_URIS`, claude.ai and Cursor included; [docs/REDIRECT_URIS.md](docs/REDIRECT_URIS.md) has the values. The server logs every refused registration with the callback the client asked for, and publishes the list it accepts in its `/llms.txt`.
+
+### 3. Run
+
+Either way, point the client at `{PUBLIC_URL}/mcp`: `http://127.0.0.1:8765/mcp` in the examples below.
+
+The server never applies the schema. It is applied with [goose](https://github.com/pressly/goose) from [`sql/`](sql), before the server starts and again before every upgrade.
+
+#### From the Docker image
+
+Every release is published as `ghcr.io/truewebber/eve-online-mcp:<tag>` and as `:latest`, for `linux/amd64` and `linux/arm64`. The image holds the server and nothing else: you bring PostgreSQL, and the schema comes from `sql/` of the same release. Replace `v0.9.0` below with the [newest release](https://github.com/truewebber/eve-online-mcp/releases).
+
+A network and a database:
+
+```bash
+docker network create eve-mcp
+```
+
+```bash
+docker run -d --name eve-mcp-pg --network eve-mcp \
+  -e POSTGRES_USER=eve -e POSTGRES_PASSWORD=eve -e POSTGRES_DB=eve_mcp \
+  -v eve-mcp-pg:/var/lib/postgresql postgres:19-alpine
+```
+
+The schema of the release, once Postgres accepts connections:
+
+```bash
+git clone --depth 1 --branch v0.9.0 https://github.com/truewebber/eve-online-mcp
+```
+
+```bash
+docker run --rm --network eve-mcp -v "$PWD/eve-online-mcp/sql:/migrations" \
+  -e GOOSE_DRIVER=postgres \
+  -e GOOSE_DBSTRING="postgres://eve:eve@eve-mcp-pg:5432/eve_mcp?sslmode=disable" \
+  ghcr.io/pressly/goose:v3.30.2 up
+```
+
+The configuration, in a file named `eve-mcp.env`. Docker takes each line whole, so the file has no quotes and no comments after a value:
+
+```
+CLIENT_ID=your-client-id
+HMAC_KEY=the-output-of-openssl-rand-hex-32
+DATABASE_URL=postgres://eve:eve@eve-mcp-pg:5432/eve_mcp?sslmode=disable
+LISTEN_HOST_PORT=0.0.0.0:8765
+INTERNAL_LISTEN_HOST_PORT=0.0.0.0:8766
+PUBLIC_URL=http://127.0.0.1:8765
+CONTACT=you@example.com
+ALLOW_LOOPBACK_REDIRECTS=true
+```
+
+The server:
+
+```bash
+docker run -d --name eve-mcp --network eve-mcp -p 127.0.0.1:8765:8765 \
+  --env-file eve-mcp.env ghcr.io/truewebber/eve-online-mcp:v0.9.0
+```
+
+Port 8766 is not published: `/healthz`, `/readyz` and `/metrics` stay inside the Docker network. On a public host, put TLS in front of port 8765 and set `PUBLIC_URL` to the `https://…` address.
+
+To upgrade, apply `sql/` of the new release with the same goose command, then start the new image.
+
+#### From source
+
+Needs Go 1.27.5, and Docker for the local Postgres.
+
+```bash
+git clone https://github.com/truewebber/eve-online-mcp
+```
+
+```bash
+cd eve-online-mcp && cp .env.example .env
+```
+
+Set `CLIENT_ID` and `HMAC_KEY` in `.env`; the rest of the example fits a laptop. Then:
+
+```bash
+make run
+```
+
+`make run` starts Postgres from [`docker-compose.yml`](docker-compose.yml), applies the schema, builds `./eve-mcp` and runs it in the foreground. Nothing reloads in place: after a change, stop it and run `make run` again. `make down` stops Postgres and keeps its data.
+
+### What every instance serves
+
+Built from `PUBLIC_URL`, with nothing to configure: `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt` (llms.txt plus the whole tool catalog), `/.well-known/security.txt`, icons and a link-preview image.
+
+---
+
 ## Developers
 
 `docs/` is normative and the code follows it, not the other way round. A behaviour change lands in the same commit as its document.
@@ -282,9 +343,6 @@ Two prices exist. Asset and mining valuations use CCP's global *average*. `eve_m
 Work starts with an issue. [CONTRIBUTING.md](CONTRIBUTING.md) says which kind to open and when an issue is ready to build.
 
 ```bash
-make postgres                     # local Postgres (loopback :5432)
-make migrate                      # goose, against DATABASE_URL
-make run                          # Postgres, schema, then the binary (reads ./.env)
 make test                         # offline: fixtures; store tests skip without DATABASE_URL
 make test-store                   # everything that needs DATABASE_URL
 make ci                           # lint, unit tests, store tests, tests/
@@ -292,16 +350,7 @@ make generate                     # mockgen + oapi-codegen
 make assets                       # docs/assets/*.svg → icons and og.png in assets.gen.go (rsvg-convert, magick)
 ```
 
-`oapi-codegen` regenerates `internal/service/http/api.gen.go` from `api/http.yaml` (`make gen`). CI on every pull request and `v*` tag: lint, `go test ./...` against a Postgres service, then a multi-arch image; on `master`, lint and tests only. A `v*` tag publishes the image as `ghcr.io/truewebber/eve-online-mcp:<tag>` and `:latest`. `make ci` is the lint-and-test half locally. Nothing in CI talks to CCP.
-
-Nothing reloads in place. Rebuild, then start the binary again. Schema is `make migrate` (or the same goose command in the deploy pipeline), never the server process.
-
-Four invariants the tests will not save you from:
-
-1. Tools return JSON as `TextContent` with **no** typed output schema — a typed `Out` drops undeclared keys.
-2. Every mutating tool goes through the write guard in `usecase/eve` for the confirm cycle, the mail cap and the audit row.
-3. All ESI traffic goes through `adapter/esi.Client`, never a bare `http.Client`.
-4. Numeric bounds belong in `patchBounds`, never in a `jsonschema` tag — the model reads the whole tag as prose.
+CI runs lint and the tests against a Postgres service on every pull request and on `master`, and builds the image on a pull request. A `v*` tag publishes it. Nothing in CI talks to CCP.
 
 ## License
 
