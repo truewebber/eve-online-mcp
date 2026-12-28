@@ -86,7 +86,7 @@ func (r *Resolver) Names(ctx context.Context, ids []int, characterID *int) (map[
 	r.fillMissingNames(ctx, hit.names, hit.toFetch, characterID)
 	for id := range wanted {
 		if _, ok := hit.names[id]; !ok {
-			hit.names[id] = fmt.Sprintf("Unknown #%d", id)
+			hit.names[id] = unknownName(id)
 		}
 	}
 
@@ -96,13 +96,13 @@ func (r *Resolver) Names(ctx context.Context, ids []int, characterID *int) (map[
 func (r *Resolver) Name(ctx context.Context, id int, characterID *int) (string, error) {
 	m, err := r.Names(ctx, []int{id}, characterID)
 	if err != nil {
-		return fmt.Sprintf("Unknown #%d", id), err
+		return unknownName(id), err
 	}
 	if n, ok := m[id]; ok {
 		return n, nil
 	}
 
-	return fmt.Sprintf("Unknown #%d", id), nil
+	return unknownName(id), nil
 }
 
 func (r *Resolver) IDsFromNames(ctx context.Context, names []string) (map[string]any, error) {
@@ -321,26 +321,60 @@ func (r *Resolver) fillMissingNames(ctx context.Context, out map[int]string, mis
 	}
 }
 
-func (r *Resolver) fillUniverseNames(ctx context.Context, out map[int]string, universal []int) {
-	for start := 0; start < len(universal); start += nameBatch {
-		end := min(start+nameBatch, len(universal))
-		chunk := universal[start:end]
-		result, err := r.esi.Post(ctx, esi.Path("/universe/names"), nil, nil, chunk)
-		if err != nil {
-			r.logger.Error("esi: bulk name lookup", "ids", len(chunk), "err", err)
+// nameLookupRefusals is how many 404s one lookup spends on telling apart the ids ESI does not know.
+// Each of them is an error against the character's budget, which is twenty a minute at most.
+const nameLookupRefusals = 10
 
+type nameLookup struct {
+	out      map[int]string
+	refusals int
+}
+
+func (r *Resolver) fillUniverseNames(ctx context.Context, out map[int]string, universal []int) {
+	lookup := &nameLookup{out: out}
+	for start := 0; start < len(universal); start += nameBatch {
+		r.nameChunk(ctx, lookup, universal[start:min(start+nameBatch, len(universal))])
+	}
+}
+
+// nameChunk asks ESI to name the ids. ESI answers 404 to a whole request that holds an id it does not know,
+// a planet or a mailing list for one, so such a request is halved until that id is alone. The id is then
+// kept as unknown like a name, not to be asked again within a day.
+func (r *Resolver) nameChunk(ctx context.Context, lookup *nameLookup, chunk []int) {
+	if lookup.refusals >= nameLookupRefusals {
+		return
+	}
+	result, err := r.esi.Post(ctx, esi.Path("/universe/names"), nil, nil, chunk)
+	if failed, ok := errors.AsType[esi.Error](err); ok && failed.Status == nhttp.StatusNotFound {
+		lookup.refusals++
+		if len(chunk) == 1 {
+			r.names.put(chunk[0], unknownName(chunk[0]))
+
+			return
+		}
+		r.nameChunk(ctx, lookup, chunk[:len(chunk)/2])
+		r.nameChunk(ctx, lookup, chunk[len(chunk)/2:])
+
+		return
+	}
+	if err != nil {
+		r.logger.Error("esi: bulk name lookup", "ids", len(chunk), "err", err)
+
+		return
+	}
+	for _, row := range j.Maps(result) {
+		id := j.Int(row["id"])
+		name := j.Str(row["name"])
+		if id == 0 || name == "" {
 			continue
 		}
-		for _, row := range j.Maps(result) {
-			id := j.Int(row["id"])
-			name := j.Str(row["name"])
-			if id == 0 || name == "" {
-				continue
-			}
-			r.names.put(id, name)
-			out[id] = name
-		}
+		r.names.put(id, name)
+		lookup.out[id] = name
 	}
+}
+
+func unknownName(id int) string {
+	return fmt.Sprintf("Unknown #%d", id)
 }
 
 func (r *Resolver) fillStructureNames(ctx context.Context, out map[int]string, structures []int, characterID int) {

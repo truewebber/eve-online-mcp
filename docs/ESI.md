@@ -179,6 +179,9 @@ the SSO). Documented in the official SSO guide.
   to the whole request when it holds one id it does not know. They go
   through `GET /universe/planets/{planet_id}` and
   `GET /universe/moons/{moon_id}`, never into a names request.
+  For an id of any other kind it does not know, a mailing list for
+  one, the resolver halves the refused request until that id is alone
+  and keeps it as unknown for a day (SPEC §4.2).
 - Error-limit headers (`X-Esi-Error-Limit-Remain/Reset`) are honoured on
   every response; `420`/`429` handling per SPEC §5.1.
 - Every response with status ≥ 400 is charged to the character whose

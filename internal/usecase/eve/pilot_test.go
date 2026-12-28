@@ -42,9 +42,14 @@ type pilotESI struct {
 	told map[string]any
 	// people are the characters and corporations of the story. They do not exist, so no recording names them.
 	people []person
+	// unknown are ids /universe/names does not know, a mailing list for one. ESI answers 404 to a whole
+	// request that holds one of them, and names nothing of that request.
+	unknown []int
 
-	mu    sync.Mutex
-	wrote []esiWrite
+	mu         sync.Mutex
+	wrote      []esiWrite
+	namesAsked int
+	namesFound int
 }
 
 type person struct {
@@ -125,6 +130,9 @@ func (p *pilotESI) named(req *nhttp.Request, recorded *esitest.Transport) (any, 
 		return nil, false
 	}
 	ids := asked[int](req)
+	if p.countNames(ids) {
+		return esitest.Refusal{Status: nhttp.StatusNotFound, Text: "Not found"}, true
+	}
 	rows := make([]map[string]any, 0, len(ids))
 	storied := false
 	for _, askedID := range ids {
@@ -144,6 +152,27 @@ func (p *pilotESI) named(req *nhttp.Request, recorded *esitest.Transport) (any, 
 	}
 
 	return rows, storied
+}
+
+// countNames counts a names request and says whether ESI refuses it for an id it does not know.
+func (p *pilotESI) countNames(ids []int) bool {
+	refused := slices.ContainsFunc(ids, func(id int) bool { return slices.Contains(p.unknown, id) })
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.namesAsked++
+	if !refused {
+		p.namesFound++
+	}
+
+	return refused
+}
+
+// names is how many names requests reached ESI, and how many of them it answered.
+func (p *pilotESI) names() (int, int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.namesAsked, p.namesFound
 }
 
 // identified answers a lookup by name that asks for people of the story: the recorded answer with them added.

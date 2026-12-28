@@ -621,6 +621,13 @@ the model a reason not to try the other twelve tools one by one.
 - `/universe/names` resolves ids in batches of 900; `/universe/ids`
   (name → id) in batches of 500. Ids ≥ 10¹² are player structures and
   resolve via authenticated `/universe/structures/{id}` instead.
+- `/universe/names` answers `404` to a whole request that holds one
+  id it does not know. The resolver halves such a request until that
+  id is alone, shows it as `Unknown #id` and does not ask for it again
+  within a day; the other ids keep their names. One lookup spends at
+  most ten such `404`s, since each is an error against the character's
+  budget at ESI; names it did not get to stay `Unknown #id` for that
+  call.
 - Reference prices: `/markets/prices` (average/adjusted), cached 1 h;
   asset valuations use them, never live orders.
 - Live quotes are for one of five trade hub stations, known by id:

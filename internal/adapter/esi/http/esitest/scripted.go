@@ -16,6 +16,12 @@ type Scripted struct {
 	Headers map[string]string
 }
 
+// Refusal is an error a test states in place of an answer: the status ESI gives and the text of its "error" field.
+type Refusal struct {
+	Status int
+	Text   string
+}
+
 // Told answers the requests a test lists by method and path, "GET /characters/2112000001/skills".
 func Told(answers map[string]any) func(*nhttp.Request) (any, bool) {
 	return func(req *nhttp.Request) (any, bool) {
@@ -34,6 +40,9 @@ func (s *Scripted) RoundTrip(req *nhttp.Request) (*nhttp.Response, error) {
 		}
 
 		return resp, nil
+	}
+	if refusal, refused := body.(Refusal); refused {
+		return gameError(refusal.Status, refusal.Text), nil
 	}
 	raw, err := marshalBody(body)
 	if err != nil {

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi/http/esitest"
+	"github.com/truewebber/eve-online-mcp/internal/j"
 )
 
 const (
@@ -178,4 +179,62 @@ func TestAKillmailInDetailPricesTheHullCountsTheAttackersAndLinksZkillboard(t *t
 		{"role": "loss", "time": "2026-08-17T20:00:00Z", "system": "Perimeter", "victim": "Fixture Pilot", "ship_lost": "Rifter",
 			"hull_value": "313.56k", "attackers": 2, "zkill": "https://zkillboard.com/kill/501"}
 	]}`)
+}
+
+// The rival wrote to the pilot, to his corporation and to a mailing list. /universe/names does not know a
+// mailing list, and answers 404 to a whole request that holds one.
+func fleetMail() *pilotESI {
+	return &pilotESI{
+		people: pilotPeople(), unknown: []int{145000042},
+		told: map[string]any{pilotGets("mail", 7001): json.RawMessage(`{
+			"from": 2112000002, "subject": "Fleet on Saturday", "timestamp": "1999-12-31T18:00:00Z",
+			"body": "Form up at <b>19:00</b>.", "read": true, "labels": [1],
+			"recipients": [
+				{"recipient_id": 2112000001, "recipient_type": "character"},
+				{"recipient_id": 98000001, "recipient_type": "corporation"},
+				{"recipient_id": 145000042, "recipient_type": "mailing_list"}
+			]
+		}`)},
+	}
+}
+
+func TestAMailToAMailingListStillNamesItsSenderAndTheOthers(t *testing.T) {
+	t.Parallel()
+	world := fleetMail()
+	tools, ctx := world.signIn(t)
+	for range 2 {
+		got, err := tools.MailRead(ctx, MailReadIn{MailID: 7001})
+		wantJSON(t, answered(t, got, err), `{
+			"mail_id": 7001, "from": "Old Rival", "to": ["Fixture Pilot", "Fixture Industries", "Unknown #145000042"],
+			"subject": "Fleet on Saturday", "timestamp": "1999-12-31T18:00:00Z", "body": "Form up at 19:00.",
+			"data_age": "0s old"
+		}`)
+	}
+	if asked, found := world.names(); asked-found > 3 || found > 2 {
+		t.Fatalf("four ids, one of them unknown, are told apart in three refusals and two answers, and not asked "+
+			"again: %d requests, %d answered", asked, found)
+	}
+}
+
+// Every 404 is an error against the character's budget at ESI. A mail to twelve ids ESI does not know is
+// still read, and telling them apart stops at ten refusals: the names it did not get to stay unknown.
+func TestTellingUnknownIDsApartStopsBeforeTheErrorBudgetIsSpent(t *testing.T) {
+	t.Parallel()
+	world := &pilotESI{people: pilotPeople(), told: map[string]any{}}
+	recipients := make([]map[string]any, 0, 12)
+	for id := 145000001; id <= 145000012; id++ {
+		world.unknown = append(world.unknown, id)
+		recipients = append(recipients, map[string]any{"recipient_id": id, "recipient_type": "mailing_list"})
+	}
+	world.told[pilotGets("mail", 7002)] = map[string]any{
+		fFrom: oldRivalID, fSubject: "To every list", fTimestamp: "1999-12-31T18:00:00Z", fBody: "Hello.", fRecipients: recipients,
+	}
+	tools, ctx := world.signIn(t)
+	got, err := tools.MailRead(ctx, MailReadIn{MailID: 7002})
+	if to := j.Slice(answered(t, got, err)["to"]); len(to) != 12 || to[0] != "Unknown #145000001" {
+		t.Fatalf("the mail is read, its recipients unnamed: %v", to)
+	}
+	if asked, found := world.names(); asked-found != 10 {
+		t.Fatalf("%d names requests were refused, want the ten a lookup may spend", asked-found)
+	}
 }
