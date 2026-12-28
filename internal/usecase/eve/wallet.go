@@ -264,7 +264,7 @@ func tradeRows(entries []map[string]any, typeNames, placeNames map[int]string) t
 		trades.rows = append(trades.rows, map[string]any{
 			fDate: t[fDate], fSide: side, fItem: typeNames[j.Int(t[fTypeID])],
 			fQuantity: t[fQuantity], fTotal: isk(total),
-			"unit_price": isk(t["unit_price"]), fLocation: nameOr(placeNames, j.Int(t["location_id"])),
+			"unit_price": isk(t["unit_price"]), fLocation: nameOr(placeNames, j.Int(t[fLocationID])),
 		})
 	}
 

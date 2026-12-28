@@ -100,7 +100,7 @@ type corpAssetBucket struct {
 func corpAssetBuckets(assets []map[string]any, roots map[int]int, prices map[int]map[string]float64) map[int]*corpAssetBucket {
 	buckets := map[int]*corpAssetBucket{}
 	for _, item := range assets {
-		root, ok := roots[j.Int(item["item_id"])]
+		root, ok := roots[j.Int(item[fItemID])]
 		if !ok || j.Str(item["location_flag"]) == flagOfficeFolder {
 			continue
 		}
@@ -144,7 +144,7 @@ func corpAssetLocationRows(in corpLocIn) []map[string]any {
 		topItems := topItemLines(b.types, in.typeNames, in.prices, itemsN)
 		rows = append(rows, map[string]any{
 			fLocation: place, fValue: isk(b.value), "value_isk": mathRound(b.value, decimalPlaces),
-			fDistinctTypes: len(b.types), fUnits: b.units, "location_id": placeID, "top_items": topItems,
+			fDistinctTypes: len(b.types), fUnits: b.units, fLocationID: placeID, "top_items": topItems,
 		})
 	}
 
@@ -224,7 +224,7 @@ func corpAssetsFindAnswer(in CorpAssetsFindIn, rows []map[string]any) map[string
 func itemsByID(items []map[string]any) map[int]map[string]any {
 	byID := map[int]map[string]any{}
 	for _, i := range items {
-		byID[j.Int(i["item_id"])] = i
+		byID[j.Int(i[fItemID])] = i
 	}
 
 	return byID
@@ -245,7 +245,7 @@ func corpAssetFindMatches(items []map[string]any, typeNames map[int]string, name
 func corpAssetFindPlaceIDs(matches []map[string]any, roots map[int]int) []int {
 	placeSet := map[int]struct{}{}
 	for _, i := range matches {
-		if r, ok := roots[j.Int(i["item_id"])]; ok {
+		if r, ok := roots[j.Int(i[fItemID])]; ok {
 			placeSet[r] = struct{}{}
 		}
 	}
@@ -269,17 +269,17 @@ func corpAssetFindRows(in corpFindIn) []map[string]any {
 		if qty == 0 {
 			qty = 1
 		}
-		container := in.byID[j.Int(item["location_id"])]
+		container := in.byID[j.Int(item[fLocationID])]
 		var inside any
 		if container != nil && j.Str(container["location_flag"]) != flagOfficeFolder {
 			inside = in.typeNames[j.Int(container[fTypeID])]
 		}
 		rows = append(rows, map[string]any{
 			fItem: in.typeNames[j.Int(item[fTypeID])], fQuantity: qty,
-			fLocation: nameOr(in.placeNames, in.roots[j.Int(item["item_id"])]), fHangar: hangarLabel(j.Str(item["location_flag"]), in.hangars),
+			fLocation: nameOr(in.placeNames, in.roots[j.Int(item[fItemID])]), fHangar: hangarLabel(j.Str(item["location_flag"]), in.hangars),
 			fEstimatedValue: isk(unitPrice(in.prices, j.Int(item[fTypeID])) * float64(qty)),
 			"inside":        inside, "slot": item["location_flag"],
-			"packaged": !j.Bool(item["is_singleton"]), "item_id": item["item_id"],
+			"packaged": !j.Bool(item["is_singleton"]), fItemID: item[fItemID],
 		})
 	}
 
@@ -353,7 +353,7 @@ func corpBlueprintRows(bps []map[string]any, typeNames, placeNames map[int]strin
 		rows = append(rows, map[string]any{
 			fBlueprint: typeNames[j.Int(b[fTypeID])], fKind: kind,
 			fMaterialEfficiency: b[fMaterialEfficiency], fTimeEfficiency: b[fTimeEfficiency],
-			fRunsLeft: runs, fLocation: nameOr(placeNames, j.Int(b["location_id"])),
+			fRunsLeft: runs, fLocation: nameOr(placeNames, j.Int(b[fLocationID])),
 			fHangar: hangarLabel(j.Str(b["location_flag"]), hangars), fQuantity: b[fQuantity],
 		})
 	}

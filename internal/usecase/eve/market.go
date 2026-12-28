@@ -488,7 +488,7 @@ func ownOrderRow(o map[string]any, names, places map[int]string, now time.Time) 
 	row := map[string]any{
 		fSide: "sell", fItem: names[j.Int(o[fTypeID])], fPrice: isk(o[fPrice]),
 		"remaining": remaining, "filled_pct": filled,
-		fLocation: nameOr(places, j.Int(o["location_id"])), "expires_in": expiresIn,
+		fLocation: nameOr(places, j.Int(o[fLocationID])), "expires_in": expiresIn,
 	}
 	if j.Bool(o["is_buy_order"]) {
 		row[fSide] = "buy"

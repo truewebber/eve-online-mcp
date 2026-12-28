@@ -433,7 +433,7 @@ Returns: loyalty_points[], standings[] sorted best-first.
 
 Assets grouped by the station or structure they sit in, with an ISK estimate.
 
-Items nested inside containers and ship holds are rolled up into the station that ultimately holds them. Valuation uses CCP's global average price per type, not a hub quote. ESI caches assets for a full hour.
+Items nested inside containers and ship holds are rolled up into the station that ultimately holds them. What is aboard the ship the character flies in space is listed, with its hull, in the solar system the ship is in. Valuation uses CCP's global average price per type, not a hub quote. ESI caches assets for a full hour.
 
 Returns: total_estimated_value, total_locations, locations[] sorted by value.
 

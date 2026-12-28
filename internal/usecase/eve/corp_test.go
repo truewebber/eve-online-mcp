@@ -168,6 +168,16 @@ func TestCorporationJobsNameWhoInstalledEach(t *testing.T) {
 }
 
 // Asked for the completed jobs too, ESI adds the twenty Rifters the foreman collected on 29 December.
+func TestACorporationWithNoJobsAtAllIsNotPointedAtTheCompletedOnes(t *testing.T) {
+	t.Parallel()
+	completed := true
+	tools, ctx := directorOf(map[string]any{corpGets + "/industry/jobs?include_completed=true&page=1": []any{}}).signIn(t)
+	got, err := tools.CorpIndustryJobs(ctx, CorpIndustryJobsIn{IncludeCompleted: &completed})
+	if note := answered(t, got, err)[fNote]; note != "No industry jobs, finished ones included." {
+		t.Fatalf("note %q", note)
+	}
+}
+
 func TestACorporationJobThatWasDeliveredIsNotWaitingToBeDelivered(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

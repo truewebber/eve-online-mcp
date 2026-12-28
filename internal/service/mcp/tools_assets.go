@@ -10,7 +10,7 @@ func registerAssets(s *mcp.Server, tools *eve.Tools) {
 	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_assets_list",
 		Title:       "Assets",
-		Description: "Assets grouped by the station or structure they sit in, with an ISK estimate.\n\nItems nested inside containers and ship holds are rolled up into the station that ultimately holds them. Valuation uses CCP's global average price per type, not a hub quote. ESI caches assets for a full hour.\n\nReturns: total_estimated_value, total_locations, locations[] sorted by value.",
+		Description: "Assets grouped by the station or structure they sit in, with an ISK estimate.\n\nItems nested inside containers and ship holds are rolled up into the station that ultimately holds them. What is aboard the ship the character flies in space is listed, with its hull, in the solar system the ship is in. Valuation uses CCP's global average price per type, not a hub quote. ESI caches assets for a full hour.\n\nReturns: total_estimated_value, total_locations, locations[] sorted by value.",
 	}), call(tools.AssetsList))
 	addTool(s, reading(&mcp.Tool{
 		Name:        "eve_assets_find",

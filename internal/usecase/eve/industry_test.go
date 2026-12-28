@@ -96,11 +96,20 @@ func TestADeliveredOrCancelledJobIsNotWaitingToBeDelivered(t *testing.T) {
 
 func TestACharacterWithoutJobsIsPointedAtTheCompletedOnes(t *testing.T) {
 	t.Parallel()
-	tools, ctx := (&pilotESI{told: map[string]any{pilotGets("industry", "jobs"): []any{}}}).signIn(t)
+	tools, ctx := (&pilotESI{told: map[string]any{
+		pilotGets("industry", "jobs"):                             []any{},
+		pilotGets("industry", "jobs") + "?include_completed=true": []any{},
+	}}).signIn(t)
 	got, err := tools.IndustryJobs(ctx, IndustryJobsIn{})
 	wantJSON(t, answered(t, got, err), `{
 		"character": "Fixture Pilot", "jobs": [], "data_age": "0s old",
 		"note": "No industry jobs. Pass include_completed=true to see finished ones."
+	}`)
+	withCompleted := true
+	got, err = tools.IndustryJobs(ctx, IndustryJobsIn{IncludeCompleted: &withCompleted})
+	wantJSON(t, answered(t, got, err), `{
+		"character": "Fixture Pilot", "jobs": [], "data_age": "0s old",
+		"note": "No industry jobs, finished ones included."
 	}`)
 }
 

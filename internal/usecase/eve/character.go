@@ -264,7 +264,7 @@ func eveCharacterClones(ctx context.Context, a *actor, _ NoArgs) (any, error) {
 
 	return map[string]any{
 		fCharacter:        token.CharacterName,
-		"home_station":    names[j.Int(home["location_id"])],
+		"home_station":    names[j.Int(home[fLocationID])],
 		"last_clone_jump": clones["last_clone_jump_date"],
 		"active_implants": formatActiveImplants(implants, names), "jump_clones": formatJumpClones(jump, names),
 		fDataAge: staleNote(clonesRes.AgeSeconds, implantsRes.AgeSeconds),
@@ -280,10 +280,10 @@ func collectCloneIDs(implants []any, jump []map[string]any, home map[string]any)
 		for _, v := range j.Slice(clone["implants"]) {
 			idSet[j.Int(v)] = struct{}{}
 		}
-		idSet[j.Int(clone["location_id"])] = struct{}{}
+		idSet[j.Int(clone[fLocationID])] = struct{}{}
 	}
-	if j.Int(home["location_id"]) != 0 {
-		idSet[j.Int(home["location_id"])] = struct{}{}
+	if j.Int(home[fLocationID]) != 0 {
+		idSet[j.Int(home[fLocationID])] = struct{}{}
 	}
 
 	return setToList(idSet)
@@ -310,7 +310,7 @@ func formatJumpClones(jump []map[string]any, names map[int]string) []map[string]
 		if name == "" {
 			name = fmt.Sprintf("Clone %v", clone["jump_clone_id"])
 		}
-		loc := names[j.Int(clone["location_id"])]
+		loc := names[j.Int(clone[fLocationID])]
 		if loc == "" {
 			loc = vUnknown
 		}
