@@ -345,7 +345,7 @@ func eveUniverseRoute(ctx context.Context, a *actor, in UniverseRouteIn) (any, e
 	}
 	oid, did := found[strings.ToLower(strings.TrimSpace(in.Origin))], found[strings.ToLower(strings.TrimSpace(in.Destination))]
 	if oid == 0 || did == 0 {
-		return universeRouteMissing(in, oid, did), nil
+		return nil, universeRouteMissing(in, oid, did)
 	}
 	req := universeRouteBody(in, found, pref)
 	route, err := a.ESI.Post(ctx, esiPath("route", esiID(oid), esiID(did)), nil, nil, req.body)
@@ -379,7 +379,7 @@ func universeResolveSystems(ctx context.Context, a *actor, in UniverseRouteIn) (
 	return found, nil
 }
 
-func universeRouteMissing(in UniverseRouteIn, oid, did int) map[string]any {
+func universeRouteMissing(in UniverseRouteIn, oid, did int) error {
 	var missing []string
 	if oid == 0 {
 		missing = append(missing, in.Origin)
@@ -388,7 +388,7 @@ func universeRouteMissing(in UniverseRouteIn, oid, did int) map[string]any {
 		missing = append(missing, in.Destination)
 	}
 
-	return unresolvedResult(missing...)
+	return UnresolvedError{Names: missing}
 }
 
 func universeRouteBody(in UniverseRouteIn, found map[string]int, pref string) universeRouteAvoid {

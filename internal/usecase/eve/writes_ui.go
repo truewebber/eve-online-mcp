@@ -27,9 +27,6 @@ func eveUISetWaypoint(ctx context.Context, a *actor, in UISetWaypointIn) (any, e
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := target[fError]; ok {
-		return target, nil
-	}
 	clearOthers := boolDef(in.ClearOtherWaypoints, true)
 	add := boolDef(in.AddToBeginning, false)
 	args := map[string]any{
@@ -88,9 +85,6 @@ func eveUIOpenWindow(ctx context.Context, a *actor, in UIOpenWindowIn) (any, err
 	plan, err := planOpenWindow(ctx, a, kind, in.Target, token.CharacterID)
 	if err != nil {
 		return nil, err
-	}
-	if plan.refuse != nil {
-		return plan.refuse, nil
 	}
 	args := map[string]any{fWindow: kind, "params": plan.params, fCharacterID: token.CharacterID}
 	preview := map[string]any{
@@ -160,7 +154,7 @@ func resolveDestination(ctx context.Context, a *actor, name string, characterID 
 		return map[string]any{"id": sid, fName: sname, fKind: fStructure}, nil
 	}
 
-	return unresolvedResult(name), nil
+	return nil, UnresolvedError{Names: []string{name}}
 }
 
 func resolveEntity(ctx context.Context, a *actor, name string, characterID int, kind string) (map[string]any, error) {
@@ -209,7 +203,7 @@ func resolveEntity(ctx context.Context, a *actor, name string, characterID int, 
 		return out, nil
 	}
 
-	return unresolvedResult(name), nil
+	return nil, UnresolvedError{Names: []string{name}}
 }
 
 type windowPlan struct {
@@ -217,7 +211,6 @@ type windowPlan struct {
 	params   map[string]any
 	label    string
 	resolved map[string]any
-	refuse   map[string]any
 }
 
 func planOpenWindow(ctx context.Context, a *actor, kind, target string, characterID int) (windowPlan, error) {
@@ -256,9 +249,6 @@ func planNamedWindow(ctx context.Context, a *actor, in namedWindowIn) (windowPla
 	resolved, err := resolveEntity(ctx, a, in.target, in.characterID, in.kind)
 	if err != nil {
 		return windowPlan{}, err
-	}
-	if _, ok := resolved[fError]; ok {
-		return windowPlan{refuse: resolved}, nil
 	}
 	label := j.Str(resolved[fName])
 	if k := j.Str(resolved[fKind]); k != "" && k != "id" {

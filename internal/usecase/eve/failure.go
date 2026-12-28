@@ -42,6 +42,7 @@ const (
 	ReasonESILimit
 	ReasonESI
 	ReasonUnresolved
+	ReasonAmbiguous
 	ReasonWriteBlocked
 	ReasonCSPAUnpriced
 	ReasonCSPAExceeds
@@ -194,6 +195,8 @@ func reasonFromAs(err error) Reason {
 		return ReasonCSPAExceeds
 	case errors.As(err, new(UnresolvedError)):
 		return ReasonUnresolved
+	case errors.As(err, new(AmbiguousError)):
+		return ReasonAmbiguous
 	case errors.As(err, new(sso.Error)):
 		return ReasonAuth
 	case errors.As(err, new(write.BlockedError)):

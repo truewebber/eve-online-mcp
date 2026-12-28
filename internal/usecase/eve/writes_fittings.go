@@ -32,7 +32,6 @@ type fittingResolved struct {
 	shipID      int
 	items       []map[string]any
 	previewMods []string
-	fail        map[string]any
 }
 
 func eveFittingSave(ctx context.Context, a *actor, in FittingSaveIn) (any, error) {
@@ -43,9 +42,6 @@ func eveFittingSave(ctx context.Context, a *actor, in FittingSaveIn) (any, error
 	resolved, err := resolveFittingModules(ctx, a, in.Ship, in.Modules)
 	if err != nil {
 		return nil, err
-	}
-	if resolved.fail != nil {
-		return resolved.fail, nil
 	}
 	name := in.Name
 	if len(name) > fittingNameMax {
@@ -146,7 +142,7 @@ func resolveFittingModules(ctx context.Context, a *actor, ship string, modules [
 	}
 	shipID := byName[strings.ToLower(strings.TrimSpace(ship))]
 	if shipID == 0 {
-		return fittingResolved{fail: unresolvedResult(ship)}, nil
+		return fittingResolved{}, UnresolvedError{Names: []string{ship}}
 	}
 	var items []map[string]any
 	var unknown []string
@@ -171,7 +167,7 @@ func resolveFittingModules(ctx context.Context, a *actor, ship string, modules [
 		previewMods = append(previewMods, fmt.Sprintf("%s x%d [%s]", name, qty, flag))
 	}
 	if len(unknown) > 0 {
-		return fittingResolved{fail: unresolvedResult(unknown...)}, nil
+		return fittingResolved{}, UnresolvedError{Names: unknown}
 	}
 
 	return fittingResolved{shipID: shipID, items: items, previewMods: previewMods}, nil

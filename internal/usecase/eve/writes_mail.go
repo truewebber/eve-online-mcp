@@ -41,7 +41,6 @@ type mailRecipients struct {
 	recipients    []map[string]any
 	resolvedNames []string
 	characterIDs  []int
-	fail          map[string]any
 }
 
 type composeRecipients struct {
@@ -49,7 +48,6 @@ type composeRecipients struct {
 	names        []string
 	groupID      int
 	groupName    string
-	fail         map[string]any
 }
 
 func eveMailMark(ctx context.Context, a *actor, in MailMarkIn) (any, error) {
@@ -133,9 +131,6 @@ func eveMailSend(ctx context.Context, a *actor, in MailSendIn) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if resolved.fail != nil {
-		return resolved.fail, nil
-	}
 	charge, err := priceCSPA(ctx, a, token.CharacterID, resolved.characterIDs)
 	if err != nil {
 		return nil, err
@@ -182,9 +177,6 @@ func eveMailCompose(ctx context.Context, a *actor, in MailComposeIn) (any, error
 	resolved, err := resolveComposeRecipients(ctx, a, in.To, in.ToGroup)
 	if err != nil {
 		return nil, err
-	}
-	if resolved.fail != nil {
-		return resolved.fail, nil
 	}
 	body := composeWindowBody(resolved, in.Subject, in.Body)
 	args := map[string]any{
@@ -313,8 +305,8 @@ func resolveMailRecipients(ctx context.Context, a *actor, to []string) (mailReci
 			}
 		}
 	}
-	if fail := nameResolveFail(unknown, ambiguous); fail != nil {
-		return mailRecipients{fail: fail}, nil
+	if err := namesNotFound(unknown, ambiguous); err != nil {
+		return mailRecipients{}, err
 	}
 
 	return mailRecipients{recipients: recipients, resolvedNames: resolvedNames, characterIDs: characterIDs}, nil
@@ -342,8 +334,8 @@ func resolveComposeRecipients(ctx context.Context, a *actor, to []string, toGrou
 			names = append(names, match.Chosen.Name)
 		}
 	}
-	if fail := nameResolveFail(unknown, ambiguous); fail != nil {
-		return composeRecipients{fail: fail}, nil
+	if err := namesNotFound(unknown, ambiguous); err != nil {
+		return composeRecipients{}, err
 	}
 	out := composeRecipients{characterIDs: ids, names: names}
 	if strings.TrimSpace(toGroup) == "" {
@@ -353,15 +345,12 @@ func resolveComposeRecipients(ctx context.Context, a *actor, to []string, toGrou
 	if err != nil {
 		return composeRecipients{}, err
 	}
-	if group.fail != nil {
-		return composeRecipients{fail: group.fail}, nil
-	}
 	if len(group.recipients) != 1 {
-		return composeRecipients{fail: unresolvedResult(toGroup)}, nil
+		return composeRecipients{}, UnresolvedError{Names: []string{toGroup}}
 	}
 	kind := j.Str(group.recipients[0]["recipient_type"])
 	if kind != fCorporation && kind != fAlliance {
-		return composeRecipients{fail: unresolvedResult(toGroup)}, nil
+		return composeRecipients{}, UnresolvedError{Names: []string{toGroup}}
 	}
 	out.groupID = j.Int(group.recipients[0]["recipient_id"])
 	out.groupName = group.resolvedNames[0]
@@ -369,19 +358,19 @@ func resolveComposeRecipients(ctx context.Context, a *actor, to []string, toGrou
 	return out, nil
 }
 
-func nameResolveFail(unknown []string, ambiguous []esi.NameResolution) map[string]any {
+func namesNotFound(unknown []string, ambiguous []esi.NameResolution) error {
 	if len(unknown) > 0 {
-		return unresolvedResult(unknown...)
+		return UnresolvedError{Names: unknown}
 	}
 	if len(ambiguous) == 0 {
 		return nil
 	}
-	var parts []string
+	var matches []string
 	for _, m := range ambiguous {
-		parts = append(parts, m.Describe())
+		matches = append(matches, m.Describe())
 	}
 
-	return ambiguousResult(parts)
+	return AmbiguousError{Matches: matches}
 }
 
 func priceCSPA(ctx context.Context, a *actor, characterID int, ids []int) (float64, error) {

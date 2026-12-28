@@ -24,6 +24,7 @@ const (
 	sentenceESILimit     = "CCP's ESI error limit is shared for this server's public IP. Wait until retry_at, then call the same tool once. Do not retry in a loop."
 	sentenceESI          = "ESI rejected this request. Call eve_auth_status if this keeps happening."
 	sentenceUnresolved   = "That name could not be resolved. Names must be exact — call eve_universe_search."
+	sentenceAmbiguous    = "More than one match; confirm which one is meant with eve_universe_search."
 	sentenceWrite        = "This write was blocked. Call the same tool again without a confirm_token to get a fresh preview."
 	sentenceCSPAUnpriced = "The CSPA charge could not be priced, so nothing was attempted. Call eve_mail_send again shortly."
 	sentenceCSPAExceeds  = "The priced CSPA charge exceeds approved_cost. Raise approved_cost or drop recipients."
@@ -73,6 +74,7 @@ var sentences = map[eve.Reason]string{
 	eve.ReasonESILimit:       sentenceESILimit,
 	eve.ReasonESI:            sentenceESI,
 	eve.ReasonUnresolved:     sentenceUnresolved,
+	eve.ReasonAmbiguous:      sentenceAmbiguous,
 	eve.ReasonWriteBlocked:   sentenceWrite,
 	eve.ReasonCSPAUnpriced:   sentenceCSPAUnpriced,
 	eve.ReasonCSPAExceeds:    sentenceCSPAExceeds,
@@ -89,6 +91,9 @@ func refusal(err error) map[string]any {
 	addWait(out, failure.Kind, err)
 	if unresolved, ok := errors.AsType[eve.UnresolvedError](err); ok && len(unresolved.Names) > 0 {
 		out["names"] = unresolved.Names
+	}
+	if ambiguous, ok := errors.AsType[eve.AmbiguousError](err); ok {
+		out["matches"] = ambiguous.Matches
 	}
 	if invalid, ok := errors.AsType[eve.ValidationError](err); ok {
 		out["field"] = invalid.Field

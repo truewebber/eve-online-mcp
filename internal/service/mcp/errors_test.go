@@ -39,6 +39,7 @@ func TestRefusalKeepsKindAndHidesInner(t *testing.T) {
 		{esi.RateLimitedError{Msg: "ccp-detail", Status: 420, RetrySec: 8, RetryAt: time.Unix(0, 0).UTC()}, kindESILimit, sentenceESILimit},
 		{esi.Error{Msg: "Network error: " + errInner.Error(), Status: 502}, "EsiError", sentenceESI},
 		{eve.UnresolvedError{Names: []string{misspelledName}}, kindError, sentenceUnresolved},
+		{eve.AmbiguousError{Matches: []string{misspelledName}}, kindError, sentenceAmbiguous},
 		{eve.ValidationError{Field: "character_id", Invariant: "must be a positive integer"}, kindError, "character_id must be a positive integer"},
 		{eve.ErrCSPAUnpriced, kindError, "CSPA charge could not be priced"},
 		{eve.CSPAExceedsError{Cost: 10, Approved: 0}, kindError, "exceeds approved_cost"},
@@ -98,6 +99,19 @@ func TestRefusalUnresolvedNamesAreData(t *testing.T) {
 	msg, ok := out["error"].(string)
 	if !ok || strings.Contains(msg, misspelledName) {
 		t.Fatalf("name spliced into sentence: %q", msg)
+	}
+}
+
+func TestRefusalAmbiguousMatchesAreData(t *testing.T) {
+	t.Parallel()
+	const described = `"Jita Trader" is a character (#11) and also a corporation (#22)`
+	out := refusedWith(t, eve.AmbiguousError{Matches: []string{described}}).body
+	matches, ok := out["matches"].([]any)
+	if !ok || len(matches) != 1 || matches[0] != described {
+		t.Fatalf("matches %+v", out["matches"])
+	}
+	if out["kind"] != kindError || out["error"] != sentenceAmbiguous {
+		t.Fatalf("kind %v error %v", out["kind"], out["error"])
 	}
 }
 

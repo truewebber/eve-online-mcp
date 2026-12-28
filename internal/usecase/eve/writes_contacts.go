@@ -44,14 +44,11 @@ func eveContactsSet(ctx context.Context, a *actor, in ContactsSetIn) (any, error
 	if err != nil {
 		return nil, err
 	}
-	if found.failure != nil {
-		return found.failure, nil
-	}
 	existing, err := a.ESI.GetAllPages(ctx, esiPath("characters", esiID(token.CharacterID), "contacts"), &token.CharacterID, nil, pagesESI)
 	if err != nil {
 		return nil, wrap("eveContactsSet", err)
 	}
-	plan := planContactSet(found.matches, knownContactIDs(existing.Data))
+	plan := planContactSet(found, knownContactIDs(existing.Data))
 	watched := boolDef(in.Watched, false)
 	args := map[string]any{fContactIDs: plan.ids, fStanding: in.Standing, fWatched: watched, fCharacterID: token.CharacterID}
 	preview := contactSetPreview(token.CharacterName, plan, in.Standing, watched)
@@ -134,10 +131,7 @@ func eveContactsDelete(ctx context.Context, a *actor, in ContactsDeleteIn) (any,
 	if err != nil {
 		return nil, err
 	}
-	if found.failure != nil {
-		return found.failure, nil
-	}
-	matches := found.matches
+	matches := found
 	var ids []int
 	var resolved []string
 	for _, m := range matches {
@@ -165,16 +159,11 @@ func eveContactsDelete(ctx context.Context, a *actor, in ContactsDeleteIn) (any,
 	return map[string]any{fStatus: vDone, "removed": resolved}, nil
 }
 
-type contactResolved struct {
-	matches []esi.NameMatch
-	failure map[string]any
-}
-
-func resolveContacts(ctx context.Context, a *actor, namesIn []string) (contactResolved, error) {
+func resolveContacts(ctx context.Context, a *actor, namesIn []string) ([]esi.NameMatch, error) {
 	only := []string{fCharacters, fCorporations, fAlliances}
 	resolutions, err := a.Resolver.ResolveNames(ctx, namesIn, nil, only)
 	if err != nil {
-		return contactResolved{}, wrap("resolveContacts", err)
+		return nil, wrap("resolveContacts", err)
 	}
 	var matches []esi.NameMatch
 	var unknown []string
@@ -191,19 +180,11 @@ func resolveContacts(ctx context.Context, a *actor, namesIn []string) (contactRe
 			matches = append(matches, *match.Chosen)
 		}
 	}
-	if len(unknown) > 0 {
-		return contactResolved{failure: unresolvedResult(unknown...)}, nil
-	}
-	if len(ambiguous) > 0 {
-		var parts []string
-		for _, m := range ambiguous {
-			parts = append(parts, m.Describe())
-		}
-
-		return contactResolved{failure: ambiguousResult(parts)}, nil
+	if err := namesNotFound(unknown, ambiguous); err != nil {
+		return nil, err
 	}
 
-	return contactResolved{matches: matches}, nil
+	return matches, nil
 }
 
 func buildContactOps(updating, neu []int, watched bool, watchable map[int]struct{}) []contactOp {
