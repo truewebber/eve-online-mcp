@@ -53,19 +53,6 @@ type ccpEnv struct {
 	clientID string
 }
 
-type eveOrESI struct {
-	ccp *ssotest.CCP
-	esi nhttp.RoundTripper
-}
-
-func (r eveOrESI) RoundTrip(req *nhttp.Request) (*nhttp.Response, error) {
-	if req.URL.Host == ssotest.Host {
-		return r.ccp.RoundTrip(req) //nolint:wrapcheck // a pass-through; the caller sees the fake's own error.
-	}
-
-	return r.esi.RoundTrip(req) //nolint:wrapcheck // a pass-through; the caller sees the transport's own error.
-}
-
 func openAtCCP(t *testing.T, clientSecret string) *ccpEnv {
 	t.Helper()
 	logged := mocks.RecordingLogger(gomock.NewController(t))
@@ -79,7 +66,6 @@ func openAtCCP(t *testing.T, clientSecret string) *ccpEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	httpClient := &nhttp.Client{Transport: eveOrESI{ccp: ccp, esi: &esitest.Fallback{Inner: recorded}}}
 	hs := httptest.NewUnstartedServer(nhttp.NotFoundHandler())
 	baseURL := url.URL{Scheme: "http", Host: hs.Listener.Addr().String()}
 	host, err := oauth.NewHost(baseURL.String(), "/mcp", baseURL.JoinPath("auth", "callback").String())
@@ -92,13 +78,14 @@ func openAtCCP(t *testing.T, clientSecret string) *ccpEnv {
 		CallbackURL:  host.CallbackURL(),
 		UserAgent:    testUserAgent,
 		Scopes:       write.RequestedScopes(),
-	}, httpClient, logger)
+	}, &nhttp.Client{Transport: ccp}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
 	server := wire(t, wireIn{
-		db: db, host: host, httpClient: httpClient, logger: logger,
-		sso: ssoClient, loopbackRedirects: true,
+		db: db, host: host, logger: logger,
+		httpClient: &nhttp.Client{Transport: &esitest.Fallback{Inner: recorded}},
+		sso:        ssoClient, loopbackRedirects: true,
 	})
 	hs.Config.Handler = mcpMux(t, server, logger)
 	hs.Start()

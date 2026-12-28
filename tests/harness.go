@@ -17,6 +17,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/truewebber/gopkg/log"
 	"go.uber.org/mock/gomock"
+	"golang.org/x/oauth2"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	esihttp "github.com/truewebber/eve-online-mcp/internal/adapter/esi/http"
@@ -311,7 +312,7 @@ func connect(t *testing.T, endpoint, token string) *mcp.ClientSession {
 	client := mcp.NewClient(&mcp.Implementation{Name: testUserAgent, Version: testVersion}, nil)
 	sess, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{
 		Endpoint:             endpoint,
-		HTTPClient:           &nhttp.Client{Transport: bearerRoundTrip{token: token}},
+		HTTPClient:           oauth2.NewClient(t.Context(), oauth2.StaticTokenSource(&oauth2.Token{AccessToken: token})),
 		DisableStandaloneSSE: true,
 	}, nil)
 	if err != nil {
@@ -320,29 +321,6 @@ func connect(t *testing.T, endpoint, token string) *mcp.ClientSession {
 	t.Cleanup(func() { _ = sess.Close() })
 
 	return sess
-}
-
-type bearerRoundTrip struct {
-	token string
-	base  nhttp.RoundTripper
-}
-
-func (b bearerRoundTrip) RoundTrip(req *nhttp.Request) (*nhttp.Response, error) {
-	next := b.base
-	if next == nil {
-		next = nhttp.DefaultTransport
-	}
-	clone := req.Clone(req.Context())
-	if b.token != "" {
-		clone.Header.Set("Authorization", "Bearer "+b.token)
-	}
-
-	resp, err := next.RoundTrip(clone)
-	if err != nil {
-		return nil, wrap("round trip", err)
-	}
-
-	return resp, nil
 }
 
 func wrap(op string, err error) error {
