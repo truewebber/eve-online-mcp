@@ -1,0 +1,36 @@
+{
+  "method": "GET",
+  "path": "/universe/planets/40009082",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 12:22:50 GMT",
+    "Etag": "\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Tue, 29 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Mon, 28 Dec 2026 11:03:20 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "MISS",
+    "X-Esi-Error-Limit-Remain": "98",
+    "X-Esi-Error-Limit-Reset": "10",
+    "X-Esi-Request-Id": "fb2a88e3-100d-4397-947f-ec407fe3e546"
+  },
+  "body": {
+    "name": "Jita IV",
+    "planet_id": 40009082,
+    "position": {
+      "x": -107354576606.0,
+      "y": -18753785170.0,
+      "z": 436797007078.0
+    },
+    "system_id": 30000142,
+    "type_id": 13
+  }
+}

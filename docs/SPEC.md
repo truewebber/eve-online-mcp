@@ -952,7 +952,10 @@ the mail cap counts from (§5.4). It stores no message bodies.
 - ESI search is prefix-only; `eve_universe_search` shortens the prefix
   and retries.
 - `/universe/names` is one shared id space; group ids resolve via
-  `Resolver.GroupName`, never through `/universe/names`.
+  `Resolver.GroupName`, never through `/universe/names`. Planets and
+  moons are not in it either, and one id it does not know answers
+  `404` for the whole request: they are named at
+  `/universe/planets/{id}` and `/universe/moons/{id}`.
 - Respect cache timers: never re-fetch before expiry (the cache layer
   guarantees this).
 - Every response, success or failure, updates the error-limit state and

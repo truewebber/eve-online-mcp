@@ -38,6 +38,8 @@ Explorer links use the operation anchor:
 | `GET /universe/types/{type_id}` | item type detail | `eve_universe_item` via resolver — `adapter/esi/resolver.go` | [GetUniverseTypesTypeId](https://developers.eveonline.com/api-explorer#/operations/GetUniverseTypesTypeId) |
 | `GET /universe/groups/{group_id}` | group names (not in /universe/names!) | resolver `GroupName` — `adapter/esi/resolver.go` | [GetUniverseGroupsGroupId](https://developers.eveonline.com/api-explorer#/operations/GetUniverseGroupsGroupId) |
 | `GET /universe/systems/{system_id}` | system detail | `eve_universe_system`, `eve_universe_route` — `usecase/eve/universe.go` | [GetUniverseSystemsSystemId](https://developers.eveonline.com/api-explorer#/operations/GetUniverseSystemsSystemId) |
+| `GET /universe/planets/{planet_id}` | planet name | `eve_industry_planets` — `usecase/eve/industry.go` | [GetUniversePlanetsPlanetId](https://developers.eveonline.com/api-explorer#/operations/GetUniversePlanetsPlanetId) |
+| `GET /universe/moons/{moon_id}` | moon name | `eve_corp_mining` — `usecase/eve/corp_industry.go` | [GetUniverseMoonsMoonId](https://developers.eveonline.com/api-explorer#/operations/GetUniverseMoonsMoonId) |
 | `GET /universe/constellations/{constellation_id}` | region lookup | `eve_universe_system` — `usecase/eve/universe.go` | [GetUniverseConstellationsConstellationId](https://developers.eveonline.com/api-explorer#/operations/GetUniverseConstellationsConstellationId) |
 | `GET /universe/system_kills` | recent kills per system | `eve_universe_system`, `eve_universe_hotspots` — `usecase/eve/universe.go` | [GetUniverseSystemKills](https://developers.eveonline.com/api-explorer#/operations/GetUniverseSystemKills) |
 | `GET /universe/system_jumps` | traffic per system | `eve_universe_system` — `usecase/eve/universe.go` | [GetUniverseSystemJumps](https://developers.eveonline.com/api-explorer#/operations/GetUniverseSystemJumps) |
@@ -173,6 +175,10 @@ the SSO). Documented in the official SSO guide.
   fuzzily — the search tool compensates by shortening and retrying.
 - `/universe/names` is one shared id space; group ids must go through
   `GET /universe/groups/{group_id}`.
+- `/universe/names` does not know planets and moons, and answers `404`
+  to the whole request when it holds one id it does not know. They go
+  through `GET /universe/planets/{planet_id}` and
+  `GET /universe/moons/{moon_id}`, never into a names request.
 - Error-limit headers (`X-Esi-Error-Limit-Remain/Reset`) are honoured on
   every response; `420`/`429` handling per SPEC §5.1.
 - Every response with status ≥ 400 is charged to the character whose

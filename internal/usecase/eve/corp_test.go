@@ -219,3 +219,26 @@ func TestAMemberWithoutRolesGetsTheToolsEveryMemberHas(t *testing.T) {
 	_, err = tools.CorpMining(ctx, CorpMiningIn{})
 	checkRefused(t, err, KindError, ReasonCorpRole)
 }
+
+// synctest starts the clock at 2000-01-01T00:00:00Z; the chunk arrives at noon of 3 January and decays three hours
+// later. A moon, like a planet, is named at its own endpoint and not by /universe/names. No refinery stands in a
+// system as safe as Jita; Jita IV - Moon 4 is the moon the recordings name.
+func TestAStationManagerSeesWhenTheMoonChunkArrives(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		tools, ctx := memberWith(`{"roles": ["Station_Manager"]}`, map[string]any{
+			"GET /corporation/98000001/mining/extractions": json.RawMessage(`[
+				{"structure_id": 1030000000001, "moon_id": 40009087, "extraction_start_time": "1999-12-20T12:00:00Z",
+					"chunk_arrival_time": "2000-01-03T12:00:00Z", "natural_decay_time": "2000-01-03T15:00:00Z"}
+			]`),
+		}).signIn(t)
+		got, err := tools.CorpMining(ctx, CorpMiningIn{})
+		wantJSON(t, answered(t, got, err), `{`+whoIsTheCorp+`, "period": "last ~30 days",
+			"extractions": [
+				{"structure": "Jita - Fixture Citadel", "moon": "Jita IV - Moon 4", "chunk_arrives_in": "2d 12h", "decays_in": "2d 15h",
+					"chunk_arrival_time": "2000-01-03T12:00:00Z", "natural_decay_time": "2000-01-03T15:00:00Z"}
+			],
+			"ledger_note": "The observer ledger needs Accountant (or Director) granted everywhere."
+		}`)
+	})
+}

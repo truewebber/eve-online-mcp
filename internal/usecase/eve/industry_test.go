@@ -61,3 +61,63 @@ func TestACharacterWithoutJobsIsPointedAtTheCompletedOnes(t *testing.T) {
 		"note": "No industry jobs. Pass include_completed=true to see finished ones."
 	}`)
 }
+
+// The pilot extracts on Jita IV and on Amarr VIII (Oris). ESI names a planet at /universe/planets/{id} and nowhere
+// else: /universe/names answers 404 to a request with a planet in it, and names nothing of that request.
+func pilotColonies() json.RawMessage {
+	return json.RawMessage(`[
+		{"planet_id": 40009082, "solar_system_id": 30000142, "planet_type": "gas", "upgrade_level": 4, "num_pins": 12, "owner_id": 2112000001, "last_update": "1999-12-30T00:00:00Z"},
+		{"planet_id": 40139403, "solar_system_id": 30002187, "planet_type": "temperate", "upgrade_level": 5, "num_pins": 9, "owner_id": 2112000001, "last_update": "1999-12-31T00:00:00Z"}
+	]`)
+}
+
+func TestColoniesAreNamedByTheirPlanetAndSystem(t *testing.T) {
+	t.Parallel()
+	tools, ctx := (&pilotESI{told: map[string]any{pilotGets("planets"): pilotColonies()}}).signIn(t)
+	got, err := tools.IndustryPlanets(ctx, IndustryPlanetsIn{})
+	wantJSON(t, answered(t, got, err), `{
+		"character": "Fixture Pilot", "colony_count": 2, "data_age": "0s old",
+		"colonies": [
+			{"planet": "Jita IV", "system": "Jita", "type": "gas", "upgrade_level": 4, "pins": 12, "planet_id": 40009082},
+			{"planet": "Amarr VIII (Oris)", "system": "Amarr", "type": "temperate", "upgrade_level": 5, "pins": 9, "planet_id": 40139403}
+		]
+	}`)
+}
+
+// synctest starts the clock at 2000-01-01T00:00:00Z. Of the two extractors on Jita IV the first to stop runs until
+// 06:00 of 2 January; the one on Amarr VIII (Oris) ran out at midnight of 31 December.
+func TestColoniesInDetailSayWhenAnExtractorRunsOutAndWhichHasStopped(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		detail := true
+		tools, ctx := (&pilotESI{told: map[string]any{
+			pilotGets("planets"): pilotColonies(),
+			pilotGets("planets", 40009082): json.RawMessage(`{"links": [], "routes": [], "pins": [
+				{"pin_id": 1, "type_id": 3060, "latitude": 1.1, "longitude": 0.4},
+				{"pin_id": 2, "type_id": 3060, "latitude": 1.2, "longitude": 0.5, "install_time": "1999-12-29T00:00:00Z", "expiry_time": "2000-01-05T00:00:00Z"},
+				{"pin_id": 3, "type_id": 3060, "latitude": 1.2, "longitude": 0.5, "install_time": "1999-12-30T06:00:00Z", "expiry_time": "2000-01-02T06:00:00Z"},
+				{"pin_id": 4, "type_id": 3060, "latitude": 1.3, "longitude": 0.6, "install_time": "1999-12-29T00:00:00Z", "expiry_time": "2000-01-04T00:00:00Z"}
+			]}`),
+			pilotGets("planets", 40139403): json.RawMessage(`{"links": [], "routes": [], "pins": [
+				{"pin_id": 5, "type_id": 3068, "latitude": 0.7, "longitude": 2.1, "install_time": "1999-12-24T00:00:00Z", "expiry_time": "1999-12-31T00:00:00Z"}
+			]}`),
+		}}).signIn(t)
+		got, err := tools.IndustryPlanets(ctx, IndustryPlanetsIn{Detail: &detail})
+		wantJSON(t, answered(t, got, err), `{
+			"character": "Fixture Pilot", "colony_count": 2, "data_age": "0s old",
+			"colonies": [
+				{"planet": "Jita IV", "system": "Jita", "type": "gas", "upgrade_level": 4, "pins": 12, "planet_id": 40009082,
+					"extractor_expires_in": "1d 6h"},
+				{"planet": "Amarr VIII (Oris)", "system": "Amarr", "type": "temperate", "upgrade_level": 5, "pins": 9, "planet_id": 40139403,
+					"extractor_expires_in": "EXPIRED — producing nothing"}
+			]
+		}`)
+	})
+}
+
+func TestAPilotWithoutColoniesIsToldThereAreNone(t *testing.T) {
+	t.Parallel()
+	tools, ctx := (&pilotESI{told: map[string]any{pilotGets("planets"): json.RawMessage(`[]`)}}).signIn(t)
+	got, err := tools.IndustryPlanets(ctx, IndustryPlanetsIn{})
+	wantJSON(t, answered(t, got, err), `{"character": "Fixture Pilot", "colonies": [], "note": "No PI colonies.", "data_age": "0s old"}`)
+}

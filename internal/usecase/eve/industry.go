@@ -6,6 +6,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/truewebber/eve-online-mcp/internal/adapter/esi"
 	"github.com/truewebber/eve-online-mcp/internal/j"
 )
 
@@ -74,25 +75,37 @@ func eveIndustryPlanets(ctx context.Context, a *actor, in IndustryPlanetsIn) (an
 }
 
 func colonyRows(ctx context.Context, a *actor, colonies []map[string]any) ([]map[string]any, error) {
-	idSet := map[int]struct{}{}
+	systemIDs := map[int]struct{}{}
 	for _, c := range colonies {
-		idSet[j.Int(c["planet_id"])] = struct{}{}
-		idSet[j.Int(c["solar_system_id"])] = struct{}{}
+		systemIDs[j.Int(c["solar_system_id"])] = struct{}{}
 	}
-	names, err := a.Resolver.Names(ctx, setToList(idSet), nil)
+	systems, err := a.Resolver.Names(ctx, setToList(systemIDs), nil)
 	if err != nil {
 		return nil, wrap("colonyRows", err)
 	}
 	rows := make([]map[string]any, 0, len(colonies))
 	for _, c := range colonies {
+		planetID := j.Int(c["planet_id"])
+		planet := celestialName(ctx, a, esiPath("universe", "planets", esiID(planetID)), planetID)
 		rows = append(rows, map[string]any{
-			"planet": names[j.Int(c["planet_id"])], fSystem: names[j.Int(c["solar_system_id"])],
+			"planet": planet, fSystem: systems[j.Int(c["solar_system_id"])],
 			fType: c["planet_type"], "upgrade_level": c["upgrade_level"],
 			"pins": c["num_pins"], "planet_id": c["planet_id"],
 		})
 	}
 
 	return rows, nil
+}
+
+// celestialName reads the name of a planet or a moon at its own endpoint, /universe/planets/{id} or
+// /universe/moons/{id}. /universe/names knows neither and answers 404 to a whole request that holds one.
+func celestialName(ctx context.Context, a *actor, path esi.Route, id int) string {
+	found, err := a.ESI.Get(ctx, path, nil, nil, nil)
+	if err != nil {
+		a.Logger.Error("eve: celestial name", "id", id, "err", err)
+	}
+
+	return nameOr(map[int]string{id: j.Str(j.Map(found.Data)[fName])}, id)
 }
 
 func eveIndustryMining(ctx context.Context, a *actor, in IndustryMiningIn) (any, error) {

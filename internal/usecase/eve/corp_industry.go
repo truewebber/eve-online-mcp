@@ -113,34 +113,31 @@ func corpExtractions(ctx context.Context, a *actor, corp *corporation) ([]map[st
 	if len(rows) == 0 {
 		return []map[string]any{}, nil
 	}
-	idSet := map[int]struct{}{}
+	structureIDs := map[int]struct{}{}
 	for _, e := range rows {
-		if j.Int(e["structure_id"]) != 0 {
-			idSet[j.Int(e["structure_id"])] = struct{}{}
-		}
-		if j.Int(e["moon_id"]) != 0 {
-			idSet[j.Int(e["moon_id"])] = struct{}{}
-		}
+		structureIDs[j.Int(e["structure_id"])] = struct{}{}
 	}
-	names, err := a.Resolver.Names(ctx, setToList(idSet), &corp.Character.CharacterID)
+	structures, err := a.Resolver.Names(ctx, setToList(structureIDs), &corp.Character.CharacterID)
 	if err != nil {
 		return nil, wrap("corpExtractions", err)
 	}
 	now := time.Now().UTC()
 	var out []map[string]any
 	for _, e := range rows {
-		out = append(out, corpExtractionRow(e, names, now))
+		moonID := j.Int(e["moon_id"])
+		moon := celestialName(ctx, a, esiPath("universe", "moons", esiID(moonID)), moonID)
+		out = append(out, corpExtractionRow(e, structures[j.Int(e["structure_id"])], moon, now))
 	}
 	sort.Slice(out, func(i, k int) bool { return j.Str(out[i]["chunk_arrival_time"]) < j.Str(out[k]["chunk_arrival_time"]) })
 
 	return out, nil
 }
 
-func corpExtractionRow(e map[string]any, names map[int]string, now time.Time) map[string]any {
+func corpExtractionRow(e map[string]any, structure, moon string, now time.Time) map[string]any {
 	arrival, decay := parseTime(j.Str(e["chunk_arrival_time"])), parseTime(j.Str(e["natural_decay_time"]))
 
 	return map[string]any{
-		fStructure: names[j.Int(e["structure_id"])], "moon": names[j.Int(e["moon_id"])],
+		fStructure: structure, "moon": moon,
 		"chunk_arrives_in": extractionDelta(arrival, now, "arrived"), "decays_in": extractionDelta(decay, now, "decayed"),
 		"chunk_arrival_time": e["chunk_arrival_time"], "natural_decay_time": e["natural_decay_time"],
 	}

@@ -1,0 +1,36 @@
+{
+  "method": "GET",
+  "path": "/universe/planets/40139403",
+  "source": "recorded",
+  "compat_date": "2026-08-18",
+  "status": 200,
+  "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Expose-Headers": "Etag, Retry-After, X-Compatibility-Date, X-Esi-Error-Limit-Remain, X-Esi-Error-Limit-Reset, X-Pages, X-Ratelimit-Group, X-Ratelimit-Limit, X-Ratelimit-Remaining, X-Ratelimit-Used",
+    "Cache-Control": "public",
+    "Content-Language": "en",
+    "Content-Type": "application/json; charset=UTF-8",
+    "Date": "Mon, 28 Dec 2026 12:22:50 GMT",
+    "Etag": "W/\"3a7c7447f17efe55ab13fa814697314c5d85b2e62a2becf0a97ca851\"",
+    "Expires": "Tue, 29 Dec 2026 11:05:00 GMT",
+    "Last-Modified": "Mon, 28 Dec 2026 11:03:20 GMT",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Vary": "X-Tenant",
+    "X-Compatibility-Date": "2020-01-01",
+    "X-Esi-Cache-Status": "HIT",
+    "X-Esi-Error-Limit-Remain": "98",
+    "X-Esi-Error-Limit-Reset": "10",
+    "X-Esi-Request-Id": "aafdad08-63ab-40c7-8fd6-3b559dcb3aeb"
+  },
+  "body": {
+    "name": "Amarr VIII (Oris)",
+    "planet_id": 40139403,
+    "position": {
+      "x": -518658340749.0,
+      "y": 30262454343.0,
+      "z": 1042961528260.0
+    },
+    "system_id": 30002187,
+    "type_id": 11
+  }
+}

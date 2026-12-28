@@ -41,6 +41,11 @@ const (
 	// Jita VI - Paragon Fulfillment Center: the shortest station name in Jita, so a search ranks it first.
 	JitaParagonStation = 60015169
 
+	// Two planets and a moon: /universe/names knows none of the three.
+	JitaIVPlanet    = 40009082
+	AmarrVIIIPlanet = 40139403
+	JitaIVMoon4     = 40009087
+
 	// What the fixture pilot owns, flies, trains and fits, and the NPC corporations he hears from.
 	PyeriteType          = 35
 	RifterType           = 587
@@ -168,6 +173,9 @@ func universeSpecs() []Spec {
 		{Method: nhttp.MethodGet, Path: Path("corporations", id(PilotCorp))},
 		{Method: nhttp.MethodGet, Path: Path("universe", "groups", id(frigateGroup))},
 		{Method: nhttp.MethodGet, Path: Path("universe", "constellations", id(jitaConstellation))},
+		{Method: nhttp.MethodGet, Path: Path("universe", "planets", id(JitaIVPlanet))},
+		{Method: nhttp.MethodGet, Path: Path("universe", "planets", id(AmarrVIIIPlanet))},
+		{Method: nhttp.MethodGet, Path: Path("universe", "moons", id(JitaIVMoon4))},
 		{Method: nhttp.MethodGet, Path: "/universe/system_kills", Snapshot: true},
 		{Method: nhttp.MethodGet, Path: "/universe/system_jumps", Snapshot: true},
 		{Method: nhttp.MethodPost, Path: Path("route", id(JitaSystem), id(AmarrSystem)), Body: map[string]any{"preference": "Shorter"}},
