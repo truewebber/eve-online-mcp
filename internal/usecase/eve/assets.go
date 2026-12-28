@@ -41,7 +41,7 @@ func eveAssetsList(ctx context.Context, a *actor, in AssetsListIn) (any, error) 
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.scopedCharacter(ctx, "esi-assets.read_assets.v1", fAssets)
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveAssetsList", err)
 	}
@@ -215,7 +215,7 @@ func eveAssetsFind(ctx context.Context, a *actor, in AssetsFindIn) (any, error) 
 	if strings.TrimSpace(in.Name) == "" {
 		return nil, ValidationError{Field: "name", Invariant: invariantRequired}
 	}
-	token, err := a.scopedCharacter(ctx, "esi-assets.read_assets.v1", fAssets)
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveAssetsFind", err)
 	}
@@ -328,7 +328,7 @@ func eveAssetsBlueprints(ctx context.Context, a *actor, in AssetsBlueprintsIn) (
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.scopedCharacter(ctx, "esi-characters.read_blueprints.v1", fBlueprints)
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveAssetsBlueprints", err)
 	}

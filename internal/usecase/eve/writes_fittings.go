@@ -59,7 +59,7 @@ func eveFittingSave(ctx context.Context, a *actor, in FittingSaveIn) (any, error
 	}
 	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolFittingSave, Capability: write.CapFittings,
-		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
+		Args: args, Preview: preview, Token: in.ConfirmToken,
 	})
 	if err != nil {
 		return nil, wrap("eveFittingSave", err)
@@ -96,7 +96,7 @@ func eveFittingDelete(ctx context.Context, a *actor, in FittingDeleteIn) (any, e
 	}
 	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolFittingDelete, Capability: write.CapFittings,
-		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
+		Args: args, Preview: preview, Token: in.ConfirmToken,
 	})
 	if err != nil {
 		return nil, wrap("eveFittingDelete", err)

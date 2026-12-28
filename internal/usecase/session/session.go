@@ -3,8 +3,6 @@ package session
 import (
 	"context"
 	"errors"
-	"fmt"
-	"slices"
 	"sync"
 	"time"
 
@@ -26,7 +24,6 @@ var (
 	ErrLoggerRequired     = errors.New("session: logger is required")
 	ErrNoSession          = errors.New("session: not tied to a login")
 	ErrDeadSession        = errors.New("session: character no longer authorized")
-	ErrMissingScope       = errors.New("session: missing scope")
 )
 
 type TxRunner func(ctx context.Context, fn func(context.Context) error) error
@@ -138,9 +135,6 @@ func (s *Session) Character(ctx context.Context) (*Character, error) {
 	if err != nil || !ident.Live() {
 		return nil, wrap("Character", ErrDeadSession)
 	}
-	if err := s.revokeIfScopesFallShort(ctx, row.Scopes); err != nil {
-		return nil, wrap("Character", err)
-	}
 
 	return &Character{
 		CharacterID:   int(ident.ID),
@@ -160,24 +154,4 @@ func (s *Session) ExpiresAt(ctx context.Context) (time.Time, error) {
 	}
 
 	return row.ValidTil, nil
-}
-
-func (s *Session) RequireScope(token *Character, scope, what string) error {
-	return s.RequireGranted(token.CharacterName, token.Scopes, scope, what)
-}
-
-func (s *Session) RequireGranted(characterName string, scopes []string, scope, what string) error {
-	if s.HasGranted(scopes, scope) {
-		return nil
-	}
-
-	return wrap("RequireScope", fmt.Errorf("%w: %s %s %s", ErrMissingScope, characterName, scope, what))
-}
-
-func (s *Session) HasScope(token *Character, scope string) bool {
-	return s.HasGranted(token.Scopes, scope)
-}
-
-func (s *Session) HasGranted(scopes []string, scope string) bool {
-	return slices.Contains(scopes, scope)
 }

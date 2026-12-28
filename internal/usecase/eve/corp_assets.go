@@ -13,7 +13,7 @@ func eveCorpAssetsList(ctx context.Context, a *actor, in CorpAssetsListIn) (any,
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	corp, err := openCorp(ctx, a, fAssets, fAssets, "corporation assets")
+	corp, err := openCorp(ctx, a, fAssets, "corporation assets")
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +165,7 @@ func eveCorpAssetsFind(ctx context.Context, a *actor, in CorpAssetsFindIn) (any,
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	corp, err := openCorp(ctx, a, fAssets, fAssets, "corporation assets")
+	corp, err := openCorp(ctx, a, fAssets, "corporation assets")
 	if err != nil {
 		return nil, err
 	}
@@ -301,7 +301,7 @@ func eveCorpBlueprints(ctx context.Context, a *actor, in CorpBlueprintsIn) (any,
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	corp, err := openCorp(ctx, a, fBlueprints, fBlueprints, "corporation blueprints")
+	corp, err := openCorp(ctx, a, fBlueprints, "corporation blueprints")
 	if err != nil {
 		return nil, err
 	}

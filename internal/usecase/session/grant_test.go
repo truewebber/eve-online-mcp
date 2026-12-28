@@ -189,31 +189,3 @@ func TestInvalidGrantLeavesSiblingLive(t *testing.T) {
 		t.Fatal("sibling session must stay live")
 	}
 }
-
-func TestCharacterRevokesOnScopeDrift(t *testing.T) {
-	t.Parallel()
-	logger := mocks.QuietLogger(gomock.NewController(t))
-	db := pgtest.Open(t, logger)
-	ctx := context.Background()
-	const characterID int64 = 708
-	seedPilot(t, db, characterID)
-	row, err := pgtest.Repo(t, sessionpgx.New, db.Pool()).Create(ctx, dbsession.Session{
-		CharacterID: characterID, RefreshToken: "rt", Scopes: []string{"publicData"},
-		MCPClientID: "c",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctrl := gomock.NewController(t)
-	runtime := testRuntime(t, db, mocks.NewMockSSOClient(ctrl))
-	sess := runtime.ForCharacter(int(characterID), row.ID)
-	if _, err := sess.Character(ctx); err == nil {
-		t.Fatal("want drift error")
-	}
-	if _, err := runtime.sessions.LiveByID(ctx, row.ID); err == nil {
-		t.Fatal("drift must revoke")
-	}
-	if _, err := sess.Character(ctx); err == nil {
-		t.Fatal("revoked session must stay unauthorized")
-	}
-}

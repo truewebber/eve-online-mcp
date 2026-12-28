@@ -14,7 +14,7 @@ func eveCorpIndustryJobs(ctx context.Context, a *actor, in CorpIndustryJobsIn) (
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	corp, err := openCorp(ctx, a, fJobs, fJobs, "corporation industry jobs")
+	corp, err := openCorp(ctx, a, fJobs, "corporation industry jobs")
 	if err != nil {
 		return nil, err
 	}
@@ -42,9 +42,6 @@ func eveCorpMining(ctx context.Context, a *actor, in CorpMiningIn) (any, error) 
 		return nil, wrap("eveCorpMining", err)
 	}
 	if err := a.RequirePlayerCorp(corp); err != nil {
-		return nil, wrap("eveCorpMining", err)
-	}
-	if err := a.RequireGranted(corp.Character.CharacterName, corp.Character.Scopes, corpScope("mining"), "the corporation mining ledger"); err != nil {
 		return nil, wrap("eveCorpMining", err)
 	}
 	canLedger := corp.HasRole(corpRole("mining_ledger")...)

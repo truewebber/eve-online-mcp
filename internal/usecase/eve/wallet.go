@@ -27,7 +27,7 @@ func walletHistory(ctx context.Context, a *actor, in WalletHistoryIn) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	token, err := a.scopedCharacter(ctx, "esi-wallet.read_character_wallet.v1", "wallet history")
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("walletHistory", err)
 	}

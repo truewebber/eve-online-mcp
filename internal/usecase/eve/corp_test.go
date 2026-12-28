@@ -166,3 +166,56 @@ func TestCorporationJobsNameWhoInstalledEach(t *testing.T) {
 		}`)
 	})
 }
+
+// A member of Fixture Industries who is no director. ESI tells him what his roles open and nothing else:
+// a tool that asks for the hangars or the division names of such a member asks a question no test answers.
+func memberWith(roles string, told map[string]any) *pilotESI {
+	world := directorOf(told)
+	world.told[pilotGets("roles")] = json.RawMessage(roles)
+	world.told[corpGets] = json.RawMessage(`{"name": "Fixture Industries", "ceo_id": 2112000003, "member_count": 3, "ticker": "FIXI", "tax_rates": {"isk": 7.5}}`)
+	delete(world.told, corpGets+"/assets")
+	delete(world.told, corpGets+"/divisions")
+
+	return world
+}
+
+func TestAnAccountantGetsTheWalletsAndTheToolsThatRoleOpens(t *testing.T) {
+	t.Parallel()
+	tools, ctx := memberWith(`{"roles": ["Accountant"], "roles_at_hq": ["Factory_Manager"]}`, map[string]any{
+		corpGets + "/wallets": json.RawMessage(`[{"division": 1, "balance": 1500000.5}, {"division": 2, "balance": 250000}]`),
+	}).signIn(t)
+	got, err := tools.CorpOverview(ctx, NoArgs{})
+	wantJSON(t, answered(t, got, err), `{`+whoIsTheCorp+`,
+		"corporation_id": 98000001, "corporation_kind": "player", "member_count": 3, "ceo": "Shop Foreman", "tax_pct": 7.5,
+		"roles": ["Accountant"], "roles_at_hq": ["Factory_Manager"],
+		"role_note": "Only roles granted everywhere unlock ESI. HQ/base/other grants do not.",
+		"wallets": [
+			{"division": 1, "name": "Division 1", "balance": "1.50m", "balance_isk": 1500000.5},
+			{"division": 2, "name": "Division 2", "balance": "250.00k", "balance_isk": 250000}
+		],
+		"wallet_total": "1.75m", "wallet_age": "0s old", "data_age": "0s old",
+		"available_tools": ["eve_corp_overview", "eve_corp_wallet", "eve_corp_orders", "eve_corp_contracts", "eve_corp_members", "eve_corp_mining"]
+	}`)
+	// The hangars are a director's; the factory role held at the headquarters alone opens nothing.
+	_, err = tools.CorpAssetsList(ctx, CorpAssetsListIn{})
+	checkRefused(t, err, KindError, ReasonCorpRole)
+	_, err = tools.CorpIndustryJobs(ctx, CorpIndustryJobsIn{})
+	checkRefused(t, err, KindError, ReasonCorpRole)
+}
+
+func TestAMemberWithoutRolesGetsTheToolsEveryMemberHas(t *testing.T) {
+	t.Parallel()
+	tools, ctx := memberWith(`{"roles": []}`, nil).signIn(t)
+	got, err := tools.CorpOverview(ctx, NoArgs{})
+	wantJSON(t, answered(t, got, err), `{`+whoIsTheCorp+`,
+		"corporation_id": 98000001, "corporation_kind": "player", "member_count": 3, "ceo": "Shop Foreman", "tax_pct": 7.5,
+		"roles": null,
+		"role_note": "Only roles granted everywhere unlock ESI. HQ/base/other grants do not.",
+		"roles_note": "No ESI-relevant roles granted everywhere (Director, Accountant, Factory_Manager, Station_Manager, Trader). Raw role count: 0.",
+		"available_tools": ["eve_corp_overview", "eve_corp_contracts", "eve_corp_members"]
+	}`)
+	_, err = tools.CorpWallet(ctx, CorpWalletIn{})
+	checkRefused(t, err, KindError, ReasonCorpRole)
+	_, err = tools.CorpMining(ctx, CorpMiningIn{})
+	checkRefused(t, err, KindError, ReasonCorpRole)
+}

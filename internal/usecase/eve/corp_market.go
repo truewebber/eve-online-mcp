@@ -13,7 +13,7 @@ func eveCorpOrders(ctx context.Context, a *actor, in CorpOrdersIn) (any, error) 
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	corp, err := openCorp(ctx, a, fOrders, fOrders, "corporation market orders")
+	corp, err := openCorp(ctx, a, fOrders, "corporation market orders")
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func eveCorpContracts(ctx context.Context, a *actor, in CorpContractsIn) (any, e
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	corp, err := openCorp(ctx, a, fContracts, "", "corporation contracts")
+	corp, err := openCorp(ctx, a, "", "corporation contracts")
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +61,7 @@ func eveCorpKillmails(ctx context.Context, a *actor, in CorpKillmailsIn) (any, e
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	corp, err := openCorp(ctx, a, fKillmails, fKillmails, "corporation killmails")
+	corp, err := openCorp(ctx, a, fKillmails, "corporation killmails")
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func eveCorpStructures(ctx context.Context, a *actor, in CorpStructuresIn) (any,
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	corp, err := openCorp(ctx, a, fStructures, fStructures, "corporation structures")
+	corp, err := openCorp(ctx, a, fStructures, "corporation structures")
 	if err != nil {
 		return nil, err
 	}

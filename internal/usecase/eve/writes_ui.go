@@ -54,7 +54,7 @@ func eveUISetWaypoint(ctx context.Context, a *actor, in UISetWaypointIn) (any, e
 	preview[fCharacter] = token.CharacterName
 	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolUISetWaypoint, Capability: write.CapWaypoint,
-		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
+		Args: args, Preview: preview, Token: in.ConfirmToken,
 	})
 	if err != nil {
 		return nil, wrap("eveUISetWaypoint", err)
@@ -104,7 +104,7 @@ func eveUIOpenWindow(ctx context.Context, a *actor, in UIOpenWindowIn) (any, err
 	}
 	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolUIOpenWindow, Capability: write.CapOpenWindow,
-		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
+		Args: args, Preview: preview, Token: in.ConfirmToken,
 	})
 	if err != nil {
 		return nil, wrap("eveUIOpenWindow", err)

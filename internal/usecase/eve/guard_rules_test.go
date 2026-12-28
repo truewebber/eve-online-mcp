@@ -22,8 +22,8 @@ const (
 	argDestination  = "destination"
 )
 
-func asks(tool, capability string, args, preview map[string]any, token string, scopes []string) writeAuthz {
-	return writeAuthz{Tool: tool, Capability: capability, Args: args, Preview: preview, Token: token, Scopes: scopes}
+func asks(tool, capability string, args, preview map[string]any, token string) writeAuthz {
+	return writeAuthz{Tool: tool, Capability: capability, Args: args, Preview: preview, Token: token}
 }
 
 type confirmBox struct {
@@ -138,9 +138,8 @@ func TestAuthorizePreviewAndConfirm(t *testing.T) {
 	g := guarded.guard
 	args := map[string]any{argDestination: testDestination}
 	preview := map[string]any{"will_set": testDestination}
-	scopes := write.Capabilities()["waypoint"].Scopes
 
-	out, err := g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", args, preview, "", scopes))
+	out, err := g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", args, preview, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,11 +151,11 @@ func TestAuthorizePreviewAndConfirm(t *testing.T) {
 		t.Fatalf("preview %+v", out)
 	}
 
-	done, err := g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", args, preview, token, scopes))
+	done, err := g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", args, preview, token))
 	if err != nil || done.Required != nil {
 		t.Fatalf("confirm %v %v", done, err)
 	}
-	_, err = g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", args, preview, token, scopes))
+	_, err = g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", args, preview, token))
 	if !errors.As(err, new(blockedError)) {
 		t.Fatalf("replay want BlockedError, got %v", err)
 	}
@@ -168,9 +167,7 @@ func TestConfirmToolMismatchKeepsToken(t *testing.T) {
 	guarded := testGuard(t)
 	g := guarded.guard
 	args := map[string]any{argDestination: testDestination}
-	scopes := append([]string{}, write.Capabilities()["waypoint"].Scopes...)
-	scopes = append(scopes, write.Capabilities()[write.CapMailSend].Scopes...)
-	out, err := g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", args, nil, "", write.Capabilities()["waypoint"].Scopes))
+	out, err := g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", args, nil, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,12 +175,12 @@ func TestConfirmToolMismatchKeepsToken(t *testing.T) {
 	if !ok || token == "" {
 		t.Fatalf("preview %+v", out)
 	}
-	_, err = g.Authorize(ctx, asks("eve_mail_send", write.CapMailSend, args, nil, token, scopes))
+	_, err = g.Authorize(ctx, asks("eve_mail_send", write.CapMailSend, args, nil, token))
 	var blocked blockedError
 	if !errors.As(err, &blocked) || !strings.Contains(blocked.msg, "eve_ui_set_waypoint") {
 		t.Fatalf("mismatch %v", err)
 	}
-	done, err := g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", args, nil, token, write.Capabilities()["waypoint"].Scopes))
+	done, err := g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", args, nil, token))
 	if err != nil || done.Required != nil {
 		t.Fatalf("token should still work: %v %v", done, err)
 	}
@@ -194,8 +191,7 @@ func TestConfirmDigestMismatchDiscards(t *testing.T) {
 	ctx := context.Background()
 	guarded := testGuard(t)
 	g := guarded.guard
-	scopes := write.Capabilities()["waypoint"].Scopes
-	out, err := g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", map[string]any{"d": testDestination}, nil, "", scopes))
+	out, err := g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", map[string]any{"d": testDestination}, nil, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,12 +199,12 @@ func TestConfirmDigestMismatchDiscards(t *testing.T) {
 	if !ok || token == "" {
 		t.Fatalf("preview %+v", out)
 	}
-	_, err = g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", map[string]any{"d": "Amarr"}, nil, token, scopes))
+	_, err = g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", map[string]any{"d": "Amarr"}, nil, token))
 	var blocked blockedError
 	if !errors.As(err, &blocked) || !strings.Contains(blocked.msg, "arguments changed") {
 		t.Fatalf("digest %v", err)
 	}
-	_, err = g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", map[string]any{"d": testDestination}, nil, token, scopes))
+	_, err = g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", map[string]any{"d": testDestination}, nil, token))
 	if !errors.As(err, &blocked) {
 		t.Fatalf("discarded token still worked: %v", err)
 	}
@@ -220,7 +216,7 @@ func TestConfirmExpiry(t *testing.T) {
 	guarded := testGuard(t)
 	g, box := guarded.guard, guarded.box
 	args := map[string]any{"d": testDestination}
-	out, err := g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", args, nil, "", write.Capabilities()["waypoint"].Scopes))
+	out, err := g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", args, nil, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +227,7 @@ func TestConfirmExpiry(t *testing.T) {
 	stored := box.tokens[token]
 	stored.CreatedAt = time.Now().Add(-10 * time.Minute)
 	box.tokens[token] = stored
-	_, err = g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", args, nil, token, write.Capabilities()["waypoint"].Scopes))
+	_, err = g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", args, nil, token))
 	var blocked blockedError
 	if !errors.As(err, &blocked) || !strings.Contains(blocked.msg, "expired") {
 		t.Fatalf("expiry %v", err)
@@ -243,11 +239,10 @@ func TestSixthMailIsBlocked(t *testing.T) {
 	ctx := context.Background()
 	guarded := testGuard(t)
 	g := guarded.guard
-	scopes := write.Capabilities()[write.CapMailSend].Scopes
 	for range 5 {
 		recordMail(t, g, nil)
 	}
-	_, err := g.Authorize(ctx, asks("eve_mail_send", write.CapMailSend, nil, nil, "", scopes))
+	_, err := g.Authorize(ctx, asks("eve_mail_send", write.CapMailSend, nil, nil, ""))
 	var blocked blockedError
 	if !errors.As(err, &blocked) || !strings.Contains(blocked.msg, "Mail budget exhausted") {
 		t.Fatalf("sixth mail %v", err)
@@ -262,8 +257,7 @@ func TestPreviewDoesNotRecord(t *testing.T) {
 	ctx := context.Background()
 	guarded := testGuard(t)
 	g, box := guarded.guard, guarded.box
-	scopes := write.Capabilities()["waypoint"].Scopes
-	_, err := g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", map[string]any{"d": testDestination}, nil, "", scopes))
+	_, err := g.Authorize(ctx, asks("eve_ui_set_waypoint", "waypoint", map[string]any{"d": testDestination}, nil, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,7 +352,7 @@ func TestStatusHasNoAuditOrBudget(t *testing.T) {
 
 func previewed(t *testing.T, g *writeGuard, args map[string]any) string {
 	t.Helper()
-	out, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, args, nil, "", write.Capabilities()[write.CapWaypoint].Scopes))
+	out, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, args, nil, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,22 +371,14 @@ type guardRefusal struct {
 	reason  Reason
 }
 
-func waypointScopes() []string { return write.Capabilities()[write.CapWaypoint].Scopes }
-
 func waypointArgs() map[string]any { return map[string]any{argDestination: testDestination} }
 
 // ruleRefusals are the writes the guard refuses before it looks at a token.
 func ruleRefusals() []guardRefusal {
 	return []guardRefusal{
-		{name: "the grant lacks the write scope", kind: KindAuth, reason: ReasonScope, refused: func(t *testing.T, g *writeGuard) error {
-			t.Helper()
-			_, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, waypointArgs(), nil, "", nil))
-
-			return err
-		}},
 		{name: "a capability nobody declared", kind: KindWriteBlocked, reason: ReasonCapability, refused: func(t *testing.T, g *writeGuard) error {
 			t.Helper()
-			_, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, "teleport", waypointArgs(), nil, "", waypointScopes()))
+			_, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, "teleport", waypointArgs(), nil, ""))
 
 			return err
 		}},
@@ -401,7 +387,7 @@ func ruleRefusals() []guardRefusal {
 			for range write.MailCap {
 				recordMail(t, g, nil)
 			}
-			_, err := g.Authorize(t.Context(), asks(write.ToolMailSend, write.CapMailSend, nil, nil, "", write.Capabilities()[write.CapMailSend].Scopes))
+			_, err := g.Authorize(t.Context(), asks(write.ToolMailSend, write.CapMailSend, nil, nil, ""))
 
 			return err
 		}},
@@ -413,7 +399,7 @@ func tokenRefusals() []guardRefusal {
 	return []guardRefusal{
 		{name: "a token nobody issued", kind: KindWriteBlocked, reason: ReasonConfirmUnknown, refused: func(t *testing.T, g *writeGuard) error {
 			t.Helper()
-			_, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, waypointArgs(), nil, "made-up", waypointScopes()))
+			_, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, waypointArgs(), nil, "made-up"))
 
 			return err
 		}},
@@ -421,19 +407,19 @@ func tokenRefusals() []guardRefusal {
 			t.Helper()
 			token := previewed(t, g, waypointArgs())
 			other := &writeGuard{confirms: g.confirms, mutations: g.mutations, characterID: g.characterID, sessionID: g.sessionID + 1, logger: g.logger}
-			_, err := other.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, waypointArgs(), nil, token, waypointScopes()))
+			_, err := other.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, waypointArgs(), nil, token))
 
 			return err
 		}},
 		{name: "a token issued for another tool", kind: KindWriteBlocked, reason: ReasonConfirmTool, refused: func(t *testing.T, g *writeGuard) error {
 			t.Helper()
-			_, err := g.Authorize(t.Context(), asks(write.ToolUIOpenWindow, write.CapWaypoint, waypointArgs(), nil, previewed(t, g, waypointArgs()), waypointScopes()))
+			_, err := g.Authorize(t.Context(), asks(write.ToolUIOpenWindow, write.CapWaypoint, waypointArgs(), nil, previewed(t, g, waypointArgs())))
 
 			return err
 		}},
 		{name: "arguments changed after the preview", kind: KindWriteBlocked, reason: ReasonConfirmArgs, refused: func(t *testing.T, g *writeGuard) error {
 			t.Helper()
-			_, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, map[string]any{argDestination: "Amarr"}, nil, previewed(t, g, waypointArgs()), waypointScopes()))
+			_, err := g.Authorize(t.Context(), asks(write.ToolUISetWaypoint, write.CapWaypoint, map[string]any{argDestination: "Amarr"}, nil, previewed(t, g, waypointArgs())))
 
 			return err
 		}},

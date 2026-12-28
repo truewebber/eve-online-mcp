@@ -12,7 +12,7 @@ func eveCorpMembers(ctx context.Context, a *actor, in CorpMembersIn) (any, error
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	corp, err := openCorp(ctx, a, fMembers, "", "corporation membership")
+	corp, err := openCorp(ctx, a, "", "corporation membership")
 	if err != nil {
 		return nil, err
 	}

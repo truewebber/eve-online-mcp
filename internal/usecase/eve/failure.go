@@ -26,7 +26,6 @@ const (
 	ReasonGeneric Reason = iota + 1
 	ReasonValidation
 	ReasonAuth
-	ReasonScope
 	ReasonGrant
 	ReasonNPCCorp
 	ReasonCorpRole
@@ -100,8 +99,7 @@ func failed(err error) error {
 func kindOf(err error) Kind {
 	switch {
 	case errors.Is(err, session.ErrNoSession), errors.Is(err, session.ErrDeadSession),
-		errors.Is(err, session.ErrMissingScope), errors.Is(err, sso.ErrInvalidGrant),
-		errors.Is(err, errMissingWriteScope):
+		errors.Is(err, sso.ErrInvalidGrant):
 		return KindAuth
 	case errors.Is(err, errNPCCorp), errors.Is(err, errMissingCorpRole), errors.Is(err, errNoCorporation):
 		return KindError
@@ -162,8 +160,6 @@ func reasonFromIs(err error) (Reason, bool) {
 	}{
 		{session.ErrNoSession, ReasonAuth},
 		{session.ErrDeadSession, ReasonAuth},
-		{session.ErrMissingScope, ReasonScope},
-		{errMissingWriteScope, ReasonScope},
 		{sso.ErrInvalidGrant, ReasonGrant},
 		{errNPCCorp, ReasonNPCCorp},
 		{errMissingCorpRole, ReasonCorpRole},

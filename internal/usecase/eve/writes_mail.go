@@ -64,7 +64,7 @@ func eveMailMark(ctx context.Context, a *actor, in MailMarkIn) (any, error) {
 	preview := map[string]any{fAction: fmt.Sprintf("Mark mail #%d as %s", in.MailID, label), fCharacter: token.CharacterName}
 	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolMailMark, Capability: write.CapMailOrganize,
-		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
+		Args: args, Preview: preview, Token: in.ConfirmToken,
 	})
 	if err != nil {
 		return nil, wrap("eveMailMark", err)
@@ -102,7 +102,7 @@ func eveMailDelete(ctx context.Context, a *actor, in MailDeleteIn) (any, error) 
 	}
 	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolMailDelete, Capability: write.CapMailOrganize,
-		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
+		Args: args, Preview: preview, Token: in.ConfirmToken,
 	})
 	if err != nil {
 		return nil, wrap("eveMailDelete", err)
@@ -159,7 +159,7 @@ func eveMailSend(ctx context.Context, a *actor, in MailSendIn) (any, error) {
 	}
 	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolMailSend, Capability: write.CapMailSend,
-		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
+		Args: args, Preview: preview, Token: in.ConfirmToken,
 	})
 	if err != nil {
 		return nil, wrap("eveMailSend", err)
@@ -199,7 +199,7 @@ func eveMailCompose(ctx context.Context, a *actor, in MailComposeIn) (any, error
 	preview := composePreview(token.CharacterName, resolved, in.Subject, in.Body)
 	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolMailCompose, Capability: write.CapOpenWindow,
-		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
+		Args: args, Preview: preview, Token: in.ConfirmToken,
 	})
 	if err != nil {
 		return nil, wrap("eveMailCompose", err)

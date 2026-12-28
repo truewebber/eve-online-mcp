@@ -19,7 +19,7 @@ func eveSocialKillmails(ctx context.Context, a *actor, in SocialKillmailsIn) (an
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.scopedCharacter(ctx, "esi-killmails.read_killmails.v1", fKillmails)
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveSocialKillmails", err)
 	}

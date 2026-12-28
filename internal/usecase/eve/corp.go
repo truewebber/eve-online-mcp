@@ -3,11 +3,9 @@ package eve
 import (
 	"context"
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 
-	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/j"
 )
 
@@ -22,35 +20,6 @@ func hangarDivision(flag string) (int, bool) {
 	}
 
 	return n, true
-}
-
-func corpScope(key string) string {
-	switch key {
-	case fAssets:
-		return "esi-assets.read_corporation_assets.v1"
-	case fBlueprints:
-		return "esi-corporations.read_blueprints.v1"
-	case fWallets:
-		return "esi-wallet.read_corporation_wallets.v1"
-	case fJobs:
-		return "esi-industry.read_corporation_jobs.v1"
-	case "mining":
-		return "esi-industry.read_corporation_mining.v1"
-	case fOrders:
-		return "esi-markets.read_corporation_orders.v1"
-	case fContracts:
-		return "esi-contracts.read_corporation_contracts.v1"
-	case fKillmails:
-		return "esi-killmails.read_corporation_killmails.v1"
-	case fStructures:
-		return "esi-corporations.read_structures.v1"
-	case fMembers:
-		return "esi-corporations.read_corporation_membership.v1"
-	case "divisions":
-		return "esi-corporations.read_divisions.v1"
-	default:
-		return ""
-	}
 }
 
 func corpRole(key string) []string {
@@ -174,7 +143,6 @@ func eveCorpOverview(ctx context.Context, a *actor, _ NoArgs) (any, error) {
 	corpOverviewAttachDivisions(out, divs)
 	corpOverviewAttachWallets(ctx, a, corp, divs, out)
 	out["available_tools"] = availableCorpTools(corp)
-	corpOverviewNextStep(a, corp, out)
 
 	return keepEmpty(out, fRoles, "available_tools"), nil
 }
@@ -215,7 +183,7 @@ func corpOverviewAttachDivisions(out map[string]any, divs map[string]map[int]str
 }
 
 func corpOverviewAttachWallets(ctx context.Context, a *actor, corp *corporation, divs map[string]map[int]string, out map[string]any) {
-	if !corpCan(corp, fWallets, fWallets) {
+	if !corp.HasRole(corpRole(fWallets)...) {
 		return
 	}
 	wallets, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "wallets"), &corp.Character.CharacterID, nil, nil)
@@ -231,29 +199,12 @@ func corpOverviewAttachWallets(ctx context.Context, a *actor, corp *corporation,
 	out[fDataAge] = wallets.StaleNote()
 }
 
-func corpOverviewNextStep(a *actor, corp *corporation, out map[string]any) {
-	var missing []string
-	for _, sc := range write.CorpReadScopes() {
-		if !a.HasGranted(corp.Character.Scopes, sc) {
-			missing = append(missing, sc)
-		}
-	}
-	if len(missing) > 0 {
-		out["next_step"] = fmt.Sprintf("%s's token is missing %d corporation scopes. Add those permissions on the EVE developer application and re-authenticate the MCP server.", corp.Character.CharacterName, len(missing))
-	} else if len(j.Slice(out["available_tools"])) <= 1 {
-		out["next_step"] = "This character has no corp roles that ESI honours. Someone with Director / Accountant / Factory_Manager / Station_Manager granted everywhere has to authorize instead."
-	}
-}
-
-func openCorp(ctx context.Context, a *actor, scopeKey, roleKey, what string) (*corporation, error) {
+func openCorp(ctx context.Context, a *actor, roleKey, what string) (*corporation, error) {
 	corp, err := a.ResolveCorporation(ctx)
 	if err != nil {
 		return nil, wrap("openCorp", err)
 	}
 	if err := a.RequirePlayerCorp(corp); err != nil {
-		return nil, wrap("openCorp", err)
-	}
-	if err := a.RequireGranted(corp.Character.CharacterName, corp.Character.Scopes, corpScope(scopeKey), what); err != nil {
 		return nil, wrap("openCorp", err)
 	}
 	if roleKey != "" {
@@ -273,12 +224,6 @@ func who(corp *corporation) map[string]any {
 	}
 
 	return map[string]any{fCharacter: corp.Character.CharacterName, fCorporation: corp.CorporationName, "ticker": ticker}
-}
-
-func corpCan(corp *corporation, scopeKey, roleKey string) bool {
-	have := slices.Contains(corp.Character.Scopes, corpScope(scopeKey))
-
-	return have && corp.HasRole(corpRole(roleKey)...)
 }
 
 func rolesForDisplay(corp *corporation) map[string]any {
@@ -325,33 +270,26 @@ func rolesForDisplay(corp *corporation) map[string]any {
 }
 
 func availableCorpTools(corp *corporation) []string {
-	catalog := []struct{ name, scope, role string }{
-		{"eve_corp_assets_list", fAssets, fAssets},
-		{"eve_corp_assets_find", fAssets, fAssets},
-		{"eve_corp_blueprints", fBlueprints, fBlueprints},
-		{"eve_corp_wallet", fWallets, fWallets},
-		{"eve_corp_industry_jobs", fJobs, fJobs},
-		{"eve_corp_orders", fOrders, fOrders},
-		{"eve_corp_contracts", fContracts, ""},
-		{"eve_corp_killmails", fKillmails, fKillmails},
-		{"eve_corp_structures", fStructures, fStructures},
-		{"eve_corp_members", fMembers, ""},
+	catalog := []struct{ name, role string }{
+		{"eve_corp_assets_list", fAssets},
+		{"eve_corp_assets_find", fAssets},
+		{"eve_corp_blueprints", fBlueprints},
+		{"eve_corp_wallet", fWallets},
+		{"eve_corp_industry_jobs", fJobs},
+		{"eve_corp_orders", fOrders},
+		{"eve_corp_contracts", ""},
+		{"eve_corp_killmails", fKillmails},
+		{"eve_corp_structures", fStructures},
+		{"eve_corp_members", ""},
 	}
 	out := []string{"eve_corp_overview"}
-	have := map[string]struct{}{}
-	for _, s := range corp.Character.Scopes {
-		have[s] = struct{}{}
-	}
 	for _, c := range catalog {
-		if _, ok := have[corpScope(c.scope)]; !ok {
-			continue
-		}
 		if c.role != "" && !corp.HasRole(corpRole(c.role)...) {
 			continue
 		}
 		out = append(out, c.name)
 	}
-	if _, ok := have[corpScope("mining")]; ok && (corp.HasRole(corpRole("mining_ledger")...) || corp.HasRole(corpRole("mining_extractions")...)) {
+	if corp.HasRole(corpRole("mining_ledger")...) || corp.HasRole(corpRole("mining_extractions")...) {
 		out = append(out, "eve_corp_mining")
 	}
 
@@ -360,7 +298,7 @@ func availableCorpTools(corp *corporation) []string {
 
 func corpDivisions(ctx context.Context, a *actor, corp *corporation) map[string]map[int]string {
 	empty := map[string]map[int]string{fWallet: {}, fHangar: {}}
-	if !corpCan(corp, "divisions", "divisions") {
+	if !corp.HasRole(corpRole("divisions")...) {
 		return empty
 	}
 	result, err := a.ESI.Get(ctx, esiPath("corporations", esiID(corp.CorporationID), "divisions"), &corp.Character.CharacterID, nil, nil)

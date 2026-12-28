@@ -23,8 +23,8 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/postgres/pgtest"
 )
 
-func mailAsks(args map[string]any, token string, scopes []string) writeAuthz {
-	return writeAuthz{Tool: write.ToolMailSend, Capability: write.CapMailSend, Args: args, Token: token, Scopes: scopes}
+func mailAsks(args map[string]any, token string) writeAuthz {
+	return writeAuthz{Tool: write.ToolMailSend, Capability: write.CapMailSend, Args: args, Token: token}
 }
 
 type guardedSession struct {
@@ -74,23 +74,22 @@ func TestGuardMailCapUsesMutations(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	g := openGuardedSession(t).guard()
-	scopes := write.Capabilities()[write.CapMailSend].Scopes
 	for range 5 {
-		if _, err := g.Authorize(ctx, mailAsks(nil, "", scopes)); err != nil {
+		if _, err := g.Authorize(ctx, mailAsks(nil, "")); err != nil {
 			t.Fatal(err)
 		}
 		recordOK(t, g, nil)
 	}
-	_, err := g.Authorize(ctx, mailAsks(nil, "", scopes))
+	_, err := g.Authorize(ctx, mailAsks(nil, ""))
 	var blocked blockedError
 	if !errors.As(err, &blocked) || !strings.Contains(blocked.msg, "Mail budget exhausted") {
 		t.Fatalf("sixth %v", err)
 	}
 }
 
-func mailPreviewed(t *testing.T, g *writeGuard, scopes []string) string {
+func mailPreviewed(t *testing.T, g *writeGuard) string {
 	t.Helper()
-	out, err := g.Authorize(t.Context(), mailAsks(nil, "", scopes))
+	out, err := g.Authorize(t.Context(), mailAsks(nil, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,8 +101,8 @@ func mailPreviewed(t *testing.T, g *writeGuard, scopes []string) string {
 	return token
 }
 
-func sendConfirmedMail(ctx context.Context, g *writeGuard, token string, scopes []string) error {
-	if _, err := g.Authorize(ctx, mailAsks(nil, token, scopes)); err != nil {
+func sendConfirmedMail(ctx context.Context, g *writeGuard, token string) error {
+	if _, err := g.Authorize(ctx, mailAsks(nil, token)); err != nil {
 		return err
 	}
 
@@ -116,16 +115,15 @@ func TestConcurrentFifthMailWriteBlocked(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	opened := openGuardedSession(t)
-	scopes := write.Capabilities()[write.CapMailSend].Scopes
 	for range 4 {
 		recordOK(t, opened.guard(), nil)
 	}
 	g1, g2 := opened.guard(), opened.guard()
-	t1, t2 := mailPreviewed(t, g1, scopes), mailPreviewed(t, g2, scopes)
+	t1, t2 := mailPreviewed(t, g1), mailPreviewed(t, g2)
 	var wg sync.WaitGroup
 	errc := make(chan error, 2)
-	wg.Go(func() { errc <- sendConfirmedMail(ctx, g1, t1, scopes) })
-	wg.Go(func() { errc <- sendConfirmedMail(ctx, g2, t2, scopes) })
+	wg.Go(func() { errc <- sendConfirmedMail(ctx, g1, t1) })
+	wg.Go(func() { errc <- sendConfirmedMail(ctx, g2, t2) })
 	wg.Wait()
 	close(errc)
 	var sent, blocked int
@@ -167,13 +165,12 @@ func TestRefusalBeforeESINotRecorded(t *testing.T) {
 	ctx := context.Background()
 	opened := openGuardedSession(t)
 	g := opened.guard()
-	scopes := write.Capabilities()[write.CapMailSend].Scopes
 	for range 5 {
 		recordOK(t, g, nil)
 	}
 	_, err := g.Authorize(ctx, mailAsks(map[string]any{
 		fSubject: "x", fBody: "should not be stored",
-	}, "", scopes))
+	}, ""))
 	if !errors.As(err, new(blockedError)) {
 		t.Fatalf("want blocked, got %v", err)
 	}

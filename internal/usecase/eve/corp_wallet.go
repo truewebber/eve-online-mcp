@@ -7,7 +7,7 @@ import (
 )
 
 func eveCorpWallet(ctx context.Context, a *actor, in CorpWalletIn) (any, error) {
-	corp, err := openCorp(ctx, a, fWallets, fWallets, "corporation wallets")
+	corp, err := openCorp(ctx, a, fWallets, "corporation wallets")
 	if err != nil {
 		return nil, err
 	}

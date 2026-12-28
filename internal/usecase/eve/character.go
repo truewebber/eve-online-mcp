@@ -26,7 +26,7 @@ func eveCharacterSkills(ctx context.Context, a *actor, in CharacterSkillsIn) (an
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.scopedCharacter(ctx, "esi-skills.read_skills.v1", esiSkills)
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveCharacterSkills", err)
 	}
@@ -122,7 +122,7 @@ func keepCharacterSkill(name string, level int, needle string, trainedOnly bool)
 }
 
 func eveCharacterSkillQueue(ctx context.Context, a *actor, _ NoArgs) (any, error) {
-	token, err := a.scopedCharacter(ctx, "esi-skills.read_skillqueue.v1", "the skill queue")
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveCharacterSkillQueue", err)
 	}
@@ -135,7 +135,7 @@ func eveCharacterSkillQueue(ctx context.Context, a *actor, _ NoArgs) (any, error
 	out := map[string]any{
 		fCharacter: token.CharacterName, fDataAge: result.StaleNote(),
 	}
-	attachSkillSubscription(ctx, a, cid, a.HasScope(token, "esi-skills.read_skills.v1"), out)
+	attachSkillSubscription(ctx, a, cid, out)
 	if len(entries) == 0 {
 		out[fQueue] = []any{}
 		out["warning"] = "The skill queue is empty. This character is accruing no skill points at all until something is queued."
@@ -209,10 +209,7 @@ func applySkillSubscription(out map[string]any, data any) {
 	}
 }
 
-func attachSkillSubscription(ctx context.Context, a *actor, cid int, granted bool, out map[string]any) {
-	if !granted {
-		return
-	}
+func attachSkillSubscription(ctx context.Context, a *actor, cid int, out map[string]any) {
 	result, err := a.ESI.Get(ctx, esiPath("characters", esiID(cid), esiSkills), &cid, nil, nil)
 	if err != nil {
 		return
@@ -243,11 +240,8 @@ func formatSkillQueue(entries []map[string]any, names map[int]string, now time.T
 }
 
 func eveCharacterClones(ctx context.Context, a *actor, _ NoArgs) (any, error) {
-	token, err := a.scopedCharacter(ctx, "esi-clones.read_clones.v1", "clones")
+	token, err := a.Character(ctx)
 	if err != nil {
-		return nil, wrap("eveCharacterClones", err)
-	}
-	if err := a.RequireScope(token, "esi-clones.read_implants.v1", "the active clone's implants"); err != nil {
 		return nil, wrap("eveCharacterClones", err)
 	}
 	cid := token.CharacterID
@@ -327,15 +321,13 @@ func formatJumpClones(jump []map[string]any, names map[int]string) []map[string]
 }
 
 func eveCharacterStandings(ctx context.Context, a *actor, in CharacterStandingsIn) (any, error) {
-	token, err := a.scopedCharacter(ctx, "esi-characters.read_standings.v1", "standings")
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveCharacterStandings", err)
 	}
 	cid := token.CharacterID
 	standingsRes, standingsErr := a.ESI.Get(ctx, esiPath("characters", esiID(cid), "standings"), &cid, nil, nil)
-	lpScope := "esi-characters.read_loyalty.v1"
-	lpGranted := a.HasScope(token, lpScope)
-	lpRes, lpErr := fetchCharacterLP(ctx, a, cid, lpGranted)
+	lpRes, lpErr := fetchCharacterLP(ctx, a, cid)
 	lpData := j.Maps(lpRes.Data)
 	var standings []map[string]any
 	if standingsErr == nil {
@@ -352,9 +344,9 @@ func eveCharacterStandings(ctx context.Context, a *actor, in CharacterStandingsI
 	}, paged.fields)
 	fetched := standingsFetch{
 		standings: standingsRes, standingsErr: standingsErr,
-		lp: lpRes, lpErr: lpErr, lpGranted: lpGranted,
+		lp: lpRes, lpErr: lpErr,
 	}
-	applyStandingsNotes(standingsNotes{out: out, fetched: fetched, character: token.CharacterName, lpScope: lpScope})
+	applyStandingsNotes(out, fetched)
 	if age := standingsAge(fetched); age != "" {
 		out[fDataAge] = age
 	}
@@ -367,7 +359,6 @@ type standingsFetch struct {
 	standingsErr error
 	lp           esi.Result
 	lpErr        error
-	lpGranted    bool
 }
 
 func standingsAge(in standingsFetch) string {
@@ -375,7 +366,7 @@ func standingsAge(in standingsFetch) string {
 	if in.standingsErr == nil {
 		ages = append(ages, in.standings.AgeSeconds)
 	}
-	if in.lpGranted && in.lpErr == nil {
+	if in.lpErr == nil {
 		ages = append(ages, in.lp.AgeSeconds)
 	}
 	if len(ages) == 0 {
@@ -385,10 +376,7 @@ func standingsAge(in standingsFetch) string {
 	return staleNote(ages...)
 }
 
-func fetchCharacterLP(ctx context.Context, a *actor, cid int, granted bool) (esi.Result, error) {
-	if !granted {
-		return esi.Result{}, nil
-	}
+func fetchCharacterLP(ctx context.Context, a *actor, cid int) (esi.Result, error) {
 	lpRes, err := a.ESI.Get(ctx, esiPath("characters", esiID(cid), "loyalty", "points"), &cid, nil, nil)
 	if err != nil {
 		return esi.Result{}, wrap("fetchCharacterLP", err)
@@ -434,20 +422,11 @@ func formatLoyaltyPoints(lpData []map[string]any, names map[int]string) []map[st
 	return lpRows
 }
 
-type standingsNotes struct {
-	out       map[string]any
-	fetched   standingsFetch
-	character string
-	lpScope   string
-}
-
-func applyStandingsNotes(in standingsNotes) {
-	if in.fetched.standingsErr != nil {
-		in.out["standings_note"] = fmt.Sprintf("Standings could not be read: %v. The list above is empty because the call failed, not because there are none.", in.fetched.standingsErr)
+func applyStandingsNotes(out map[string]any, fetched standingsFetch) {
+	if fetched.standingsErr != nil {
+		out["standings_note"] = fmt.Sprintf("Standings could not be read: %v. The list above is empty because the call failed, not because there are none.", fetched.standingsErr)
 	}
-	if in.fetched.lpErr != nil {
-		in.out["loyalty_points_note"] = fmt.Sprintf("Loyalty points could not be read: %v.", in.fetched.lpErr)
-	} else if !in.fetched.lpGranted {
-		in.out["loyalty_points_note"] = fmt.Sprintf("%s was not authorized with '%s', so loyalty point balances are not available. Re-run the login for this character to include them.", in.character, in.lpScope)
+	if fetched.lpErr != nil {
+		out["loyalty_points_note"] = fmt.Sprintf("Loyalty points could not be read: %v.", fetched.lpErr)
 	}
 }

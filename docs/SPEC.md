@@ -431,6 +431,9 @@ ever fires on a build change, because a login that came back short never
 becomes a session in the first place (§3.2) — the two checks are halves
 of one invariant, the set verified once where a human can still be told
 what to fix, and forever after where the only available answer is `401`.
+The second half runs where the bearer token is verified, before any
+tool. A tool and the write guard therefore check no scope: the session
+they run in holds every one.
 
 Transient ESI failures (5xx, timeouts, `420`) never revoke anything —
 only an authorization verdict does.
@@ -500,7 +503,7 @@ Tool contract (enforced by the catalogue check in `tests/`):
 
 | `kind` | Meaning | Extra fields |
 |---|---|---|
-| `AuthError` | session or scope problem; the client must re-authenticate (§3.5) | — |
+| `AuthError` | the session is over or its EVE grant is; the client must re-authenticate (§3.5) | — |
 | `WriteBlocked` | confirm cycle or mail cap refusal | — |
 | `EsiRateLimited` | CCP error-limit / 420 / 429 | `retry_at`, `retry_after_seconds`, `error_limit_*` |
 | `UserRateLimited` | this character's allowance or error budget spent (§5.2, §5.3) | `retry_at`, `retry_after_seconds` |
@@ -531,8 +534,7 @@ player a pre-filled compose window is the same ESI scope and the same
 Every mutating tool, no exceptions:
 
 1. `Guard.Authorize(tool, capability, args, preview, confirmToken)` —
-   checks the session's scope grant, the per-character mail cap and the
-   confirm cycle:
+   checks the per-character mail cap and the confirm cycle:
    - no token → returns `status: confirmation_required`, `will_do`
      preview, single-use `confirm_token` (TTL 300 s), bound to the
      **session** that asked;

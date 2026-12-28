@@ -9,7 +9,6 @@ import (
 
 const (
 	sentenceAuth         = "This connection is not authorized. Re-authenticate the MCP server (Authentication required) and try again."
-	sentenceScope        = "This character is missing a required ESI scope. Re-authenticate the MCP server (Authentication required) and approve the full scope set."
 	sentenceGrant        = "This connection's EVE grant was revoked or expired. Re-authenticate the MCP server (Authentication required) and try again."
 	sentenceNPC          = "This character is in an NPC corporation. ESI corporation hangars, wallets and jobs only exist for player-created corporations. There is nothing for eve_corp_* to read. Call eve_corp_overview."
 	sentenceRole         = "This character does not hold the corporation role ESI requires. Location-specific roles do not unlock these endpoints. Call eve_corp_overview."
@@ -65,7 +64,6 @@ func reasonSentences() map[eve.Reason]string {
 		eve.ReasonGeneric:        sentenceGeneric,
 		eve.ReasonValidation:     sentenceGeneric,
 		eve.ReasonAuth:           sentenceAuth,
-		eve.ReasonScope:          sentenceScope,
 		eve.ReasonGrant:          sentenceGrant,
 		eve.ReasonNPCCorp:        sentenceNPC,
 		eve.ReasonCorpRole:       sentenceRole,

@@ -23,7 +23,7 @@ func eveMailList(ctx context.Context, a *actor, in MailListIn) (any, error) {
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.scopedCharacter(ctx, "esi-mail.read_mail.v1", "mail")
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveMailList", err)
 	}
@@ -106,7 +106,7 @@ func mailRows(mails []map[string]any, names map[int]string) []map[string]any {
 }
 
 func eveMailRead(ctx context.Context, a *actor, in MailReadIn) (any, error) {
-	token, err := a.scopedCharacter(ctx, "esi-mail.read_mail.v1", "mail")
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveMailRead", err)
 	}

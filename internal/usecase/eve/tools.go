@@ -75,18 +75,6 @@ type actor struct {
 	guarded  int64
 }
 
-func (a *actor) scopedCharacter(ctx context.Context, scope, what string) (*session.Character, error) {
-	token, err := a.Character(ctx)
-	if err != nil {
-		return nil, wrap("scopedCharacter", err)
-	}
-	if err := a.RequireScope(token, scope, what); err != nil {
-		return nil, wrap("scopedCharacter", err)
-	}
-
-	return token, nil
-}
-
 type sessionTokens struct{ session *session.Session }
 
 func (t sessionTokens) AccessToken(ctx context.Context, _ int) (string, error) {

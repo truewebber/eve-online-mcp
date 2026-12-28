@@ -80,11 +80,7 @@ func (a *actor) ResolveCorporation(ctx context.Context) (*corporation, error) {
 	return corp, nil
 }
 
-// readCorpRoles fills in the character's roles when the grant lets it read them; without them the corporation has none.
 func (a *actor) readCorpRoles(ctx context.Context, corp *corporation) {
-	if !a.HasScope(&corp.Character, "esi-characters.read_corporation_roles.v1") {
-		return
-	}
 	cid := corp.Character.CharacterID
 	granted, err := a.ESI.Get(ctx, esi.Path("characters", esi.ID(cid), "roles"), &cid, nil, nil)
 	if err != nil {

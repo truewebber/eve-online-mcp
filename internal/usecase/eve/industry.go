@@ -28,7 +28,7 @@ func eveIndustryJobs(ctx context.Context, a *actor, in IndustryJobsIn) (any, err
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.scopedCharacter(ctx, "esi-industry.read_character_jobs.v1", "industry jobs")
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveIndustryJobs", err)
 	}
@@ -45,7 +45,7 @@ func eveIndustryJobs(ctx context.Context, a *actor, in IndustryJobsIn) (any, err
 }
 
 func eveIndustryPlanets(ctx context.Context, a *actor, in IndustryPlanetsIn) (any, error) {
-	token, err := a.scopedCharacter(ctx, "esi-planets.manage_planets.v1", "planetary colonies")
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveIndustryPlanets", err)
 	}
@@ -96,7 +96,7 @@ func colonyRows(ctx context.Context, a *actor, colonies []map[string]any) ([]map
 }
 
 func eveIndustryMining(ctx context.Context, a *actor, in IndustryMiningIn) (any, error) {
-	token, err := a.scopedCharacter(ctx, "esi-industry.read_character_mining.v1", "the mining ledger")
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveIndustryMining", err)
 	}

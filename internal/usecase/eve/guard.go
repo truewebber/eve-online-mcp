@@ -27,7 +27,6 @@ var (
 	errConfirmArgs       = errors.New("eve: confirm args changed")
 	errConfirmTool       = errors.New("eve: confirm tool mismatch")
 	errUnknownCapability = errors.New("eve: unknown capability")
-	errMissingWriteScope = errors.New("eve: missing write scope")
 )
 
 type blockedError struct {
@@ -66,7 +65,6 @@ type writeAuthz struct {
 	Tool, Capability string
 	Args, Preview    map[string]any
 	Token            string
-	Scopes           []string
 }
 
 func (g *writeGuard) Authorize(ctx context.Context, in writeAuthz) (writeDecision, error) {
@@ -74,10 +72,6 @@ func (g *writeGuard) Authorize(ctx context.Context, in writeAuthz) (writeDecisio
 		g.logger.Error("eve: mail-cap hold", "err", relErr)
 	}
 	err := g.checkCapability(in.Capability)
-	if err != nil {
-		return writeDecision{}, err
-	}
-	err = g.checkScope(in.Capability, in.Scopes)
 	if err != nil {
 		return writeDecision{}, err
 	}
@@ -145,25 +139,6 @@ func (g *writeGuard) Status(ctx context.Context) map[string]any {
 func (g *writeGuard) checkCapability(capability string) error {
 	if _, ok := write.Capabilities()[capability]; !ok {
 		return blockedError{why: errUnknownCapability, msg: fmt.Sprintf("Unknown write capability %q.", capability)}
-	}
-
-	return nil
-}
-
-func (g *writeGuard) checkScope(capability string, granted []string) error {
-	need := write.Capabilities()[capability]
-	have := map[string]struct{}{}
-	for _, s := range granted {
-		have[s] = struct{}{}
-	}
-	var missing []string
-	for _, s := range need.Scopes {
-		if _, ok := have[s]; !ok {
-			missing = append(missing, s)
-		}
-	}
-	if len(missing) > 0 {
-		return blockedError{why: errMissingWriteScope, msg: fmt.Sprintf("This character was not authorized with %s. Re-authenticate the MCP server (Authentication required) and approve the full scope set.", strings.Join(missing, ", "))}
 	}
 
 	return nil

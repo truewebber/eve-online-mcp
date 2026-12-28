@@ -162,6 +162,13 @@ func (e *ccpEnv) authorize(t *testing.T, pilot ssotest.Pilot) string {
 
 func (e *ccpEnv) exchange(t *testing.T, code string) *mcp.ClientSession {
 	t.Helper()
+
+	return connect(t, endpoint(t, e.server, "/mcp").String(), e.accessToken(t, code))
+}
+
+// accessToken is what the MCP client gets for the code the sign-in ended with.
+func (e *ccpEnv) accessToken(t *testing.T, code string) string {
+	t.Helper()
 	form := url.Values{
 		"grant_type":    {"authorization_code"},
 		paramCode:       {code},
@@ -182,7 +189,7 @@ func (e *ccpEnv) exchange(t *testing.T, code string) *mcp.ClientSession {
 		t.Fatal("no access_token")
 	}
 
-	return connect(t, endpoint(t, e.server, "/mcp").String(), tokens.AccessToken)
+	return tokens.AccessToken
 }
 
 func (e *ccpEnv) signIn(t *testing.T, pilot ssotest.Pilot) *mcp.ClientSession {
@@ -452,4 +459,41 @@ func TestSigningOutDuringAnotherSignInLeavesThatSignInWorking(t *testing.T) {
 		t.Fatal("the character is soft-deleted")
 	}
 	e.assertEVERefreshWorks(t, e.exchange(t, parked))
+}
+
+// SPEC §3.5: a session holds every scope the build asks for, or it is over. A build that asks for one more
+// than the pilot granted answers his next call with 401, and he signs in again.
+func TestASessionGrantedLessThanTheBuildAsksForEndsAtItsNextCall(t *testing.T) {
+	t.Parallel()
+	e := openAtCCP(t, eveClientSecret)
+	bearer := e.accessToken(t, e.authorize(t, fixturePilot(ownerHash)))
+	e.assertEVERefreshWorks(t, connect(t, endpoint(t, e.server, "/mcp").String(), bearer))
+	asked := write.RequestedScopes()
+	if _, err := e.db.Pool().Exec(t.Context(), `UPDATE sessions SET scopes = $1 WHERE character_id = $2`,
+		asked[:len(asked)-1], esitest.FixtureCharacterID); err != nil {
+		t.Fatal(err)
+	}
+	call, err := nhttp.NewRequestWithContext(t.Context(), nhttp.MethodPost, endpoint(t, e.server, "/mcp").String(),
+		strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	call.Header.Set("Authorization", "Bearer "+bearer)
+	call.Header.Set("Content-Type", "application/json")
+	call.Header.Set("Accept", "application/json, text/event-stream")
+	answer, err := e.browser.Do(call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer answer.Body.Close()
+	if answer.StatusCode != nhttp.StatusUnauthorized || !strings.Contains(answer.Header.Get("WWW-Authenticate"), "resource_metadata=") {
+		t.Fatalf("status %d, WWW-Authenticate %q", answer.StatusCode, answer.Header.Get("WWW-Authenticate"))
+	}
+	if got := e.sessions(t); len(got) != 1 || !got[0].revoked || !got[0].tokenGone {
+		t.Errorf("sessions %+v", got)
+	}
+	// SPEC §3.1: this ending sends CCP nothing.
+	if sent := e.ccp.Revokes(); len(sent) != 0 {
+		t.Errorf("revokes sent to CCP: %+v", sent)
+	}
 }

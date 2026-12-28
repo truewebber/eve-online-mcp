@@ -48,7 +48,7 @@ func eveContactsSet(ctx context.Context, a *actor, in ContactsSetIn) (any, error
 	preview := contactSetPreview(token.CharacterName, plan, in.Standing, watched)
 	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolContactsSet, Capability: write.CapContacts,
-		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
+		Args: args, Preview: preview, Token: in.ConfirmToken,
 	})
 	if err != nil {
 		return nil, wrap("eveContactsSet", err)
@@ -133,7 +133,7 @@ func eveContactsDelete(ctx context.Context, a *actor, in ContactsDeleteIn) (any,
 	preview := map[string]any{fAction: "Delete contacts and the standings set on them", fCharacter: token.CharacterName, fContacts: resolved}
 	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolContactsDelete, Capability: write.CapContacts,
-		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
+		Args: args, Preview: preview, Token: in.ConfirmToken,
 	})
 	if err != nil {
 		return nil, wrap("eveContactsDelete", err)

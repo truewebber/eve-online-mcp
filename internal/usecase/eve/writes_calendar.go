@@ -35,7 +35,7 @@ func eveCalendarRespond(ctx context.Context, a *actor, in CalendarRespondIn) (an
 	}
 	blocked, err := a.Guard.Authorize(ctx, writeAuthz{
 		Tool: write.ToolCalendarRespond, Capability: write.CapCalendar,
-		Args: args, Preview: preview, Token: in.ConfirmToken, Scopes: token.Scopes,
+		Args: args, Preview: preview, Token: in.ConfirmToken,
 	})
 	if err != nil {
 		return nil, wrap("eveCalendarRespond", err)

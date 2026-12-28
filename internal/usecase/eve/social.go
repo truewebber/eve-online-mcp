@@ -29,7 +29,7 @@ func eveSocialNotifications(ctx context.Context, a *actor, in SocialNotification
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.scopedCharacter(ctx, "esi-characters.read_notifications.v1", "notifications")
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveSocialNotifications", err)
 	}
@@ -91,7 +91,7 @@ func eveFittingList(ctx context.Context, a *actor, in FittingListIn) (any, error
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.scopedCharacter(ctx, "esi-fittings.read_fittings.v1", fFittings)
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveFittingList", err)
 	}

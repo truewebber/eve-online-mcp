@@ -9,7 +9,6 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/domain/authcode"
 	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	dbsession "github.com/truewebber/eve-online-mcp/internal/domain/session"
-	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/grant"
 )
 
@@ -281,15 +280,4 @@ func (s *Session) refreshLocked(ctx context.Context, expected, row string) (fres
 	s.grant = &grantState{refresh: tok.RefreshToken, access: tok.AccessToken, expiry: tok.AccessExpiresAt}
 
 	return freshGrant{access: tok.AccessToken, refresh: tok.RefreshToken}, nil
-}
-
-func (s *Session) revokeIfScopesFallShort(ctx context.Context, granted []string) error {
-	if len(write.MissingScopes(granted)) == 0 {
-		return nil
-	}
-	if _, err := s.sessions.Revoke(ctx, s.SessionID); err != nil {
-		s.logger.Error("session: revoke after scope drift", "sid", s.SessionID, "err", err)
-	}
-
-	return wrap("revokeIfScopesFallShort", ErrMissingScope)
 }

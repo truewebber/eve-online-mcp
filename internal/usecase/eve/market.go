@@ -364,7 +364,7 @@ func eveMarketOrders(ctx context.Context, a *actor, in MarketOrdersIn) (any, err
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.scopedCharacter(ctx, "esi-markets.read_character_orders.v1", "market orders")
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveMarketOrders", err)
 	}
@@ -384,7 +384,7 @@ func eveMarketContracts(ctx context.Context, a *actor, in MarketContractsIn) (an
 	if err := rejectUnknownFormat(in.ResponseFormat); err != nil {
 		return nil, err
 	}
-	token, err := a.scopedCharacter(ctx, "esi-contracts.read_character_contracts.v1", fContracts)
+	token, err := a.Character(ctx)
 	if err != nil {
 		return nil, wrap("eveMarketContracts", err)
 	}
