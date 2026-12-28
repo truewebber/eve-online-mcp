@@ -22,7 +22,11 @@ func TestFixtures(t *testing.T) { //nolint:paralleltest // -update writes testda
 	if *update {
 		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 		defer cancel()
-		if err := Update(ctx); err != nil {
+		recorder, err := LiveRecorder()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := recorder.Update(ctx, Catalog()); err != nil {
 			t.Fatal(err)
 		}
 	}

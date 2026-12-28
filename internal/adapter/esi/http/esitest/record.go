@@ -22,10 +22,39 @@ const (
 	userAgent     = "eve-mcp-test"
 )
 
-var errNeedAccessToken = errors.New("esitest: authenticated fixture needs ESI_ACCESS_TOKEN")
+var (
+	errBaseURLRequired  = errors.New("esitest: recorder needs the ESI base URL")
+	errContactRequired  = errors.New("esitest: recorder needs CONTACT, which goes into the User-Agent")
+	errDirRequired      = errors.New("esitest: recorder needs the fixture directory")
+	errUnexpectedStatus = errors.New("esitest: ESI answered with a status the catalog does not expect")
+)
 
-func Record(ctx context.Context, spec Spec, token string) (Fixture, error) {
-	u, err := esiURL(spec.Path, spec.Query)
+type Recorder struct {
+	baseURL string
+	contact string
+	dir     string
+}
+
+func NewRecorder(baseURL, contact, dir string) (*Recorder, error) {
+	switch {
+	case baseURL == "":
+		return nil, errBaseURLRequired
+	case contact == "":
+		return nil, errContactRequired
+	case dir == "":
+		return nil, errDirRequired
+	}
+
+	return &Recorder{baseURL: baseURL, contact: contact, dir: dir}, nil
+}
+
+// LiveRecorder records from ESI into testdata. CCP asks every client for a contact in its User-Agent.
+func LiveRecorder() (*Recorder, error) {
+	return NewRecorder(esi.DefaultBaseURL, os.Getenv("CONTACT"), Testdata())
+}
+
+func (r *Recorder) record(ctx context.Context, spec Spec) (Fixture, error) {
+	u, err := r.esiURL(spec.Path, spec.Query)
 	if err != nil {
 		return Fixture{}, err
 	}
@@ -42,16 +71,10 @@ func Record(ctx context.Context, spec Spec, token string) (Fixture, error) {
 		return Fixture{}, fmt.Errorf("esitest: request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", recordAgent())
+	req.Header.Set("User-Agent", userAgent+" "+r.contact)
 	req.Header.Set("X-Compatibility-Date", CompatDate)
 	if spec.Body != nil {
 		req.Header.Set("Content-Type", "application/json")
-	}
-	if spec.Auth {
-		if token == "" {
-			return Fixture{}, fmt.Errorf("%s %s: %w", spec.Method, spec.Path, errNeedAccessToken)
-		}
-		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	client := &nhttp.Client{Timeout: recordTimeout}
 	resp, err := client.Do(req)
@@ -59,6 +82,9 @@ func Record(ctx context.Context, spec Spec, token string) (Fixture, error) {
 		return Fixture{}, fmt.Errorf("esitest: %s %s: %w", spec.Method, spec.Path, err)
 	}
 	defer resp.Body.Close()
+	if want := expectedStatus(spec); resp.StatusCode != want {
+		return Fixture{}, fmt.Errorf("%w: %d, want %d", errUnexpectedStatus, resp.StatusCode, want)
+	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	if err != nil {
 		return Fixture{}, fmt.Errorf("esitest: read %s %s: %w", spec.Method, spec.Path, err)
@@ -76,12 +102,16 @@ func Record(ctx context.Context, spec Spec, token string) (Fixture, error) {
 	}, nil
 }
 
-func AccessToken() string {
-	return os.Getenv("ESI_ACCESS_TOKEN")
+func expectedStatus(spec Spec) int {
+	if spec.Status == 0 {
+		return nhttp.StatusOK
+	}
+
+	return spec.Status
 }
 
-func esiURL(esiPath string, query map[string]string) (*url.URL, error) {
-	u, err := url.Parse(esi.DefaultBaseURL)
+func (r *Recorder) esiURL(esiPath string, query map[string]string) (*url.URL, error) {
+	u, err := url.Parse(r.baseURL)
 	if err != nil {
 		return nil, fmt.Errorf("esitest: base url: %w", err)
 	}
@@ -97,14 +127,6 @@ func esiURL(esiPath string, query map[string]string) (*url.URL, error) {
 	u.RawQuery = q.Encode()
 
 	return u, nil
-}
-
-func recordAgent() string {
-	if contact := os.Getenv("CONTACT"); contact != "" {
-		return userAgent + " " + contact
-	}
-
-	return userAgent
 }
 
 func keepHeaders(h nhttp.Header) map[string]string {

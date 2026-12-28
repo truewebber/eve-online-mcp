@@ -35,7 +35,7 @@ func generic(req *nhttp.Request) Fixture {
 	return Fixture{
 		Method:     req.Method,
 		Path:       req.URL.Path,
-		Source:     SourceOpenAPI,
+		Source:     SourceWritten,
 		CompatDate: CompatDate,
 		Status:     nhttp.StatusOK,
 		Headers: map[string]string{
@@ -71,7 +71,7 @@ func genericBody(path string) json.RawMessage {
 		return json.RawMessage("1000000.0")
 	case strings.HasSuffix(path, "/search"):
 		return mustJSON(map[string]any{
-			"inventory_type": []int{schemaRifterType},
+			"inventory_type": []int{writtenRifterType},
 			"solar_system":   []int{JitaSystem},
 		})
 	case strings.HasSuffix(path, "/skills"):

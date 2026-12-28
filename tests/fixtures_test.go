@@ -17,7 +17,11 @@ func TestFixtures(t *testing.T) { //nolint:paralleltest // -update writes testda
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	if err := esitest.Update(ctx); err != nil {
+	recorder, err := esitest.LiveRecorder()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := recorder.Update(ctx, esitest.Catalog()); err != nil {
 		t.Fatal(err)
 	}
 }

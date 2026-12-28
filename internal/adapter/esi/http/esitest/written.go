@@ -7,26 +7,26 @@ import (
 )
 
 const (
-	schemaWalletISK  = 1_000_000.0
-	schemaItemID1    = 1_000_000_000_001
-	schemaItemID2    = 1_000_000_000_002
-	schemaItemID3    = 1_000_000_000_003
-	schemaItemID4    = 1_000_000_000_004
-	schemaItemID5    = 1_000_000_000_005
-	schemaItemID6    = 1_000_000_000_006
-	schemaRifterType = 587
-	schemaStackSmall = 50
-	schemaOrderPrice = 4.5
-	schemaOrderDays  = 90
+	writtenWalletISK  = 1_000_000.0
+	writtenItemID1    = 1_000_000_000_001
+	writtenItemID2    = 1_000_000_000_002
+	writtenItemID3    = 1_000_000_000_003
+	writtenItemID4    = 1_000_000_000_004
+	writtenItemID5    = 1_000_000_000_005
+	writtenItemID6    = 1_000_000_000_006
+	writtenRifterType = 587
+	writtenStackSmall = 50
+	writtenOrderPrice = 4.5
+	writtenOrderDays  = 90
 
-	schemaStructureOwner = 109299958
-	schemaStackLarge     = 100
+	writtenStructureOwner = 109299958
+	writtenStackLarge     = 100
 
 	FixtureStructureName = "Jita - Fixture Citadel"
 )
 
-func SchemaFixture(spec Spec) (Fixture, error) {
-	body, err := schemaBody(spec)
+func WrittenFixture(spec Spec) (Fixture, error) {
+	body, err := writtenBody(spec)
 	if err != nil {
 		return Fixture{}, err
 	}
@@ -39,21 +39,21 @@ func SchemaFixture(spec Spec) (Fixture, error) {
 		Method:     spec.Method,
 		Path:       spec.Path,
 		Query:      spec.Query,
-		Source:     SourceOpenAPI,
+		Source:     SourceWritten,
 		CompatDate: CompatDate,
 		Status:     status,
-		Headers:    schemaHeaders(spec, status),
+		Headers:    writtenHeaders(spec, status),
 		Body:       body,
 	}, nil
 }
 
-func schemaHeaders(spec Spec, status int) map[string]string {
+func writtenHeaders(spec Spec, status int) map[string]string {
 	h := map[string]string{
 		"Content-Type":             "application/json",
 		"X-Compatibility-Date":     CompatDate,
 		"X-Esi-Error-Limit-Remain": "100",
 		"X-Esi-Error-Limit-Reset":  "60",
-		"ETag":                     `"openapi"`,
+		"ETag":                     `"written"`,
 		"Cache-Control":            "public",
 		"Expires":                  "Wed, 19 Aug 2026 00:00:00 GMT",
 	}
@@ -69,29 +69,29 @@ func schemaHeaders(spec Spec, status int) map[string]string {
 	return h
 }
 
-func schemaBody(spec Spec) (json.RawMessage, error) {
+func writtenBody(spec Spec) (json.RawMessage, error) {
 	switch {
-	case spec.Status == statusForbidden:
+	case spec.Status == nhttp.StatusForbidden:
 		return marshalBody(map[string]any{fieldError: "Forbidden"})
 	case spec.Status == statusErrorLimited:
 		return marshalBody(map[string]any{fieldError: "This software has exceeded the error limit for ESI."})
 	case spec.Path == Path("characters", id(FixtureCharacterID), "wallet"):
-		return marshalBody(schemaWalletISK)
+		return marshalBody(writtenWalletISK)
 	case spec.Path == Path("characters", id(FixtureCharacterID), "assets"):
-		return marshalBody(schemaAssets(spec.Query["page"]))
+		return marshalBody(writtenAssets(spec.Query["page"]))
 	case spec.Path == Path("characters", id(FixtureCharacterID), "mail"):
-		return marshalBody(schemaMail())
+		return marshalBody(writtenMail())
 	case spec.Path == Path("characters", id(FixtureCharacterID), "orders"):
-		return marshalBody(schemaOrders())
+		return marshalBody(writtenOrders())
 	case spec.Path == Path("universe", "structures", id(FixtureStructureID)):
-		return marshalBody(schemaStructure())
+		return marshalBody(writtenStructure())
 	default:
-		return nil, errNoSchema(spec)
+		return nil, errNoWritten(spec)
 	}
 }
 
 // Hangars at Jita 4-4, at the station next door, at the Amarr hub and in a player structure in Jita.
-func schemaAssets(page string) []map[string]any {
+func writtenAssets(page string) []map[string]any {
 	item := func(itemID, typeID, locationID, qty int) map[string]any {
 		locationType := "station"
 		if locationID == FixtureStructureID {
@@ -110,21 +110,21 @@ func schemaAssets(page string) []map[string]any {
 	}
 	if page == "2" {
 		return []map[string]any{
-			item(schemaItemID3, TritaniumType, JitaStation, schemaStackSmall),
-			item(schemaItemID4, TritaniumType, JitaMoon5Station, schemaStackSmall),
-			item(schemaItemID5, TritaniumType, AmarrStation, schemaStackSmall),
-			item(schemaItemID6, TritaniumType, FixtureStructureID, schemaStackSmall),
+			item(writtenItemID3, TritaniumType, JitaStation, writtenStackSmall),
+			item(writtenItemID4, TritaniumType, JitaMoon5Station, writtenStackSmall),
+			item(writtenItemID5, TritaniumType, AmarrStation, writtenStackSmall),
+			item(writtenItemID6, TritaniumType, FixtureStructureID, writtenStackSmall),
 		}
 	}
 
 	return []map[string]any{
-		item(schemaItemID1, TritaniumType, JitaStation, schemaStackLarge),
-		item(schemaItemID2, schemaRifterType, JitaStation, 1),
+		item(writtenItemID1, TritaniumType, JitaStation, writtenStackLarge),
+		item(writtenItemID2, writtenRifterType, JitaStation, 1),
 	}
 }
 
 // One sell order of Tritanium, standing in a player structure.
-func schemaOrders() []map[string]any {
+func writtenOrders() []map[string]any {
 	return []map[string]any{
 		{
 			"order_id":       1,
@@ -132,26 +132,26 @@ func schemaOrders() []map[string]any {
 			"region_id":      ForgeRegion,
 			"location_id":    FixtureStructureID,
 			"is_buy_order":   false,
-			"price":          schemaOrderPrice,
-			"volume_total":   schemaStackLarge,
-			"volume_remain":  schemaStackSmall,
+			"price":          writtenOrderPrice,
+			"volume_total":   writtenStackLarge,
+			"volume_remain":  writtenStackSmall,
 			"issued":         "2026-08-18T00:00:00Z",
-			"duration":       schemaOrderDays,
+			"duration":       writtenOrderDays,
 			"range":          "region",
 			"is_corporation": false,
 		},
 	}
 }
 
-func schemaStructure() map[string]any {
+func writtenStructure() map[string]any {
 	return map[string]any{
 		fieldName:         FixtureStructureName,
-		"owner_id":        schemaStructureOwner,
+		"owner_id":        writtenStructureOwner,
 		"solar_system_id": JitaSystem,
 	}
 }
 
-func schemaMail() []map[string]any {
+func writtenMail() []map[string]any {
 	return []map[string]any{
 		{
 			"mail_id":   1,
@@ -170,20 +170,20 @@ func schemaMail() []map[string]any {
 func marshalBody(v any) (json.RawMessage, error) {
 	raw, err := json.Marshal(v)
 	if err != nil {
-		return nil, fmt.Errorf("esitest: schema: %w", err)
+		return nil, fmt.Errorf("esitest: written: %w", err)
 	}
 
 	return raw, nil
 }
 
-type schemaError struct {
+type writtenError struct {
 	method, path string
 }
 
-func errNoSchema(spec Spec) error {
-	return schemaError{method: spec.Method, path: spec.Path}
+func errNoWritten(spec Spec) error {
+	return writtenError{method: spec.Method, path: spec.Path}
 }
 
-func (e schemaError) Error() string {
-	return "esitest: no openapi fixture for " + e.method + " " + e.path
+func (e writtenError) Error() string {
+	return "esitest: no written fixture for " + e.method + " " + e.path
 }

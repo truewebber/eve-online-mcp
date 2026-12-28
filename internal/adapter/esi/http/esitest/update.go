@@ -5,22 +5,21 @@ import (
 	"fmt"
 )
 
-func Update(ctx context.Context) error {
-	dir := Testdata()
-	token := AccessToken()
-	have, err := ReadDir(dir)
+// Update brings the fixtures of specs up to date. A snapshot that is already there is kept.
+func (r *Recorder) Update(ctx context.Context, specs []Spec) error {
+	have, err := ReadDir(r.dir)
 	if err != nil {
 		return err
 	}
-	for _, spec := range Catalog() {
+	for _, spec := range specs {
 		if _, recorded := have[fixtureKey(spec)]; recorded && spec.Snapshot {
 			continue
 		}
-		f, err := resolveFixture(ctx, spec, token)
+		f, err := r.fixture(ctx, spec)
 		if err != nil {
 			return fmt.Errorf("%s %s: %w", spec.Method, spec.Path, err)
 		}
-		if err := Write(dir, f); err != nil {
+		if err := Write(r.dir, f); err != nil {
 			return err
 		}
 	}
@@ -28,23 +27,12 @@ func Update(ctx context.Context) error {
 	return nil
 }
 
-func resolveFixture(ctx context.Context, spec Spec, token string) (Fixture, error) {
-	if spec.Status == statusErrorLimited || (spec.Auth && token == "") {
-		return SchemaFixture(spec)
-	}
-	if spec.Status == statusForbidden {
-		got, err := Record(ctx, spec, "")
-		if err != nil || got.Status != statusForbidden {
-			return SchemaFixture(spec)
-		}
-
-		return got, nil
-	}
-	if spec.Auth {
-		return Record(ctx, spec, token)
+func (r *Recorder) fixture(ctx context.Context, spec Spec) (Fixture, error) {
+	if spec.Written {
+		return WrittenFixture(spec)
 	}
 
-	return Record(ctx, spec, "")
+	return r.record(ctx, spec)
 }
 
 func fixtureKey(spec Spec) string {

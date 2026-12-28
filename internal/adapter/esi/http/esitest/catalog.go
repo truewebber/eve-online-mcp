@@ -6,7 +6,7 @@ const (
 	CompatDate = "2026-08-18"
 
 	SourceRecorded = "recorded"
-	SourceOpenAPI  = "openapi"
+	SourceWritten  = "written"
 
 	PublicCharacterID  = 196379789
 	FixtureCharacterID = 2112000001
@@ -57,7 +57,6 @@ const (
 	fieldName  = "name"
 	fieldError = "error"
 
-	statusForbidden    = 403
 	statusErrorLimited = 420
 )
 
@@ -66,7 +65,10 @@ type Spec struct {
 	Path   string
 	Query  map[string]string
 	Body   any
-	Auth   bool
+	// Written is a fixture written by hand in this package and never asked of ESI:
+	// what only a signed-in character is told, and the errors ESI cannot be made to give.
+	Written bool
+	// Status is what ESI answers; 200 when left out.
 	Status int
 	// Snapshot marks a moment of live data that tests describe by its numbers.
 	// Update records it once and keeps it; delete the file to record it again.
@@ -81,12 +83,12 @@ func Catalog() []Spec {
 	specs := []Spec{
 		{Method: nhttp.MethodGet, Path: "/status"},
 		{Method: nhttp.MethodGet, Path: Path("characters", id(PublicCharacterID))},
-		{Method: nhttp.MethodGet, Path: wallet, Auth: true},
-		{Method: nhttp.MethodGet, Path: assets, Query: map[string]string{queryPage: "1"}, Auth: true},
-		{Method: nhttp.MethodGet, Path: assets, Query: map[string]string{queryPage: "2"}, Auth: true},
-		{Method: nhttp.MethodGet, Path: mail, Auth: true},
-		{Method: nhttp.MethodGet, Path: Path("characters", id(FixtureCharacterID), "orders"), Auth: true},
-		{Method: nhttp.MethodGet, Path: Path("universe", "structures", id(FixtureStructureID)), Auth: true},
+		{Method: nhttp.MethodGet, Path: wallet, Written: true},
+		{Method: nhttp.MethodGet, Path: assets, Query: map[string]string{queryPage: "1"}, Written: true},
+		{Method: nhttp.MethodGet, Path: assets, Query: map[string]string{queryPage: "2"}, Written: true},
+		{Method: nhttp.MethodGet, Path: mail, Written: true},
+		{Method: nhttp.MethodGet, Path: Path("characters", id(FixtureCharacterID), "orders"), Written: true},
+		{Method: nhttp.MethodGet, Path: Path("universe", "structures", id(FixtureStructureID)), Written: true},
 		{Method: nhttp.MethodPost, Path: "/universe/names", Body: []int{
 			TritaniumType, JitaSystem,
 			JitaStation, AmarrStation, DodixieStation, RensStation, HekStation, JitaMoon5Station, JitaParagonStation,
@@ -101,8 +103,8 @@ func Catalog() []Spec {
 		}},
 		{Method: nhttp.MethodGet, Path: "/markets/prices"},
 		{Method: nhttp.MethodPost, Path: Path("route", id(JitaSystem), id(AmarrSystem)), Body: map[string]any{"preference": "Shorter"}},
-		{Method: nhttp.MethodGet, Path: Path("characters", id(errorCharacterID), "wallet"), Status: statusForbidden},
-		{Method: nhttp.MethodGet, Path: Path("characters", id(errorCharacterID), "assets"), Status: statusErrorLimited},
+		{Method: nhttp.MethodGet, Path: Path("characters", id(errorCharacterID), "wallet"), Status: nhttp.StatusForbidden, Written: true},
+		{Method: nhttp.MethodGet, Path: Path("characters", id(errorCharacterID), "assets"), Status: statusErrorLimited, Written: true},
 		orderBook(ForgeRegion, TritaniumType),
 		orderBook(ForgeRegion, DrakeType),
 		orderBook(ForgeRegion, SpaceshipCommandType),
@@ -118,7 +120,7 @@ func Catalog() []Spec {
 		priceHistory(ForgeRegion, TritaniumType),
 		priceHistory(PLEXRegion, PLEXType),
 		gateRoute(UrlenSystem, JitaSystem),
-		gateRoute(TheraSystem, JitaSystem),
+		noGateRoute(TheraSystem, JitaSystem),
 	}
 	for _, bids := range BidSystems() {
 		for _, system := range bids.Systems {
@@ -154,6 +156,13 @@ func gateRoute(origin, destination int) Spec {
 		Body:     map[string]any{"preference": "Shorter"},
 		Snapshot: true,
 	}
+}
+
+func noGateRoute(origin, destination int) Spec {
+	spec := gateRoute(origin, destination)
+	spec.Status = nhttp.StatusNotFound
+
+	return spec
 }
 
 func orderBook(regionID, typeID int) Spec {

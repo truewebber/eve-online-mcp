@@ -934,9 +934,13 @@ the mail cap counts from (§5.4). It stores no message bodies.
   table in ESI.md is the checklist, and the diff is mechanical enough to
   script. The `/route/` change (GET `flag` → POST `preference`) is what
   this looks like when it happens. The mechanism is
-  `go test ./tests -run TestFixtures -update`
+  `CONTACT=you@example.com go test ./tests -run TestFixtures -update`
   on the new date, then a review of the `testdata` diff: that flag is
   the only path in the tree that talks to CCP, and it never runs in CI.
+  It records nothing without `CONTACT`, and a fixture is not written
+  when ESI answers with a status the catalog does not expect. What
+  ESI tells only a signed-in character is never recorded: those
+  fixtures are written by hand (`Written` in `esitest.Catalog`).
   Order books are the exception to re-recording: a test quotes the
   prices in them, so a recorded book (`Snapshot` in `esitest.Catalog`)
   is kept by `-update`. Delete its file to record that market again,
