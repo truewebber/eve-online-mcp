@@ -3,8 +3,6 @@ package httpsvc
 import (
 	"net/http"
 	"net/url"
-	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -78,14 +76,17 @@ func TestInstanceWithLoopbackSwitchedOnAcceptsLocalClients(t *testing.T) {
 func TestListedHostedCallbackRegistersAndStartsASignIn(t *testing.T) {
 	t.Parallel()
 	s := startSignIn(t, claudeCallback)
-	s.clients.EXPECT().Upsert(gomock.Any(), gomock.Any()).Return(nil)
-	wantRegistered(t, s.mux, claudeCallback)
-	s.sso.EXPECT().PrepareLogin(gomock.Any()).Return(&sso.PreparedLogin{URL: eveLogin, State: eveState, Verifier: eveVerifier}, nil)
-	s.logins.EXPECT().Put(gomock.Any(), gomock.Any()).Return(nil)
-	rec := s.get(t, "/oauth/authorize", authorizeQuery(claudeCallback))
+	client := s.registered(t, claudeCallback)
+	s.eveLoginStarts()
+	rec := s.get(t, authorizePath, authorizeQuery(client, claudeCallback))
 	if rec.Code != http.StatusFound || rec.Header().Get("Location") != eveLogin {
 		t.Fatalf("status %d, Location %q, body %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
+}
+
+func (s *signIn) eveLoginStarts() {
+	s.sso.EXPECT().PrepareLogin(gomock.Any()).Return(&sso.PreparedLogin{URL: eveLogin, State: eveState, Verifier: eveVerifier}, nil)
+	s.logins.EXPECT().Put(gomock.Any(), gomock.Any()).Return(nil)
 }
 
 func TestListedURIIsMatchedAsAWholeString(t *testing.T) {
@@ -191,43 +192,5 @@ func TestLLMsTxtOfAnInstanceWithoutTheLoopbackSwitchDoesNotPromiseIt(t *testing.
 	}
 	if !strings.Contains(doc, otherIsRefused) {
 		t.Fatalf("llms.txt does not say other redirects are refused:\n%.1500s", doc)
-	}
-}
-
-func copyReadyValue(t *testing.T, doc string) []string {
-	t.Helper()
-	for line := range strings.SplitSeq(doc, "\n") {
-		if value, ok := strings.CutPrefix(line, "EXTRA_REDIRECT_URIS="); ok {
-			return strings.Split(value, ",")
-		}
-	}
-	t.Fatal("the document offers no EXTRA_REDIRECT_URIS value")
-
-	return nil
-}
-
-func TestEveryCallbackTheDocumentListsRegistersOnAnInstanceGivenItsValue(t *testing.T) {
-	t.Parallel()
-	text, err := os.ReadFile("../../../docs/REDIRECT_URIS.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := string(text)
-	table := section(t, doc, "##", "Hosted and mobile clients")
-	found := regexp.MustCompile("`([a-z][a-z0-9+.-]*://[^`]+)`").FindAllStringSubmatch(table, -1)
-	listed := make([]string, 0, len(found))
-	for _, m := range found {
-		listed = append(listed, m[1])
-	}
-	for _, known := range []string{claudeCallback, cursorCallback, cursorAppCallback, chatGPTCallback} {
-		if !slices.Contains(listed, known) {
-			t.Fatalf("the table lacks %s: %v", known, listed)
-		}
-	}
-	served := instanceWithoutLoopback(t, copyReadyValue(t, doc)...)
-	mux, clients := served.mux, served.clients
-	clients.EXPECT().Upsert(gomock.Any(), gomock.Any()).Return(nil).Times(len(listed))
-	for _, callback := range listed {
-		wantRegistered(t, mux, callback)
 	}
 }

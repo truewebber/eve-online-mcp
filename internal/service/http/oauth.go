@@ -36,6 +36,9 @@ const (
 	codeInvalidMetadata = "invalid_client_metadata"
 	codeInvalidRedirect = "invalid_redirect_uri"
 
+	answerNotRegistered = "This client is not registered with this server, or it sent a redirect address it did not register. " +
+		"Remove the server in your client and add it again."
+
 	fieldRedirectURIs = "redirect_uris"
 	fieldClientName   = "client_name"
 
@@ -108,10 +111,10 @@ func (h *API) GetOAuthAuthorize(w http.ResponseWriter, r *http.Request, _ GetOAu
 		return
 	}
 	login, err := h.oauth.Authorize(r.Context(), in)
-	if errors.Is(err, oauth.ErrRedirectNotAllowed) {
-		h.logger.Info("oauth: authorize refused", logKeyReason, "the redirect_uri is not on the allow-list",
+	if refusal, refused := authorizeRefusalOf(err); refused {
+		h.logger.Info("oauth: authorize refused", logKeyReason, refusal.reason,
 			logKeyRequest, logSafe(queryParams(q), 0), logKeyCaller, h.caller(r))
-		http.Error(w, "unknown client or redirect_uri", http.StatusBadRequest)
+		http.Error(w, refusal.answer, http.StatusBadRequest)
 
 		return
 	}
@@ -121,6 +124,24 @@ func (h *API) GetOAuthAuthorize(w http.ResponseWriter, r *http.Request, _ GetOAu
 		return
 	}
 	http.Redirect(w, r, login, http.StatusFound)
+}
+
+type authorizeRefusal struct {
+	reason string
+	answer string
+}
+
+func authorizeRefusalOf(err error) (authorizeRefusal, bool) {
+	switch {
+	case errors.Is(err, oauth.ErrRedirectNotAllowed):
+		return authorizeRefusal{reason: "the redirect_uri is not on the allow-list", answer: "unknown client or redirect_uri"}, true
+	case errors.Is(err, oauth.ErrClientNotRegistered):
+		return authorizeRefusal{reason: "the client_id is not registered", answer: answerNotRegistered}, true
+	case errors.Is(err, oauth.ErrRedirectNotRegistered):
+		return authorizeRefusal{reason: "the redirect_uri is not registered for this client", answer: answerNotRegistered}, true
+	default:
+		return authorizeRefusal{}, false
+	}
 }
 
 func (h *API) connectPage(w http.ResponseWriter) {
@@ -199,15 +220,27 @@ func (h *API) PostOAuthToken(w http.ResponseWriter, r *http.Request) {
 			Code:        r.Form.Get(paramCode),
 			Verifier:    r.Form.Get(paramCodeVerifier),
 			RedirectURI: r.Form.Get(paramRedirectURI),
+			ClientID:    namedClient(r),
 			IP:          clientIP(r, h.trustConnectingIP),
 		})
 		h.writeTokens(w, tokens, err)
 	case grantRefresh:
-		tokens, err := h.oauth.Refresh(r.Context(), r.Form.Get(grantRefresh))
+		tokens, err := h.oauth.Refresh(r.Context(), oauth.TokenRefresh{
+			RefreshToken: r.Form.Get(grantRefresh), ClientID: namedClient(r),
+		})
 		h.writeTokens(w, tokens, err)
 	default:
 		writeOAuthError(w, codeUnsupported, http.StatusBadRequest)
 	}
+}
+
+func namedClient(r *http.Request) string {
+	if id := r.Form.Get(paramClientID); id != "" {
+		return id
+	}
+	id, _, _ := r.BasicAuth()
+
+	return id
 }
 
 func (h *API) writeTokens(w http.ResponseWriter, tokens oauth.Tokens, err error) {

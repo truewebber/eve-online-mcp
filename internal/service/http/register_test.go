@@ -272,7 +272,7 @@ func TestAuthorizeWithACallbackOffTheListIsLogged(t *testing.T) {
 		paramClientID: {"abc123"}, paramRedirectURI: {chatGPTCallback},
 		"code_challenge": {testChallenge}, "response_type": {paramCode},
 	}
-	target := url.URL{Path: "/oauth/authorize", RawQuery: q.Encode()}
+	target := url.URL{Path: authorizePath, RawQuery: q.Encode()}
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, target.String(), nil)
 	req.Header.Set("User-Agent", agentUserAgent)
 	rec := httptest.NewRecorder()

@@ -50,7 +50,8 @@ paths:
       summary: Human status page
       description: |
         How to connect, with install links that open Claude, Cursor,
-        VS Code and LM Studio with this instance's endpoint filled in.
+        VS Code and LM Studio with this instance's endpoint filled in,
+        and the OAuth redirect URIs this instance accepts.
         No character data, no counts — it is world-readable. The EVE
         SSO callback URL is operator configuration, not shown here.
       tags: [pages]
@@ -375,10 +376,13 @@ paths:
       operationId: getOAuthAuthorize
       summary: MCP authorize — redirects straight to EVE SSO
       description: |
-        Validates the MCP client and redirect URI, then sends the browser
-        to EVE SSO with the instance application. Without OAuth
-        parameters it renders a human HTML hint. An unknown client is
-        plain text, not the callback catalog.
+        Starts a sign-in for a registered client, to a redirect URI the
+        instance accepts and that client registered, and sends the
+        browser to EVE SSO with the instance application. A loopback
+        redirect URI matches its registration whatever the port. Without
+        OAuth parameters it renders a human HTML hint. A client that is
+        not registered, or a redirect URI that is not its own, is plain
+        text, not the callback catalog, and redirects nowhere.
       tags: [oauth]
       parameters:
         - name: client_id
@@ -407,7 +411,7 @@ paths:
               schema:
                 type: string
         "400":
-          description: Unknown client or redirect_uri (plain text)
+          description: The client is not registered, or the redirect_uri is not accepted or not its own (plain text)
           content:
             text/plain:
               schema:
@@ -437,7 +441,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/TokenResponse"
         "400":
-          description: Invalid grant
+          description: Invalid grant, also when the request names another client than the one the code or the session belongs to
           content:
             application/json:
               schema:

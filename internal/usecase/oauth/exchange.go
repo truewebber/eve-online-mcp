@@ -12,7 +12,13 @@ type CodeExchange struct {
 	Code        string
 	Verifier    string
 	RedirectURI string
+	ClientID    string
 	IP          string
+}
+
+type TokenRefresh struct {
+	RefreshToken string
+	ClientID     string
 }
 
 func (s *Server) Exchange(ctx context.Context, in CodeExchange) (Tokens, error) {
@@ -24,6 +30,9 @@ func (s *Server) Exchange(ctx context.Context, in CodeExchange) (Tokens, error) 
 		return Tokens{}, wrap("Exchange", err)
 	}
 	if in.RedirectURI != "" && in.RedirectURI != ac.RedirectURI {
+		return Tokens{}, ErrInvalidGrant
+	}
+	if in.ClientID != "" && in.ClientID != ac.MCPClientID {
 		return Tokens{}, ErrInvalidGrant
 	}
 	if !pkceOK(ac.CodeChallenge, in.Verifier) {
@@ -48,13 +57,16 @@ func (s *Server) Exchange(ctx context.Context, in CodeExchange) (Tokens, error) 
 	return s.issueTokens(int(opened.CharacterID), opened.SessionID, opened.ValidTil)
 }
 
-func (s *Server) Refresh(ctx context.Context, refreshToken string) (Tokens, error) {
-	who, err := s.parseRefresh(refreshToken)
+func (s *Server) Refresh(ctx context.Context, in TokenRefresh) (Tokens, error) {
+	who, err := s.parseRefresh(in.RefreshToken)
 	if err != nil {
 		return Tokens{}, ErrInvalidGrant
 	}
 	row, err := s.sessions.LiveByID(ctx, who.sessionID)
 	if err != nil || row.CharacterID != int64(who.characterID) {
+		return Tokens{}, ErrInvalidGrant
+	}
+	if in.ClientID != "" && in.ClientID != row.MCPClientID {
 		return Tokens{}, ErrInvalidGrant
 	}
 

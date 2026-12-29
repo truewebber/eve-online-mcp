@@ -64,8 +64,9 @@ func TestAuthorizePersistsMCPLoginState(t *testing.T) {
 	t.Parallel()
 	db := openDB(t)
 	s := testServer(t, db)
+	client := registered(t, s)
 	to, err := s.Authorize(t.Context(), AuthorizeRequest{
-		ClientID: "mcp-client", RedirectURI: redirect, State: mcpState, CodeChallenge: pkceChallenge,
+		ClientID: client, RedirectURI: redirect, State: mcpState, CodeChallenge: pkceChallenge,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +83,7 @@ func TestAuthorizePersistsMCPLoginState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.MCPClientID != "mcp-client" ||
+	if st.MCPClientID != client ||
 		st.RedirectURI != redirect || st.MCPState != mcpState ||
 		st.CodeChallenge != pkceChallenge || st.PKCEVerifier == "" {
 		t.Fatalf("login state %+v", st)
@@ -106,7 +107,7 @@ func TestARefusedCallbackAnswersWhoseItWasOnce(t *testing.T) {
 	}
 	db := openDB(t)
 	s := testServer(t, db)
-	to, err := s.Authorize(t.Context(), AuthorizeRequest{ClientID: "c", RedirectURI: redirect, State: mcpState})
+	to, err := s.Authorize(t.Context(), AuthorizeRequest{ClientID: registered(t, s), RedirectURI: redirect, State: mcpState})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,6 +122,16 @@ func TestARefusedCallbackAnswersWhoseItWasOnce(t *testing.T) {
 	if _, err := s.RefuseCallback(t.Context(), loc.Query().Get("state")); !errors.Is(err, ErrUnknownLogin) {
 		t.Fatalf("second look: %v", err)
 	}
+}
+
+func registered(t *testing.T, s *Server) string {
+	t.Helper()
+	client, err := s.Register(t.Context(), "Cursor", []string{redirect})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return client.ID
 }
 
 type exchangeCase struct {
@@ -178,11 +189,11 @@ type exchanged struct {
 func checkRefresh(ctx context.Context, t *testing.T, in exchanged) {
 	t.Helper()
 	s, tokens, access := in.server, in.tokens, in.access
-	again, err := s.Refresh(ctx, tokens.Refresh)
+	again, err := s.Refresh(ctx, TokenRefresh{RefreshToken: tokens.Refresh})
 	if err != nil || again.Access == "" || again.Refresh == "" {
 		t.Fatalf("refresh %+v err %v", again, err)
 	}
-	if _, err := s.Refresh(ctx, tokens.Access); !errors.Is(err, ErrInvalidGrant) {
+	if _, err := s.Refresh(ctx, TokenRefresh{RefreshToken: tokens.Access}); !errors.Is(err, ErrInvalidGrant) {
 		t.Fatalf("an access token refreshed: %v", err)
 	}
 	if _, err := s.VerifyAccess(ctx, tokens.Refresh); !errors.Is(err, ErrInvalidToken) {
@@ -192,7 +203,7 @@ func checkRefresh(ctx context.Context, t *testing.T, in exchanged) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Refresh(ctx, foreign); !errors.Is(err, ErrInvalidGrant) {
+	if _, err := s.Refresh(ctx, TokenRefresh{RefreshToken: foreign}); !errors.Is(err, ErrInvalidGrant) {
 		t.Fatalf("a refresh token of another character refreshed this session: %v", err)
 	}
 }

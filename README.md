@@ -155,7 +155,7 @@ CCP's error limit is shared by everyone behind the instance IP. One looping assi
 
 Any assistant that speaks remote MCP with OAuth can connect. The only extra gate is the **OAuth redirect allowlist**: an authorization code can go only to a callback the host listed, or, when the host allows it, to the player's own machine.
 
-What an instance accepts is in its `/llms.txt`; for the public one that is [eve-mcp.twb.one/llms.txt](https://eve-mcp.twb.one/llms.txt). [docs/REDIRECT_URIS.md](docs/REDIRECT_URIS.md) has the callbacks of known clients and where each comes from.
+Every instance lists the redirect URIs it accepts right now on its home page; for the public one that is [eve-mcp.twb.one](https://eve-mcp.twb.one).
 
 **Works on the public instance**
 
@@ -242,7 +242,7 @@ Configuration is env only. The server reads `./.env` when that file is there, an
 | `MCP_REGISTRY_AUTH` | no | the domain proof for publishing the instance in the MCP Registry |
 | `MCPTRY_VERIFY` | no | the line [mcptry.com](https://mcptry.com) gives to verify who maintains the instance listed there |
 
-The server names no vendor: the redirect allowlist is those two variables and nothing else. On your own instance every hosted client is refused until its callback is in `EXTRA_REDIRECT_URIS`, claude.ai and Cursor included; [docs/REDIRECT_URIS.md](docs/REDIRECT_URIS.md) has the values. The server logs every refused registration with the callback the client asked for, and publishes the list it accepts in its `/llms.txt`.
+The server names no vendor: the redirect allowlist is those two variables and nothing else. On your own instance every hosted client is refused until its callback is in `EXTRA_REDIRECT_URIS`, claude.ai and Cursor included. The ones the public instance accepts are on [its home page](https://eve-mcp.twb.one). Listing a callback trusts whoever controls that address with authorization codes for your players, so list the clients you want to serve. The server logs every refused registration with the callback the client asked for, and shows the list it accepts on its home page and in `/llms.txt`.
 
 ### 3. Run
 

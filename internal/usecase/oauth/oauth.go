@@ -40,30 +40,32 @@ const (
 )
 
 var (
-	ErrUnknownLogin        = errors.New("oauth: unknown login")
-	ErrHMACTooShort        = errors.New("oauth: HMAC key is too short")
-	ErrClientMismatch      = errors.New("oauth: client or pkce mismatch")
-	ErrLoginRefused        = errors.New("oauth: login refused")
-	ErrUnavailable         = errors.New("oauth: unavailable")
-	ErrRedirectNotAllowed  = errors.New("oauth: redirect_uri is not on the allow-list")
-	ErrInvalidGrant        = errors.New("oauth: invalid grant")
-	ErrInvalidToken        = errors.New("oauth: invalid access token")
-	errShortGrant          = errors.New("oauth: short grant")
-	errBadAlg              = errors.New("oauth: signing method")
-	errBadClaims           = errors.New("oauth: claims")
-	errNotRefresh          = errors.New("oauth: not a refresh token")
-	errNoSub               = errors.New("oauth: no sub")
-	errBadCharacter        = errors.New("oauth: character id")
-	errNoSID               = errors.New("oauth: sid")
-	errHostRequired        = errors.New("oauth: public URL, MCP path and callback URL are required")
-	errRuntimeRequired     = errors.New("oauth: session runtime is required")
-	errClientsRequired     = errors.New("oauth: oauth client repository is required")
-	errLoginsRequired      = errors.New("oauth: login-state repository is required")
-	errCodesRequired       = errors.New("oauth: auth-code repository is required")
-	errSessionsRequired    = errors.New("oauth: session repository is required")
-	errSSORequired         = errors.New("oauth: SSO client is required")
-	errLoggerRequired      = errors.New("oauth: logger is required")
-	errRedirectNotAbsolute = errors.New("oauth: redirect_uri is not an absolute URL")
+	ErrUnknownLogin          = errors.New("oauth: unknown login")
+	ErrHMACTooShort          = errors.New("oauth: HMAC key is too short")
+	ErrClientMismatch        = errors.New("oauth: client or pkce mismatch")
+	ErrLoginRefused          = errors.New("oauth: login refused")
+	ErrUnavailable           = errors.New("oauth: unavailable")
+	ErrRedirectNotAllowed    = errors.New("oauth: redirect_uri is not on the allow-list")
+	ErrClientNotRegistered   = errors.New("oauth: client_id is not registered")
+	ErrRedirectNotRegistered = errors.New("oauth: redirect_uri is not registered for this client")
+	ErrInvalidGrant          = errors.New("oauth: invalid grant")
+	ErrInvalidToken          = errors.New("oauth: invalid access token")
+	errShortGrant            = errors.New("oauth: short grant")
+	errBadAlg                = errors.New("oauth: signing method")
+	errBadClaims             = errors.New("oauth: claims")
+	errNotRefresh            = errors.New("oauth: not a refresh token")
+	errNoSub                 = errors.New("oauth: no sub")
+	errBadCharacter          = errors.New("oauth: character id")
+	errNoSID                 = errors.New("oauth: sid")
+	errHostRequired          = errors.New("oauth: public URL, MCP path and callback URL are required")
+	errRuntimeRequired       = errors.New("oauth: session runtime is required")
+	errClientsRequired       = errors.New("oauth: oauth client repository is required")
+	errLoginsRequired        = errors.New("oauth: login-state repository is required")
+	errCodesRequired         = errors.New("oauth: auth-code repository is required")
+	errSessionsRequired      = errors.New("oauth: session repository is required")
+	errSSORequired           = errors.New("oauth: SSO client is required")
+	errLoggerRequired        = errors.New("oauth: logger is required")
+	errRedirectNotAbsolute   = errors.New("oauth: redirect_uri is not an absolute URL")
 )
 
 type ShortGrantError struct {
@@ -210,17 +212,33 @@ func (s *Server) redirectAllowed(raw string) bool {
 }
 
 func loopbackRedirect(raw string) bool {
+	_, loopback := loopbackCallback(raw)
+
+	return loopback
+}
+
+func loopbackCallback(raw string) (*url.URL, bool) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != schemeHTTP || u.Path == "" {
-		return false
+		return nil, false
 	}
 	host := strings.ToLower(u.Hostname())
-	if host == "localhost" {
-		return true
+	if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+		return nil, false
 	}
-	ip := net.ParseIP(host)
 
-	return ip != nil && ip.IsLoopback()
+	return u, true
+}
+
+// RFC 8252 section 7.3: a native client listens on whatever port the system gives it.
+func sameRedirect(registered, sent string) bool {
+	want, wantLoopback := loopbackCallback(registered)
+	got, gotLoopback := loopbackCallback(sent)
+	if !wantLoopback || !gotLoopback {
+		return registered == sent
+	}
+
+	return strings.EqualFold(want.Hostname(), got.Hostname()) && want.EscapedPath() == got.EscapedPath() && want.RawQuery == got.RawQuery
 }
 
 func pkceOK(challenge, verifier string) bool {
