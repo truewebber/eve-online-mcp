@@ -50,7 +50,8 @@ paths:
       summary: Human status page
       description: |
         How to connect, with install links that open Claude, Cursor,
-        VS Code and LM Studio with this instance's endpoint filled in.
+        VS Code and LM Studio with this instance's endpoint filled in,
+        and the OAuth redirect URIs this instance accepts.
         No character data, no counts — it is world-readable. The EVE
         SSO callback URL is operator configuration, not shown here.
       tags: [pages]

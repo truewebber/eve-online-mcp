@@ -313,7 +313,6 @@ and, with `ALLOW_LOOPBACK_REDIRECTS=true`, any `http` URI whose host is
 code names no vendor and accepts no pattern. A client whose callback is
 not on that list cannot connect at all, and only the host can widen it —
 that is the one piece of per-client setup the product keeps (PRD §5).
-The callbacks of known clients are in [REDIRECT_URIS.md](REDIRECT_URIS.md).
 
 ### 3.2 EVE SSO (CCP is the authorization server)
 
@@ -864,7 +863,7 @@ cannot steal the route.
 
 | Route | Purpose |
 |---|---|
-| `GET /` | Human status page: version, whether ESI is reachable, how to connect. Lists install links that open Claude, Cursor, VS Code and LM Studio with this instance's endpoint filled in, all `https`, and the steps for ChatGPT, which has no such link. No images or scripts from other hosts. No character data, no counts — it is world-readable |
+| `GET /` | Human status page: version, whether ESI is reachable, how to connect. Lists install links that open Claude, Cursor, VS Code and LM Studio with this instance's endpoint filled in, all `https`, and the steps for ChatGPT, which has no such link. Lists the redirect URIs this instance accepts (§3.1): the loopback rule when it is on and every `EXTRA_REDIRECT_URIS` entry. No images or scripts from other hosts. No character data, no counts — it is world-readable |
 | `GET /robots.txt` | Crawler rules: everything open except `/auth/`, `/oauth/` and the MCP path; names `/sitemap.xml` |
 | `GET /sitemap.xml` | The indexable pages: `/` and `/llms.txt`, absolute URLs from `PUBLIC_URL` |
 | `GET /llms.txt` | [llms.txt](https://llmstxt.org) summary for language models: this instance's MCP endpoint, whether loopback callbacks are allowed and the redirect URIs it lists (`EXTRA_REDIRECT_URIS` verbatim), how to connect, what it can and cannot do, links to the docs |

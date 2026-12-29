@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/hex"
 	"errors"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -283,23 +282,5 @@ func TestRedirectAllowListOfTheEnvironmentReachesTheOAuthServer(t *testing.T) {
 	want := []string{"https://claude.ai/api/mcp/auth_callback", "cursor://anysphere.cursor-mcp/oauth/callback"}
 	if !opts.LoopbackRedirects || !slices.Equal(opts.ExtraRedirects, want) {
 		t.Fatalf("the OAuth server gets loopback %v and %v", opts.LoopbackRedirects, opts.ExtraRedirects)
-	}
-}
-
-func TestValueTheRedirectDocumentOffersPassesTheBootCheck(t *testing.T) {
-	t.Parallel()
-	doc, err := os.ReadFile("../../docs/REDIRECT_URIS.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	c := validConfig()
-	for line := range strings.SplitSeq(string(doc), "\n") {
-		if value, ok := strings.CutPrefix(line, "EXTRA_REDIRECT_URIS="); ok {
-			c.RedirectsRaw = value
-		}
-	}
-	ready(t, &c)
-	if len(c.ExtraRedirects) < 2 || len(c.ExtraRedirects) != strings.Count(c.RedirectsRaw, ",")+1 {
-		t.Fatalf("the document's value gives %d redirects: %q", len(c.ExtraRedirects), c.RedirectsRaw)
 	}
 }

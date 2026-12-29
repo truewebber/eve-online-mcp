@@ -64,10 +64,12 @@ func httpsLink(host, path string, query url.Values) string {
 }
 
 type indexData struct {
-	Endpoint string
-	Install  []installLink
-	ChatGPT  string
-	Repo     string
+	Endpoint          string
+	Install           []installLink
+	ChatGPT           string
+	ExtraRedirects    []string
+	LoopbackRedirects bool
+	Repo              string
 }
 
 func (h *API) indexBody() string {
@@ -76,7 +78,10 @@ func (h *API) indexBody() string {
 	if err != nil {
 		h.logger.Error("http: install links", "err", err)
 	}
-	body, err := renderIndex(indexData{Endpoint: endpoint, Install: links, ChatGPT: chatGPTPluginsURL, Repo: repoURL()})
+	body, err := renderIndex(indexData{
+		Endpoint: endpoint, Install: links, ChatGPT: chatGPTPluginsURL, Repo: repoURL(),
+		ExtraRedirects: h.oauth.ExtraRedirects(), LoopbackRedirects: h.oauth.LoopbackRedirects(),
+	})
 	if err != nil {
 		h.logger.Error("http: index body", "err", err)
 	}
@@ -101,6 +106,7 @@ const indexHTML = `
 			<h1>EVE MCP</h1>
 			<p>Add this URL to your MCP client. It will show <b>Authentication required</b> and send you to the EVE login.</p>
 			<p>MCP endpoint: <code>{{.Endpoint}}</code></p>
+			<p class=dim><a href="{{.Repo}}">GitHub</a> · Writes: confirm (mail cap 5/hour)</p>
 			<h2>Install</h2>
 			<ul>
 			{{- range .Install}}
@@ -108,5 +114,20 @@ const indexHTML = `
 			{{- end}}
 				<li>ChatGPT has no install link: open <a href="{{.ChatGPT}}">chatgpt.com/plugins</a>, press the plus button, choose <b>Add custom MCP server</b> and paste the endpoint.</li>
 			</ul>
-			<p class=dim><a href="{{.Repo}}">{{.Repo}}</a></p>
-			<p class=dim>Writes: confirm (mail cap 5/hour)</p>`
+			<section id=redirects>
+			<h2>Accepted redirect URIs</h2>
+			{{- if or .LoopbackRedirects .ExtraRedirects}}
+			<p>A client can sign in when its OAuth redirect URI is one of these:</p>
+			<ul>
+			{{- if .LoopbackRedirects}}
+				<li>any <code>http://localhost</code> or loopback address, any port: desktop and CLI clients</li>
+			{{- end}}
+			{{- range .ExtraRedirects}}
+				<li><code>{{.}}</code></li>
+			{{- end}}
+			</ul>
+			<p>A client with any other redirect URI is refused until the host of this instance adds it.</p>
+			{{- else}}
+			<p>This instance accepts no redirect URI: its host has listed none.</p>
+			{{- end}}
+			</section>`

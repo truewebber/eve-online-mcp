@@ -26,11 +26,14 @@ const pageTmpl = `<!doctype html><html lang=en><meta charset=utf-8>
 %s
 <style>
   :root { color-scheme: light dark; }
-  body { font: 15px/1.6 system-ui, sans-serif; max-width: 44rem; margin: 4rem auto; padding: 0 1.5rem; }
-  h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+  body { font: 15px/1.6 system-ui, sans-serif; max-width: 44rem; margin: 4rem auto 2rem; padding: 0 1.5rem;
+         min-height: calc(100vh - 6rem); min-height: calc(100dvh - 6rem); display: flex; flex-direction: column; }
+  main { flex: 1; }
+  h1 { font-size: 1.5rem; margin-top: 0; margin-bottom: .25rem; }
   h2 { font-size: 1rem; text-transform: uppercase; letter-spacing: .06em; opacity: .6; margin-top: 2rem; }
   ul { padding-left: 1.1rem; }
-  code { background: rgba(127,127,127,.18); padding: .1em .35em; border-radius: 3px; }
+  li { margin: .3rem 0; }
+  code { background: rgba(127,127,127,.18); padding: .1em .35em; border-radius: 3px; overflow-wrap: anywhere; }
   .dim { opacity: .65; }
   a:not(.btn) { color: inherit; }
   .warn { color: #c0392b; }
@@ -40,7 +43,9 @@ const pageTmpl = `<!doctype html><html lang=en><meta charset=utf-8>
   input { display: block; width: 100%%; margin-top: .25rem; padding: .45rem .55rem; font: inherit; box-sizing: border-box; }
   footer { margin-top: 3rem; font-size: .8rem; opacity: .55; }
 </style>
+<main>
 %s
+</main>
 <footer>%s</footer>
 `
 
