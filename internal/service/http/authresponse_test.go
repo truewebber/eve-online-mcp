@@ -1,6 +1,7 @@
 package httpsvc
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
 	"github.com/truewebber/eve-online-mcp/internal/domain/character"
 	"github.com/truewebber/eve-online-mcp/internal/domain/loginstate"
+	"github.com/truewebber/eve-online-mcp/internal/domain/oauthclient"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/mocks"
 )
@@ -27,6 +29,7 @@ const (
 	testChallenge    = "challenge"
 	cursorName       = "Cursor"
 	exchangeEndpoint = "/oauth/token"
+	authorizePath    = "/oauth/authorize"
 	eveCode          = "eve-code-1"
 	eveVerifier      = "eve-verifier-1"
 	mailScope        = "esi-mail.send_mail.v1"
@@ -276,9 +279,26 @@ func TestClientThatSentNoStateGetsNone(t *testing.T) {
 	wantQuery(t, sentToClient(t, rec), map[string]string{qError: accessDenied, qIss: issuer})
 }
 
-func authorizeQuery(redirect string) url.Values {
+func (s *signIn) registered(t *testing.T, callbacks ...string) string {
+	t.Helper()
+	var stored oauthclient.Client
+	s.clients.EXPECT().Upsert(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, c oauthclient.Client) error {
+		stored = c
+
+		return nil
+	})
+	got := register(t, s.mux, callbacks...)
+	if got.Status != http.StatusCreated || got.ClientID == "" || !slices.Equal(got.RedirectURIs, callbacks) {
+		t.Fatalf("registration of %v: answer %d %q, client %q, registered %v", callbacks, got.Status, got.Error, got.ClientID, got.RedirectURIs)
+	}
+	s.clients.EXPECT().Get(gomock.Any(), got.ClientID).Return(&stored, nil).AnyTimes()
+
+	return got.ClientID
+}
+
+func authorizeQuery(clientID, redirect string) url.Values {
 	return url.Values{
-		"response_type": {qCode}, "client_id": {testClientID}, "redirect_uri": {redirect},
+		"response_type": {qCode}, "client_id": {clientID}, "redirect_uri": {redirect},
 		qState: {clientState}, "code_challenge": {testChallenge}, "code_challenge_method": {"S256"},
 	}
 }
@@ -286,11 +306,12 @@ func authorizeQuery(redirect string) url.Values {
 func TestServerThatCannotStartTheEVELoginTellsTheClient(t *testing.T) {
 	t.Parallel()
 	s := startSignIn(t)
+	client := s.registered(t, clientCallback)
 	s.sso.EXPECT().PrepareLogin(gomock.Any()).Return(&sso.PreparedLogin{
 		URL: "https://login.eveonline.com/v2/oauth/authorize", State: eveState, Verifier: eveVerifier,
 	}, nil)
 	s.logins.EXPECT().Put(gomock.Any(), gomock.Any()).Return(errDialRefused)
-	rec := s.get(t, "/oauth/authorize", authorizeQuery(clientCallback))
+	rec := s.get(t, authorizePath, authorizeQuery(client, clientCallback))
 	wantQuery(t, sentToClient(t, rec), map[string]string{qError: serverError, qState: clientState, qIss: issuer})
 	if strings.Contains(rec.Body.String(), "connection refused") {
 		t.Fatalf("inner error in the response: %s", rec.Body.String())
@@ -300,7 +321,7 @@ func TestServerThatCannotStartTheEVELoginTellsTheClient(t *testing.T) {
 func TestRedirectURIOffTheAllowListIsNeverRedirectedTo(t *testing.T) {
 	t.Parallel()
 	s := startSignIn(t)
-	rec := s.get(t, "/oauth/authorize", authorizeQuery("https://evil.example/callback"))
+	rec := s.get(t, authorizePath, authorizeQuery(testClientID, "https://evil.example/callback"))
 	if rec.Code != http.StatusBadRequest || rec.Header().Get("Location") != "" {
 		t.Fatalf("status %d, Location %q", rec.Code, rec.Header().Get("Location"))
 	}

@@ -73,9 +73,14 @@ func openMocked(t *testing.T, extra ...string) mockedServer {
 	return m
 }
 
+func (m mockedServer) clientIsRegistered() {
+	m.clients.EXPECT().Get(gomock.Any(), "c").Return(&oauthclient.Client{ID: "c", RedirectURIs: []string{redirect}}, nil)
+}
+
 func TestAuthorizeThatCannotPrepareTheLoginSaysWhereToReturnTheClient(t *testing.T) {
 	t.Parallel()
 	m := openMocked(t)
+	m.clientIsRegistered()
 	m.sso.EXPECT().PrepareLogin(gomock.Any()).Return(nil, errPrepareSSO)
 	_, err := m.server.Authorize(t.Context(), AuthorizeRequest{
 		ClientID: "c", RedirectURI: redirect, State: "st", CodeChallenge: "x",
@@ -89,6 +94,7 @@ func TestAuthorizeThatCannotPrepareTheLoginSaysWhereToReturnTheClient(t *testing
 func TestAuthorizeThatCannotStoreTheLoginSaysWhereToReturnTheClient(t *testing.T) {
 	t.Parallel()
 	m := openMocked(t)
+	m.clientIsRegistered()
 	m.sso.EXPECT().PrepareLogin(gomock.Any()).Return(&sso.PreparedLogin{URL: "https://login.example", State: "eve"}, nil)
 	m.logins.EXPECT().Put(gomock.Any(), gomock.Any()).Return(errStoreDown)
 	_, err := m.server.Authorize(t.Context(), AuthorizeRequest{ClientID: "c", RedirectURI: redirect, State: "st"})

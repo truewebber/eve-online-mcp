@@ -78,14 +78,17 @@ func TestInstanceWithLoopbackSwitchedOnAcceptsLocalClients(t *testing.T) {
 func TestListedHostedCallbackRegistersAndStartsASignIn(t *testing.T) {
 	t.Parallel()
 	s := startSignIn(t, claudeCallback)
-	s.clients.EXPECT().Upsert(gomock.Any(), gomock.Any()).Return(nil)
-	wantRegistered(t, s.mux, claudeCallback)
-	s.sso.EXPECT().PrepareLogin(gomock.Any()).Return(&sso.PreparedLogin{URL: eveLogin, State: eveState, Verifier: eveVerifier}, nil)
-	s.logins.EXPECT().Put(gomock.Any(), gomock.Any()).Return(nil)
-	rec := s.get(t, "/oauth/authorize", authorizeQuery(claudeCallback))
+	client := s.registered(t, claudeCallback)
+	s.eveLoginStarts()
+	rec := s.get(t, authorizePath, authorizeQuery(client, claudeCallback))
 	if rec.Code != http.StatusFound || rec.Header().Get("Location") != eveLogin {
 		t.Fatalf("status %d, Location %q, body %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
+}
+
+func (s *signIn) eveLoginStarts() {
+	s.sso.EXPECT().PrepareLogin(gomock.Any()).Return(&sso.PreparedLogin{URL: eveLogin, State: eveState, Verifier: eveVerifier}, nil)
+	s.logins.EXPECT().Put(gomock.Any(), gomock.Any()).Return(nil)
 }
 
 func TestListedURIIsMatchedAsAWholeString(t *testing.T) {

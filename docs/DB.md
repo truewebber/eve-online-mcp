@@ -172,7 +172,7 @@ artifact handed to the client — a generated UUIDv7 string.
 |---|---|---|---|
 | `client_id` | TEXT | PK | issued at registration (UUIDv7) |
 | `client_name` | TEXT | NOT NULL default '' | as registered |
-| `redirect_uris` | TEXT[] | NOT NULL | allowlisted subset |
+| `redirect_uris` | TEXT[] | NOT NULL | allowlisted subset; a sign-in goes only to one of them (SPEC §3.1) |
 | `created_at` | TIMESTAMPTZ | NOT NULL default now() | — |
 | `deleted_at` | TIMESTAMPTZ | NULL | soft delete |
 
@@ -209,7 +209,7 @@ Deleted on redemption; TTL 2 min.
 | `character_id` | BIGINT | NOT NULL, FK → characters | who signed in |
 | `refresh_token` | TEXT | NOT NULL | EVE grant, moves into the session at exchange |
 | `scopes` | TEXT[] | NOT NULL | — |
-| `mcp_client_id` | TEXT | NOT NULL | must match at exchange |
+| `mcp_client_id` | TEXT | NOT NULL | must match at exchange when the request names a client |
 | `redirect_uri` | TEXT | NOT NULL | must match at exchange |
 | `code_challenge` | TEXT | NOT NULL | PKCE S256 |
 | `created_at` | TIMESTAMPTZ | NOT NULL default now() | — |
@@ -328,6 +328,12 @@ then ends the abandoned grant too.
 its sweep has to actually remove rows. A soft delete alone would leave
 the count monotonic and turn AUTH.md's standing requirement 4 ("it
 cannot accumulate") into a wish.
+
+A registration that is swept is one no session refers to: it never
+produced one, or its sessions were all purged, 90 days after they were
+revoked. A client that kept such a `client_id` is refused at
+`/oauth/authorize` until it registers again (SPEC §3.1). A session
+outlives its registration: the token endpoint does not read this table.
 
 `characters` is never swept: it is the identity, it holds no secret, and
 a returning player must keep the same `sub`.

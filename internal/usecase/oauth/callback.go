@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/truewebber/eve-online-mcp/internal/adapter/sso"
 	"github.com/truewebber/eve-online-mcp/internal/domain/loginstate"
+	"github.com/truewebber/eve-online-mcp/internal/domain/oauthclient"
 	"github.com/truewebber/eve-online-mcp/internal/domain/write"
 	"github.com/truewebber/eve-online-mcp/internal/usecase/session"
 )
@@ -44,6 +46,9 @@ func (s *Server) Authorize(ctx context.Context, in AuthorizeRequest) (string, er
 	if !s.redirectAllowed(in.RedirectURI) {
 		return "", ErrRedirectNotAllowed
 	}
+	if err := s.checkRegistration(ctx, in.ClientID, in.RedirectURI); err != nil {
+		return "", err
+	}
 	prep, err := s.login.PrepareLogin(nil)
 	if err != nil {
 		return "", returnToClient(in.RedirectURI, in.State, err)
@@ -57,6 +62,22 @@ func (s *Server) Authorize(ctx context.Context, in AuthorizeRequest) (string, er
 	}
 
 	return prep.URL, nil
+}
+
+func (s *Server) checkRegistration(ctx context.Context, clientID, redirectURI string) error {
+	client, err := s.clients.Get(ctx, clientID)
+	if errors.Is(err, oauthclient.ErrNotFound) {
+		return ErrClientNotRegistered
+	}
+	if err != nil {
+		return wrap("checkRegistration", err)
+	}
+	registered := slices.ContainsFunc(client.RedirectURIs, func(uri string) bool { return sameRedirect(uri, redirectURI) })
+	if !registered {
+		return ErrRedirectNotRegistered
+	}
+
+	return nil
 }
 
 func (s *Server) CompleteCallback(ctx context.Context, code, eveState string) (Authorization, error) {

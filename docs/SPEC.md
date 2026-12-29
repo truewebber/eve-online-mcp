@@ -164,10 +164,28 @@ that file in the same commit.
   are logged as `[redacted]`, long values are cut, a body that is not
   JSON is not logged, and the `Authorization` header never is.
 - `GET /oauth/authorize?client_id&redirect_uri&state&code_challenge` —
-  validates client + redirect, then **302 straight to EVE SSO** with the
-  instance application. No intermediate form. A redirect off the
-  allowlist is a 400, logged like a refused registration. Without OAuth params —
-  human hint page.
+  starts a sign-in only for a registered client and only to a redirect
+  URI that client registered, then **302 straight to EVE SSO** with the
+  instance application. No intermediate form. Without OAuth params —
+  human hint page. Three checks run in this order. The first that fails
+  is a 400 in plain text: it redirects nowhere, writes no login record,
+  and is logged as `oauth: authorize refused` with its reason, the
+  request and the caller, like a refused registration.
+
+  | Check | Logged reason |
+  |---|---|
+  | the instance accepts `redirect_uri` (the allowlist) | `the redirect_uri is not on the allow-list` |
+  | `client_id` names a registration that is not soft-deleted | `the client_id is not registered` |
+  | `redirect_uri` is one that client registered | `the redirect_uri is not registered for this client` |
+
+  A registered URI matches as a whole string. A loopback callback
+  matches a registered loopback callback with the same host, path and
+  query; the port is not compared
+  ([RFC 8252 §7.3](https://www.rfc-editor.org/rfc/rfc8252#section-7.3)),
+  and `localhost` and `127.0.0.1` are different hosts. The second and
+  third refusals tell the player to remove the server in the client and
+  add it again. A store failure while the registration is read is a 500
+  `server_error` sent to nobody: the client is not known yet.
 - **Authorization responses name the issuer (RFC 9207).** Every 302 back
   to the client's `redirect_uri` carries `iss={base}` next to the
   client's `state`; an `iss` already in the client's query is replaced.
@@ -185,13 +203,20 @@ that file in the same commit.
   | `/oauth/authorize` could not prepare or store the login | `server_error` |
 
   The client is known only while the server holds an accepted
-  `redirect_uri`: after the allowlist check in `/oauth/authorize`, and
+  `redirect_uri`: after the three checks of `/oauth/authorize`, and
   after `/auth/callback` has read the login record by CCP's `state`.
   Without one — no `state`, a `state` no record has, a store failure
   while reading it — nothing is sent to a client and the player sees the
   static page (§6). A CCP error consumes the login record like a success.
 - `POST /oauth/token` — `authorization_code` (verify PKCE, one-time code,
-  2 min TTL) and `refresh_token` grants.
+  2 min TTL) and `refresh_token` grants. A request names its client in
+  the form field `client_id`, or without it as the user name of an
+  `Authorization: Basic` header; `client_secret` is ignored. A request
+  that names another client than the one the code was issued to, or the
+  one that opened the session, is `invalid_grant`: the code is not
+  consumed and the session is not touched. A request that names no
+  client is served. Registrations are not read here, so one that is
+  soft-deleted later does not end a session.
 - Tokens: JWT HS256, signed with the `HMAC_KEY` env secret (§2), never
   stored in the database. Access: `sub` = **character id**, `sid` =
   session id, `aud` = resource URL, `iss` = base, 1 h. Refresh:
@@ -853,7 +878,7 @@ cannot steal the route.
 | `GET /.well-known/oauth-protected-resource` | PRM |
 | `GET /.well-known/oauth-authorization-server` | AS metadata |
 | `POST /oauth/register` | DCR |
-| `GET /oauth/authorize` | Validate + 302 to EVE SSO; 302 back to the client with `error=server_error` if the login cannot be started |
+| `GET /oauth/authorize` | Check the client and its redirect URI, then 302 to EVE SSO; 302 back to the client with `error=server_error` if the login cannot be started |
 | `POST /oauth/token` | Code / refresh exchange |
 | `POST\|GET /mcp` | MCP Streamable HTTP (outside OpenAPI) |
 

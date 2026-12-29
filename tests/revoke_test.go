@@ -1,7 +1,6 @@
 package tests
 
 import (
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	nhttp "net/http"
@@ -136,15 +135,7 @@ func (e *ccpEnv) register(t *testing.T) string {
 
 func (e *ccpEnv) authorize(t *testing.T, pilot ssotest.Pilot) string {
 	t.Helper()
-	challenge := sha256.Sum256([]byte(mcpVerifier))
-	toCCP := e.redirect(t, "/oauth/authorize", url.Values{
-		"response_type":         {paramCode},
-		formClientID:            {e.clientID},
-		"redirect_uri":          {mcpRedirect},
-		"state":                 {"mcp-state"},
-		"code_challenge":        {base64.RawURLEncoding.EncodeToString(challenge[:])},
-		"code_challenge_method": {"S256"},
-	})
+	toCCP := e.redirect(t, authorizePath, authorizeQuery(e.clientID))
 	if toCCP.Host != ssotest.Host {
 		t.Fatalf("authorize redirects to %s", toCCP)
 	}
@@ -168,27 +159,12 @@ func (e *ccpEnv) exchange(t *testing.T, code string) *mcp.ClientSession {
 
 func (e *ccpEnv) accessToken(t *testing.T, code string) string {
 	t.Helper()
-	form := url.Values{
-		"grant_type":    {"authorization_code"},
-		paramCode:       {code},
-		"code_verifier": {mcpVerifier},
-		"redirect_uri":  {mcpRedirect},
-		formClientID:    {e.clientID},
-	}
-	req, err := nhttp.NewRequestWithContext(t.Context(), nhttp.MethodPost, endpoint(t, e.server, "/oauth/token").String(), strings.NewReader(form.Encode()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	var tokens struct {
-		AccessToken string `json:"access_token"`
-	}
-	e.do(t, req, nhttp.StatusOK, &tokens)
-	if tokens.AccessToken == "" {
-		t.Fatal("no access_token")
+	tokens := e.token(t, codeGrant(code), namedClient{form: e.clientID})
+	if tokens.Status != nhttp.StatusOK || tokens.Access == "" {
+		t.Fatalf("the token endpoint answered %s", tokens)
 	}
 
-	return tokens.AccessToken
+	return tokens.Access
 }
 
 func (e *ccpEnv) signIn(t *testing.T, pilot ssotest.Pilot) *mcp.ClientSession {
@@ -343,7 +319,7 @@ func checkOneRevokeOf(t *testing.T, sent []ssotest.RevokeRequest, token string, 
 	if got := strings.Join(sent[0].Form[formClientID], ","); got != want.formClientID {
 		t.Errorf("client_id in the body %q, want %q", got, want.formClientID)
 	}
-	if sent[0].Form.Get("token") != token || sent[0].Form.Get("token_type_hint") != "refresh_token" {
+	if sent[0].Form.Get("token") != token || sent[0].Form.Get("token_type_hint") != formRefreshToken {
 		t.Errorf("body %+v", sent[0].Form)
 	}
 }

@@ -56,9 +56,9 @@ func TestInternalMetrics(t *testing.T) {
 
 func TestRouteTemplate(t *testing.T) {
 	t.Parallel()
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oauth/authorize", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, authorizePath, nil)
 	req.Pattern = "GET /oauth/authorize"
-	if got := routeTemplate(req); got != "/oauth/authorize" {
+	if got := routeTemplate(req); got != authorizePath {
 		t.Fatalf("pattern %s", got)
 	}
 	req = httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)

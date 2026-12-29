@@ -228,7 +228,7 @@ func TestMetadataNamesTheEndpointsAndHasNoJWKS(t *testing.T) {
 		t.Fatalf("jwks_uri %q: tokens are opaque, there is no JWKS to point at", v)
 	}
 	for field, want := range map[string]string{
-		"authorization_endpoint": issuer + "/oauth/authorize",
+		"authorization_endpoint": issuer + authorizePath,
 		"token_endpoint":         issuer + exchangeEndpoint,
 		"registration_endpoint":  issuer + "/oauth/register",
 	} {

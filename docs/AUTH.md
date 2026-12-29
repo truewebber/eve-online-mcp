@@ -55,8 +55,11 @@ flows:
       to: eve_mcp
       via: "GET /oauth/authorize?client_id&redirect_uri&state&code_challenge"
       carries: [client_pkce_challenge]    # verifier stays inside the app
-      server_does: "validate client+redirect vs allowlist; write postgres.login_states
+      server_does: "check redirect_uri vs allowlist, client_id vs postgres.oauth_clients
+                    (not soft-deleted), redirect_uri vs the URIs that client registered
+                    (a loopback port is not compared); write postgres.login_states
                     (our state + our pkce_verifier + frozen client params)"
+      refused: "400 plain text, no redirect, no login_states row (SPEC §3.1)"
       result: "302 -> eve_sso (nothing secret kept in process memory)"
     - step: eve_login
       from: browser
@@ -86,9 +89,10 @@ flows:
     - step: token_exchange
       from: mcp_client
       to: eve_mcp
-      via: "POST /oauth/token (code=OUR_CODE, code_verifier)"
+      via: "POST /oauth/token (code=OUR_CODE, code_verifier [, client_id])"
       carries: [our_auth_code, client_pkce_verifier]
-      server_does: "verify PKCE + redirect_uri; ONE TRANSACTION:
+      server_does: "verify PKCE + redirect_uri + client_id when the request names one
+                    (another client than the code's -> invalid_grant, code kept); ONE TRANSACTION:
                     pg_advisory_xact_lock(character_id) -> delete code
                     -> revoke EVERY session of this character with revoked_at IS NULL
                     -> insert sessions row (grant moves in) -> commit -> issue JWTs (sub=character, sid)"
@@ -107,7 +111,8 @@ flows:
 
   token_refresh:
     - {from: mcp_client, to: eve_mcp, via: "POST /oauth/token (grant_type=refresh_token)",
-       carries: [mcp_refresh_jwt], check: "sid still live, else invalid_grant -> re-login"}
+       carries: [mcp_refresh_jwt], check: "sid still live, else invalid_grant -> re-login;
+       a client_id, when the request names one, is the session's, else invalid_grant"}
 
   re_authentication:                      # the only way back in (SPEC §3.5)
     - trigger: "eve_sso returns invalid_grant on refresh (player revoked us at CCP, or CCP dropped the stream)"
@@ -179,7 +184,9 @@ above.
    callback is on the player's machine, and a process listening there
    can read a code sent to it. No vendor is compiled in, and only the
    host can set either — they are env, never anything a client can
-   influence.
+   influence. Inside the allowlist a sign-in goes only to a URI its
+   client registered: a hosted one as a whole string, a loopback one
+   with any port (SPEC §3.1).
 3. The public listener is reachable only through the tunnel. Until that
    is true, `CF-Connecting-IP` is attacker-controlled and the socket
    address is used for `sessions.ip` instead (SPEC §10).

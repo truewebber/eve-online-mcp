@@ -72,6 +72,7 @@ type registrationRequest struct {
 
 type registrationAnswer struct {
 	Status       int      `json:"-"`
+	ClientID     string   `json:"client_id"`
 	RedirectURIs []string `json:"redirect_uris"`
 	Error        string   `json:"error"`
 }
